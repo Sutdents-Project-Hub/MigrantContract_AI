@@ -1,0 +1,40 @@
+# 來源與證據登錄（2026-11-27）
+
+## 原始專題構想
+使用者上傳「2026全國AI專題創意競賽_跨國移工合約比對助手_完整計畫.md」v1.0；完整檔本機 private/original-research-plan.md，SHA-256：92f9dd21da0558a0125201624b955efa33cd31bdcd3ff78a311ef88e7cbc2ef4；73,890 bytes／692 行。該檔為私有參考，包含合成案例，已 Git 忽略。規格來源第 1–19 節；本文保留來源連結，不假裝已再次下載每個原始文獻。
+
+## 問題背景、現有方法與資料（原計畫 S1–S11）
+| ID | 來源 | 用途與限制 |
+|---|---|---|
+| S1 | https://www.ilo.org/resource/ilos-2016-general-principles-and-operational-guidelines-fair-recruitment | 公平招募、可理解契約與避免契約替換；非本系統效益證明 |
+| S2 | https://publications.iom.int/system/files/pdf/IRIS-Handbook-Ch-4-Inter-State-cooperation.pdf | IRIS 跨國合作、標準契約，非臺灣現行法律依據 |
+| S3 | https://fw.wda.gov.tw/wda-employer/home/foreign-worker-affairs/index/2c95efb38430b589018431be219f0612?locale=zh | WDA 契約與工資切結書定位 |
+| S4 | https://www.wda.gov.tw/News_Content.aspx?n=66&s=11114 | WDA 多語切結書；原計畫記 2022 修正 |
+| S5 | https://meco-labor.org.tw/download.php | MECO 廠工契約/需求書，模板不是實際廣告 |
+| S6 | https://www.legalontech.com/review | 商用多語審閱已有，不宣稱全球首創 |
+| S7 | https://www.legalontech.com/post/chatgpt-for-contracts-foundational-models-vs-lawyer-trained-ai | 既有比較功能，不以宣傳效率當基線 |
+| S8 | https://aclanthology.org/2021.findings-emnlp.164/ | ContractNLI (2021) 契約推論與 evidence spans，607 份標註契約；不是本案跨語真實資料 |
+| S9 | https://fw.wda.gov.tw/wda-employer/home/file/2c95efb39d981afa019d994c0e5d0429 | 多語簽約宣導，區分產業/家事 |
+| S10 | https://meco-labor.org.tw/Forms/LBR%2003-C-IW%28new%29.docx | 中英空白 DOCX，原計畫已讀，修訂日期不明，非現行法律保證 |
+| S11 | https://meco-labor.org.tw/Forms/LBR%2002-B-MR2.pdf | 人力需求書，非實際面向移工廣告 |
+
+本次重新核對競賽官網與校方公告： https://phpweb4.nutn.edu.tw/ilt/wordpress/?page_id=4308 與 https://management.nutn.edu.tw/news-view_707.html 。模型候選查核入口 https://platform.openai.com/docs/models 與 https://platform.openai.com/pricing（不要硬選 deprecated ID）。
+
+## 實作階段登錄模板
+source_id、URL、downloaded_at、visible_version_date、sha256、license/terms URL、permission/redistribution、data_type、family_id、provenance、reviewer、notes。未標明版本、來源不明、授權不明需保留 unknown，不能自行補造。實際下載後記真值；未核可再散布則只保留來源資訊。研究假設、預算與設計門檻屬原計畫或工程選擇，不是文獻成果。
+
+## P0 實作查核（2026-11-27）
+
+| 來源 | 實際查核與使用 |
+|---|---|
+| [競賽官網與 FAQ](https://phpweb4.nutn.edu.tw/ilt/wordpress/?page_id=4308) | 核對 2026-12-01 23:59:59、高中組統一評選、AI 及三方素材揭露、模型介接來源限制。 |
+| [勞發署多語工資切結書](https://www.wda.gov.tw/News_Content.aspx?n=66&s=11114) | 核對公開中英表單頁，僅作欄位背景。 |
+| [1955 外國人勞動權益網](https://fw.wda.gov.tw/wda-employer/home/file/2c95efb3a0fa9fe101a0fb88a4780619) | 工作台的政府人員協助入口。 |
+| [MECO 文件索引](https://meco-labor.org.tw/download.php) | 重新查核廠工勞動契約與人力需求表欄位來源。檔案原件僅在查核期間存於暫存位置。 |
+| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) | 查核 Responses 結構化輸出支援。Codex CLI 僅用於本案工程案例，正式 API 帳號和提交版本待團隊確認。 |
+| [Next.js](https://nextjs.org/docs/app/getting-started/installation) · [FastAPI](https://fastapi.tiangolo.com/tutorial/first-steps/) · [uv](https://docs.astral.sh/uv/guides/projects/) | 官方啟動指令和相容性依據。依賴固定於元件 lockfile。 |
+
+重新下載空白公開表單以確認檔案和雜湊。再散布許可未確認，研究語料保持自製案例。
+
+- S10 廠工契約 DOCX。SHA-256 67727724b322b37fd70c5a3ab1e890b5a953a4e6dfd2aa16feeb72af81570cf2。
+- S11 人力需求書一頁 PDF。SHA-256 25f21791ba8939e38126308c66554ee3d48ec34fb9acb5ae7a58e46534123420。

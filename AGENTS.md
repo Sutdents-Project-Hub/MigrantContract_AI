@@ -8,7 +8,7 @@
 - Git repository 名稱：`MigrantContract_AI`。全新專案的初始 branch 為 `main`。
 
 - 產品型態：`web`
-- Bootstrap 模式：`scaffold`
+- Bootstrap 模式：`executable`
 - 未指定技術時採公司基線：Node.js 24 LTS、TypeScript、pnpm；Web 使用 Next.js、APP 使用 React Native with Expo、CMS 使用 Payload CMS、Backend 使用 NestJS、Database 使用 PostgreSQL。
 - 結構例外：無；使用公司固定 component root。
 
@@ -22,7 +22,7 @@
 ### 專案限制
 
 - P0 限臺灣製造業、中英文字；不實作 OCR、法律效力判斷、實領薪資預測或自動申訴
-- 本次只做 scaffold 與規格，未安裝框架、不部署、不建立 GitHub remote
+- 已建立可執行的本機 P0，尚未部署
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
 - 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
@@ -124,3 +124,13 @@
 ## 完成回報
 
 - 回報變更分類、變更檔案、行為差異、實際執行的驗證與結果、同步的 README／docs／元件文件、未驗證事項、剩餘風險及需要人工決定的項目；若沒有文件變更，說明理由。
+
+## 專案專用執行協議
+
+- 開工必讀 docs/implementation-roadmap.md、docs/comparison-engine.md、docs/research-evaluation.md 及本次涉及之權威文件。private/original-research-plan.md 是完整原始構想，不能自動 stage。
+- 以 P0 和實際截止 2026-12-01 23:59:59（臺灣時間）為優先；不假設逾期可換件。以固定版本、可驗證結果完成各階段，不自作主張擴大範圍。
+- 確定性引擎是唯一五態與金額差異來源，LLM 只做抽取／語意候選；UI 不重做判定，亦不顯示模型自報信心為機率。
+- 所有測試必須明確區分 synthetic draft、human-adjudicated gold、live run、fixture replay；禁止 AI 假冒人工審閱、生成虛假指標／訪談／學生貢獻；學生與教師實際驗證及貢獻如實揭露。
+- AI Agent 可完成已授權的工程、合成資料草稿、測試、自動化、文案草案；人員同意、獨立雙語 gold 審閱、模型/成本/授權確認、簽署、正式參賽資料提交為人工關卡。
+- 若無合規模型或 API key：完成可測的純規則與 mock adapter，明確標示 fixture replay，不能宣稱有真實 AI 推論。未確認 API 資料保護條件不得傳真實文件。
+- Claude Code 入口 CLAUDE.md 只引用本檔與 roadmap；Codex 直接從本檔進入。完成每任務更新規格、實際驗證與 evidence ledger；未經授權不建立 remote、後續 commit 或 push。

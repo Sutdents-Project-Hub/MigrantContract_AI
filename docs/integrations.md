@@ -1,12 +1,21 @@
-# 外部整合與 AI
+# 模型整合與研究執行
 
-## 適用原因
+## 部署選項
 
-本專案 concerns：ai, external-api, personal-data, uploads。
+- 工作台預設使用本機規則，即時讀取提供的中英文字。只啟動本機 Web 及 FastAPI 即可操作。
+- 選用由 OpenAI 官方 Responses API 提供的結構化擷取。推薦起始設定是 gpt-6.2-sol、medium，以帳號實際可用模型與官方文件為準。正式實驗確認 model ID、實際 response model、版本策略、費用及競賽條件。
+- MIGRANT_PROVIDER=openai、OPENAI_MODEL 與 OPENAI_API_KEY 由本機後端設定，瀏覽器取得布林可用性。介面需再選擇雲端並確認同意。操作見[後端 README](../backend/README.md)。
 
-## 必須確認
+## 協議與限額
 
-- API、模型或服務的官方來源、授權、成本、rate limit、timeout、錯誤與替代流程。
-- Key 與敏感請求由可信任環境管理；不得將 production secret 放入 App 或公開 Web。
-- AI 功能需記錄模型用途、輸入資料、限制、錯誤可能性、人工覆核與競賽揭露方式。
-- 外部服務失效、回傳不完整或不可用時，demo 與主要流程應有可理解的降級行為。
+app/providers/ 透過 httpx 呼叫固定 Responses endpoint，使用 strict JSON Schema、tools=[]、store=false。文件序列化為資料，提示版本 migrant-extract-v3。引文驗證與五態由引擎決定。預設無重試，允許設定一次 JSON 格式重試，網路不自動重送。總時間、輸出 token、單程序併發與 UTC 每日請求數有設定。團隊在處理真實文件前查核實際帳號與地區條款，store=false 是應用層的儲存參數。[OpenAI 資料使用說明](https://developers.openai.com/api/docs/guides/your-data)
+
+實作傳輸及失敗映射已透過 HTTP transport 測試。正式 API live 需要由團隊設定 API 金鑰、允許的測試資料、預算及資料保護條款。實際計費以供應商帳單為準。P0 採用既有模型推論。
+
+## 工程實測與重現
+
+- 研究 runner 以同一 provider 執行 V0 與 V1，V1、V2 共用一次抽取。保留原始輸出、規則及提示雜湊、失敗及延遲。
+- Codex CLI adapter 使用已授權帳號與獨立暫存工作目錄，明確指定 model/effort、唯讀、ephemeral，停用 web search、shell 等已知工具，僅限公開虛構開發題。CLI 執行與正式 Responses API 的模型、計費及執行條件須各自記錄。
+- fixture_replay 使用已提供的擷取資料，後端只在文件雜湊與主題完全相同時接受指定回放。一般工作台範例經即時本機運算。
+
+[Responses 結構化輸出](https://developers.openai.com/api/docs/guides/structured-outputs) · [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)

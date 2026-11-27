@@ -1,96 +1,53 @@
 # MigrantContract_AI｜跨國移工合約比對助手
 
-> 目前階段：競賽／展示｜部署：尚未確認
+**簽約前，核對承諾。** 比較臺灣製造業同一職缺的中英文招募文字和勞動契約。使用者可追查薪資、住宿費、伙食費、固定休息及帶薪特休的原文與條件，再下載問題清單。
 
-## 專案簡介
+## 本機操作
 
-以可追溯的中英雙邊證據與確定性比較規則，協助能讀英文的臺灣製造業移工於簽約前核對招募承諾與契約記載。
+需要 **Node.js 24 LTS、pnpm、Python 3.12 及 uv**。首次安裝會下載固定版本的依賴。
 
+在第一個終端機：
 
-## 專案資訊
+```shell
+cd backend
+uv python install 3.12
+uv sync --frozen
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
 
-- Repository：`MigrantContract_AI`
-- Project slug：`migrantcontract-ai`
-- 產品型態：`web`
-- Bootstrap 模式：`scaffold`
-- 技術政策：使用者未指定時採公司技術基線；已指定的學生選型以 Profile 為準。
+在第二個終端機：
 
+```shell
+cd web
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start --hostname 127.0.0.1 --port 3176
+```
 
-## 命名對照
+開啟[本機工作台](http://127.0.0.1:3176)。點 **Try an example** 可載入展示案例，以本機規則即時核對。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。範例有六個核對項目，包含明確的基本薪差額、條件不同的總收入及無法辨讀的特休天數。
 
-| 用途 | 名稱 |
-|---|---|
-| GitHub repository／本機根資料夾 | `MigrantContract_AI` |
-| Project slug | `migrantcontract-ai` |
-| 本機 Docker Compose project | `migrantcontract_ai` |
+## 功能與邊界
 
+- 英文預設、可切換繁體中文。比較前預覽，結果可點回逐字引文與周邊段落。
+- 支援按主題篩選五態、核對分期及下載雙語 UTF-8 問題清單。金額以後端 Decimal 計算。
+- 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
+- 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
 
-- 主要 Compose 檔若存在，頂層固定為 `name: migrantcontract_ai`；service 使用責任角色，原則上不設定 `container_name`。
+## 專案與驗證
 
+| 元件 | 主要檔案 | 責任 |
+|---|---|---|
+| [Web](web/README.md) | `web/src/`、`pnpm-lock.yaml` | Next.js 工作台、同源代理、Playwright |
+| [Backend](backend/README.md) | `backend/app/`、`uv.lock` | FastAPI、驗證、確定性比較、OpenAI adapter |
+| [研究工具](docs/research-evaluation.md) | `backend/eval/` | 草稿生成、封存、V0/V1/V2、計分與報告 |
 
+驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
 
-## 目標與主要功能
+## 規格與交接
 
-- 中英雙文件貼上與 UTF-8 TXT、範圍確認、原文段落定位
-- 五個主題的原子主張抽取、證據驗證、配對與條件分期
-- 五態確定性核對、雙語說明與可下載問題清單
-- V0/V1/V2 公平對照、人工 gold、錯誤分析與可重現評測
+- [專案 Profile](docs/project-profile.md)、[目標與驗收](docs/project-overview.md)、[架構與 API](docs/architecture.md)
+- [比較引擎](docs/comparison-engine.md)、[介面行為](docs/ux-spec.md)、[模型整合](docs/integrations.md)
+- [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
+- [競賽展示與交接](docs/competition.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
-- 只列入本階段已確認、可展示或可驗收的功能；構想與未來功能請明確標示為非本階段範圍。
-
-## 技術與元件
-
-| 路徑 | 責任 | 技術 | 狀態 |
-|---|---|---|---|
-| `web` | Web 前端 | Next.js | 已規劃；尚未建立 framework skeleton |
-| `backend` | 後端／API | FastAPI | 已規劃；尚未建立 framework skeleton |
-
-## 專案結構
-
-- 新專案使用固定 component root；每個 component 本身就是 framework root，不再建立 project-name 或 framework-name wrapper。
-- 目前只記錄已核准且實際需要的元件；不建立未使用的空資料夾。
-- 每個獨立元件直接擁有自己的 manifest、lockfile、README、環境範例與框架慣例。
-
-## 快速開始
-
-目前只有核准的專案結構與文件，尚未建立 framework manifest、安裝依賴或服務。請依 Student Project Profile 使用官方 initializer 完成需要的元件後，再記錄並驗證前置需求、安裝、啟動、port 與本機 URL。
-
-## 測試與品質
-
-只記錄實際存在且已執行成功的 lint、typecheck、test、build 或手動驗收方式。若目前沒有自動化測試，請明確記錄主要人工驗收流程與限制。
-
-## 環境變數與敏感資訊
-
-- 真實值只存放於本機或部署平台，不提交 `.env`。
-- 以 `.env.example` 記錄必要的變數名稱、用途與安全 placeholder；公開前端設定不可用來保存秘密。
-
-## 部署狀態
-
-目前狀態：尚未確認。只有在設定與流程實際驗證後，才補上平台、base directory、build/start command、port、healthcheck、資料與回滾方式。
-
-## Git 與版本控制
-
-- Repository 名稱：`MigrantContract_AI`
-- 全新專案由初始化器建立本機 `main` branch，並在安全掃描後以 `chore(init): 初始化學生專案結構` 提交本次初始化產物。
-- 既有 Git repository 保留原 branch 與歷史，不自動 commit。
-- 初始化不設定 `user.name`／`user.email`，不建立 remote，也不 push；後續 Git 操作遵守 [AGENTS.md](AGENTS.md)。
-- 後續操作先以 `git remote -v` 判斷本機或遠端模式；只要求 commit 時維持目前分支，獲准合併並驗證 `main` 後才安全關閉已完整合併的任務 branch。
-
-## 文件索引
-
-- [專案 Profile](docs/project-profile.md)
-- [系統架構與元件邊界](docs/architecture.md)
-- [專案範圍與驗收](docs/project-overview.md)
-- [競賽與展示準備](docs/competition.md)
-- [安全、身份與隱私](docs/security-and-privacy.md)
-- [資料與儲存](docs/data-and-storage.md)
-- [外部整合與 AI](docs/integrations.md)
-- [web 元件說明](web/README.md)
-- [backend 元件說明](backend/README.md)
-
-## 維護與交接
-
-- 開發規則與變更分類請見 [AGENTS.md](AGENTS.md)。
-- 功能、架構、指令、環境變數、資料、測試、部署、競賽內容或限制改變時，在同一任務同步更新擁有該事實的 README／`docs/`／元件文件；文件同步是完成條件。
-- 優先維護既有權威文件，不為了形式建立空文件；若沒有文件需要變更，完成回報需說明理由。
-- LICENSE、資料集、模型與素材授權須依作者、學校及競賽規則確認，不由初始化工具自行決定。
+Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。若後續建立本機 Compose，project name 使用 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。

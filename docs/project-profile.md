@@ -8,7 +8,7 @@
 - Local Docker Compose project：`migrantcontract_ai`
 - Stage：`competition`
 - Product type：`web`
-- Bootstrap mode：`scaffold`
+- Bootstrap mode：`executable`
 - Deployment：`unconfirmed`
 - Team collaboration：`true`
 - Technology policy：未指定時採公司技術基線
@@ -33,7 +33,7 @@
 ## 專案限制
 
 - P0 限臺灣製造業、中英文字；不實作 OCR、法律效力判斷、實領薪資預測或自動申訴
-- 本次只做 scaffold 與規格，未安裝框架、不部署、不建立 GitHub remote
+- 已建立可執行的本機 P0，尚未部署
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
 - 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
@@ -49,8 +49,8 @@
 
 - Next.js + TypeScript + pnpm 採公司預設；Python FastAPI + uv 為研究引擎例外，便於 Decimal、Pydantic、pytest 與離線評測共用，避免兩套判定邏輯
 - P0 不需微調、向量資料庫、登入、持久資料庫或多代理；只開兩個必要元件
-- 先本機驗證，展示部署平台及正式 API 模型尚未確認
-- 規格按 2026-11-27 原始研究計畫與官網建立，所有數字均為目標或虛構例子
+- 本機工作台已建立。正式 OpenAI 帳號、模型版本、預算與部署平台待確認
+- 規格按 2026-11-27 原始研究計畫與官網建立，實際執行命令及結果見實作路線圖
 
 ## 未決定事項
 

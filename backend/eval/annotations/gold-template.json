@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "review_status": "draft",
+  "split": "dev",
+  "gold_frozen": false,
+  "annotators": [],
+  "adjudicator_id": null,
+  "pairs": [
+    {
+      "pair_id": "P01",
+      "family_id": "F01-base-same",
+      "units": [
+        {
+          "unit_id": "P01-U01",
+          "topic": "income",
+          "anchor_claim_id": null,
+          "anchor_quote": "",
+          "contract_claim_ids": [],
+          "condition_key": "",
+          "status": "INSUFFICIENT_OR_UNCERTAIN",
+          "reason_codes": [],
+          "evidence_spans": [],
+          "importance": "unreviewed",
+          "annotation_a": null,
+          "annotation_b": null,
+          "adjudication": null,
+          "review_status": "draft"
+        }
+      ]
+    }
+  ]
+}

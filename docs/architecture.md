@@ -29,7 +29,42 @@
 ## 專案限制
 
 - P0 限臺灣製造業、中英文字；不實作 OCR、法律效力判斷、實領薪資預測或自動申訴
-- 本次只做 scaffold 與規格，未安裝框架、不部署、不建立 GitHub remote
+- 已建立可執行的本機 P0，尚未部署
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
 - 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
+
+## 實作架構
+
+前端為 Next.js App Router／TypeScript／pnpm。FastAPI／Pydantic／uv 管理資料契約，Python Decimal 處理金額。兩個程序以 loopback 連線，瀏覽器透過 Next.js 同源代理。環境的安裝與檢查指令在各元件 README。
+
+~~~mermaid
+flowchart LR
+    UI["英文優先工作台"] --> Proxy["同源 API 代理"]
+    Proxy --> API["輸入限制與段落預覽"]
+    API --> Local["本機詞彙與條件擷取"]
+    API --> OpenAI["可選 OpenAI 結構化擷取"]
+    Local --> Engine["證據核實、配對、分期、五態"]
+    OpenAI --> Engine
+    Engine --> UI
+    Eval["離線研究 CLI"] --> Engine
+~~~
+
+- web/src/app/ 維護工作台、頁面與 API 轉送。結果狀態及金額使用 API 值，前端只做顯示。
+- backend/app/main.py 管理輸入、大小、同一職缺確認、雲端同意及錯誤。models.py 定義 API 與領域資料，ingest.py 定義原文段落。
+- local_extract.py 和 providers/ 提供不同擷取來源。validation.py、engine.py 和 render.py 處理證據、比較和雙語理由。
+- backend/eval/ 產生研究草稿、封存、執行與計分；V2 重用產品引擎。專案使用記憶體處理原文，無登入、DB、worker 或公開部署。
+
+## API v1
+
+| 後端 | Next.js 同源 | 用途 |
+|---|---|---|
+| GET /healthz |  | 服務存活 |
+| GET /api/v1/options | GET /api/options | 雲端擷取能否選擇 |
+| GET /api/v1/example | GET /api/example | 取得可進實際運算的示例輸入 |
+| POST /api/v1/preview | POST /api/preview | 驗證並回傳原始文字、雜湊、段落及讀取狀態 |
+| POST /api/v1/compare | POST /api/compare | 回傳所有核對單位、理由、可比數值、證據及提問 |
+
+從本機 http://127.0.0.1:8000/openapi.json 讀取 Pydantic 生成契約。請求包含 locale、same_job、topics、documents、mode、cloud_consent。文件各 12,000 Unicode code points、請求最多 256 KiB，兩側角色必須不同。scope 為完整或節錄，另有日期、缺附件和模糊區間。瀏覽器確認 UTF-8 TXT 後只傳文字。
+
+成功結果含 run_id、mode、模型與提示版本、規則版本、文件及段落、通過驗證的主張、五態數量、比較單位、分期結果、明列扣款小計、限制及延遲。原文定位採半開區間，計算欄位採十進位字串。錯誤格式為 {code, message, retryable, trace_id}，包含 413 大小、415 格式、422 輸入、429 頻率、502 回應、503 可用性和 504 逾時。回應採 Cache-Control: no-store。

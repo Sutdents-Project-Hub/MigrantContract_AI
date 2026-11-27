@@ -30,3 +30,21 @@ coverage/
 # IDE
 .idea/
 *.swp
+
+# Research source, real documents, and local outputs
+private/
+backend/eval/private/
+backend/eval/data/raw/
+backend/eval/annotations/private/
+backend/eval/runs/private/
+*.sqlite3
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.next/
+playwright-report/
+test-results/
+
+# Incremental TypeScript and generated local research results
+*.tsbuildinfo

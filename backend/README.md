@@ -1,32 +1,35 @@
-# backend 元件
+# backend｜比較引擎及研究工具
 
-## 元件責任
+FastAPI 接收兩份文字，為每個核對項目回傳適用條件、五態、原文位置及中英提問。相同引擎也用於 V2 評測。產品預設以本機規則擷取文字，可在未設定模型的環境中比較及展示。
 
-- 類型：後端／API
-- 專案：MigrantContract_AI｜跨國移工合約比對助手
-- 本元件只負責與其執行環境及部署生命週期一致的功能。
+## 本機啟動
 
-## 技術證據
+在 `backend/` 使用 Python 3.12 和 uv：
 
-- 技術：FastAPI
-- Framework：FastAPI
-- Package manager：uv
-- Manifest／入口：尚無（scaffold 規劃階段）
+```shell
+uv python install 3.12
+uv sync --frozen
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
 
-## 本機開發
+- [後端健康檢查](http://127.0.0.1:8000/healthz)
+- [OpenAPI 文件](http://127.0.0.1:8000/docs)
+- [契約 JSON](http://127.0.0.1:8000/openapi.json)
 
-目前只建立元件邊界與文件，尚未執行 framework bootstrap、依賴安裝或啟動。請使用官方 initializer 建立骨架後再補上並驗證前置需求、安裝、啟動、port 與本機 URL。
+`uv.lock` 固定執行與開發依賴。前端與後端各自有啟動程序。應用程式無資料庫，對照資料只在請求中處理。
 
-## 品質與建置
+## 選用 OpenAI
 
-- Manifest 中可見的 script 名稱：`lint`、`typecheck`、`test`
-- 只把實際執行成功的 lint、typecheck、test、build 指令寫入本文件。
+複製 `.env.example` 到本機 `.env`。將 `MIGRANT_PROVIDER=openai`、`OPENAI_MODEL=gpt-6.2-sol` 和自己的 `OPENAI_API_KEY` 設好，並在啟動命令最後加 `--env-file .env`。可先使用 `OPENAI_REASONING_EFFORT=medium` 及已知允許公開的範例檢查輸出。用正式文件前先核對參賽、成本及資料處理條件。若要做正式對照，V0、V1、V2 都需凍結同一確切 model ID 並保存實際 response model。
 
-## 環境變數
+`MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
-以本元件的 `.env.example` 記錄名稱與安全 placeholder；不得提交真實值。
+## 品質指令
 
-## 部署與限制
+```shell
+uv run --frozen ruff check app eval tests
+uv run --frozen mypy app eval
+uv run --frozen pytest -q
+```
 
-- 部署狀態：尚未確認
-- 跨元件資料、API、權限或秘密邊界需在根 README 或 `docs/` 說明。
+研究工具入口 `uv run --frozen python -m eval.cli --help`。合成草稿、真實推論、錄存回放、人核 gold 的要求見 [研究規格](../docs/research-evaluation.md)；模型與隱私見 [整合文件](../docs/integrations.md)及[安全規格](../docs/security-and-privacy.md)。
