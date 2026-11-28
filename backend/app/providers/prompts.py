@@ -51,6 +51,11 @@ Do not add a standalone overtime claim for the phrase "paid separately" alone.
 A full-month fixed amount with the word "guaranteed" remains kind exact and
 modality fixed unless it explicitly says "at least" or "minimum".
 The evidence quote identifies the actual paragraph text, without adding headings.
+For Chinese claim evidence, optionally supply an English reference in translation.en.
+Translate only the cited source, keeping the amount, units, qualifications and
+negation intact. Omit the translation if these cannot be conveyed faithfully.
+Keep evidence quotes in the source language. Label every added translation
+machine_unreviewed. The translation does not supply evidence or determine status.
 """
 )
 DIRECT = (

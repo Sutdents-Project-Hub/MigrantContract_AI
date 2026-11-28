@@ -29,7 +29,10 @@ pnpm dev
 - 僅接受貼上文字或嚴格 UTF-8 `.txt`，每份最多 12,000 字元，單次 JSON 請求上限 256 KiB；不支援 OCR。
 - 預覽採用 backend 回傳的段落 ID；結果引用以段落 ID 和 Unicode code point 範圍呈現，不改寫原文。
 - 預設使用本機規則比較。雲端 AI 選項只在 backend 回報可用且使用者明確同意後開放。
-- 「Try an example」是團隊設計的虛構示例，不是實驗成果或真實雇主文件。
+- 首頁及工作台提供標準、分期／試用期、安全防線三組虛構案例；一鍵載入後須確認再比較，不是實驗成果或真實雇主文件。
+- 後端開放時可載入 Saved AI replay（離線），仍須確認文件；執行後標示回放、封存模型標籤、實際模型（未知時明列）、提示及規則版本。僅符合封存原文及 metadata 的輸入可回放。
+- 狀態計數可與主題交集篩選；來源可切換周邊段落／全文，選用契約參考英譯固定註明機器翻譯未人核且保留引文。
+- 架構與實證抽屜只顯示後端驗證的正式評測彙總；尚無人核成績時明確顯示不可用。
 - 同源 proxy 僅接受 JSON POST；若帶 `Origin`，必須符合 loopback web host，並拒絕 cross-site Fetch Metadata。請求與回應採 `no-store`，不記錄文件內容。
 - 本工具只比對本次提供的內容，不提供法律結論、實領薪資預測或簽約建議。
 - 部署狀態：尚未確認。
@@ -54,3 +57,7 @@ pnpm build
 尚未驗證部署平台、domain、production API、環境變數或 rollback 流程。
 
 使用 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3176 pnpm test` 可驗證已啟動的正式建置。
+
+### 獨立驗證連線
+
+若需避開正在使用的工作台，先在另一個未使用的 loopback port 啟動 backend，再以 `BACKEND_BASE_URL=http://127.0.0.1:<backend-port> pnpm start --hostname 127.0.0.1 --port <web-port>` 啟動既有 build，使用 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:<web-port> pnpm test`。2026-11-28 實際在 backend 8139 / web 3139 驗證 26 個桌面／行動視窗測試；封存 AI 實際回放測試需後端明確配置可展示的 replay，否則該兩個測試標示 skipped。其餘離線錯誤與翻譯測試是受控 fixture，不是 live AI 推論。

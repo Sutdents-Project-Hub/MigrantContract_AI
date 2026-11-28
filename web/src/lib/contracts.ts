@@ -93,6 +93,7 @@ export type Claim = {
   topic: Topic;
   subtype: string;
   text?: string;
+  translation?: { en: string; status: "machine_unreviewed" | "human_reviewed" } | null;
   evidence_spans: EvidenceSpan[];
 };
 export type CompareResponse = {
@@ -101,6 +102,8 @@ export type CompareResponse = {
   mode: "local" | "live" | "fixture_replay";
   model_id: string | null;
   prompt_version: string | null;
+  actual_model?: string | null;
+  replay_source_kind?: string | null;
   rules_version: string;
   documents: Document[];
   claims: Claim[];
@@ -161,4 +164,28 @@ export function statusLabel(status: Status, locale: Locale) {
     ],
   };
   return labels[status][locale === "en" ? 0 : 1];
+}
+
+export type ExampleScenario = { id: string; name_en: string; name_zh: string; request: CompareRequest };
+export type EvaluationSummary = { available: boolean; scoring_status: string; variants: Record<string, Record<string, {numerator: number; denominator: number; value: number | null}>> };
+export function warningLabel(code: string, locale: Locale) {
+  const labels: Record<string, [string, string]> = {
+    DOCUMENT_DATES_DIFFER: ["The document dates differ. Confirm which terms apply.", "文件日期不同，請確認適用的條件版本。"],
+    SOURCE_INCOMPLETE: ["Part of the source or an attachment is missing.", "部分原文或附件缺漏。"],
+    READING_UNCERTAIN: ["Some source text could not be read reliably.", "部分原文無法可靠辨讀。"],
+    CONTEXT_UNVERIFIED: ["The surrounding conditions have not been verified.", "周邊適用條件尚未完成核實。"],
+  };
+  return labels[code]?.[locale === "en" ? 0 : 1] ?? (locale === "en" ? "Additional source information needs confirmation." : "尚有原文資訊需要確認。");
+}
+
+export function evaluationMetricLabel(name: string, locale: Locale) {
+  const labels: Record<string, [string, string]> = {
+    accuracy: ["Five-state accuracy", "五態正確率"],
+    comparable_difference_precision: ["Comparable difference precision", "可比差異精確率"],
+    comparable_difference_recall: ["Comparable difference recall", "可比差異召回率"],
+    important_difference_miss_rate: ["Important difference miss rate", "重大差異漏報率"],
+    important_difference_false_reassurance_rate: ["False reassurance rate", "錯誤安心率"],
+    citation_location_presence: ["Citation location presence", "引文位置存在率"],
+  };
+  return labels[name]?.[locale === "en" ? 0 : 1] ?? name;
 }

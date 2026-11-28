@@ -141,7 +141,13 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def generated_payload(seed: int = 20261127) -> dict[str, Any]:
+def generated_payload(seed: int = 20261127, *, version: str = "v1") -> dict[str, Any]:
+    if version == "v2":
+        from .synthetic_v2 import generated_v2
+
+        return generated_v2(seed)
+    if version != "v1":
+        raise ValueError("generator version must be v1 or v2")
     if seed != 20261127:
         raise ValueError("This frozen draft generator supports only seed 20261127")
     pairs = []
@@ -203,8 +209,14 @@ def generated_payload(seed: int = 20261127) -> dict[str, Any]:
     return core
 
 
-def generate(output: Path, seed: int = 20261127) -> dict[str, Any]:
-    payload = generated_payload(seed)
+def generate(
+    output: Path, seed: int = 20261127, *, version: str = "v1"
+) -> dict[str, Any]:
+    if output.exists():
+        raise FileExistsError(
+            "dataset output already exists; choose a new versioned path"
+        )
+    payload = generated_payload(seed, version=version)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

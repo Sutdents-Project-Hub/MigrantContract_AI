@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from .local_extract import (
     CONDITIONAL_FORMULA,
+    classification,
     contract_duration,
     extract_local,
     probation_definition,
@@ -28,9 +29,9 @@ from .models import (
     Topic,
 )
 from .render import explain
-from .validation import review_issues, validate_extraction
+from .validation import review_issues, semantic_text, validate_extraction
 
-RULES_VERSION = "p0.1"
+RULES_VERSION = "p0.2"
 UNCERTAIN = Status.INSUFFICIENT_OR_UNCERTAIN
 INCOMPARABLE = Status.NOT_DIRECTLY_COMPARABLE
 DIFFERENCE = Status.COMPARABLE_DIFFERENCE
@@ -422,11 +423,15 @@ def context_issues(
         if local.subtype == Subtype.UNKNOWN or local.topic not in topics:
             continue
         paragraphs = {span.paragraph_id for span in local.evidence_spans}
+        semantic_category = classification(
+            semantic_text(local.evidence_spans[0].quote, True)
+        )
+        expected_subtype = semantic_category[1] if semantic_category else local.subtype
         matches = [
             claim
             for claim in claims
             if claim.document_id == local.document_id
-            and claim.subtype == local.subtype
+            and claim.subtype == expected_subtype
             and paragraphs.intersection(
                 span.paragraph_id for span in claim.evidence_spans
             )
@@ -523,7 +528,9 @@ def analyze(
             ],
         }
     )
-    checked, validated = validate_extraction(extraction, documents)
+    checked, validated = validate_extraction(
+        extraction, documents, model_evidence=mode != "local"
+    )
     topics_missing: set[Topic] = set()
     if mode != "local":
         context_missing, topics_missing = context_issues(

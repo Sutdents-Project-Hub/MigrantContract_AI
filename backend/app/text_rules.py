@@ -19,12 +19,36 @@ ENGLISH_DIGITS = dict(
         strict=True,
     )
 )
-CURRENCY = r"(?P<currency>NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
-MONEY = re.compile(rf"{CURRENCY}\s*({NUMBER_PATTERN})(?![\d,./A-Za-z])", re.I)
-FREE = re.compile(
-    r"\b(?:free|at no charge|no (?:charge|cost|fee))\b|免費|免收|不收取", re.I
+CURRENCY = r"(?:NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
+MONEY = re.compile(
+    rf"(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\d./A-Za-z]|,\d)"
+    rf"|(?<![\w.,+\-/−])(?P<suffix_amount>{NUMBER_PATTERN})\s*(?P<suffix_currency>{CURRENCY})(?![A-Za-z])",
+    re.I,
 )
-NEGATED_FREE = re.compile(r"\b(?:not|never) free\b|非免費|不免費|並非免費", re.I)
+FREE = re.compile(
+    r"\b(?:free|at no charge|no (?:charge|cost|fee)|waived)\b|免費|免收|不收取|無[需須](?:支付|負擔)",
+    re.I,
+)
+NEGATED_FREE = re.compile(
+    r"\b(?:not|never) (?:free|waived|at no charge)|(?:not|never) (?:fully )?covered by (?:the )?employer|非免費|不免費|並非免費|不免收|並非無[需須]",
+    re.I,
+)
+
+
+def free_in(text: str) -> bool:
+    # Employer payment of a stated fee is not a zero-valued fee. Only direct
+    # coverage with no charge or recovery language can stand for worker-free.
+    if NEGATED_FREE.search(text):
+        return False
+    return bool(FREE.search(text)) or bool(
+        re.search(r"covered by (?:the )?employer", text, re.I)
+        and not money_mentions(text)
+        and not re.search(
+            r"deduct|reimburse|worker.{0,16}pay|employee.{0,16}pay|扣|償還|自付",
+            text,
+            re.I,
+        )
+    )
 
 
 def normalized(text: str) -> str:
@@ -68,9 +92,15 @@ def currency_code(raw: str) -> str:
 
 def money_mentions(text: str) -> list[tuple[str, str]]:
     return [
-        (amount, currency_code(match.group("currency")))
+        (
+            amount,
+            currency_code(match.group("currency") or match.group("suffix_currency")),
+        )
         for match in MONEY.finditer(normalized(text))
-        if (amount := parse_count(match.group(2))) is not None
+        if (
+            amount := parse_count(match.group("amount") or match.group("suffix_amount"))
+        )
+        is not None
     ]
 
 

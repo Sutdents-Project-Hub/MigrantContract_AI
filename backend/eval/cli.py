@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .dataset import (
+    draft_pairs,
     freeze,
     load_json,
     validate_payload,
@@ -27,16 +28,16 @@ DEFAULT_FREEZE = Path("eval/data/raw/synthetic-draft-v1.freeze.json")
 
 def _write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    with path.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m backend.eval.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     gen = sub.add_parser("generate-draft")
-    gen.add_argument("--output", type=Path, default=DEFAULT_DATA)
+    gen.add_argument("--output", type=Path)
+    gen.add_argument("--version", choices=["v1", "v2"], default="v1")
     gen.add_argument("--seed", type=int, default=20261127)
     val = sub.add_parser("validate-data")
     val.add_argument("--dataset", type=Path, default=DEFAULT_DATA)
@@ -84,10 +85,32 @@ def main(argv: list[str] | None = None) -> int:
     rep.add_argument("--scores", type=Path, required=True)
     rep.add_argument("--markdown", type=Path, required=True)
     rep.add_argument("--csv", type=Path, required=True)
+    blind = sub.add_parser("prepare-blind-sheets")
+    blind.add_argument("--dataset", type=Path, required=True)
+    blind.add_argument("--freeze", type=Path, required=True)
+    blind.add_argument("--out-dir", type=Path, required=True)
+    blind.add_argument(
+        "--split", choices=["dev", "candidate_test"], default="candidate_test"
+    )
+    merge = sub.add_parser("merge-annotations")
+    merge.add_argument("--dataset", type=Path, required=True)
+    merge.add_argument("--freeze", type=Path, required=True)
+    merge.add_argument("--annotation-a", type=Path, required=True)
+    merge.add_argument("--annotation-b", type=Path, required=True)
+    merge.add_argument("--agreement-output", type=Path, required=True)
+    merge.add_argument("--adjudication", type=Path)
+    merge.add_argument("--gold-output", type=Path)
+    merge.add_argument("--gold-freeze", type=Path)
+    chart = sub.add_parser("chart")
+    chart.add_argument("--scores", type=Path, required=True)
+    chart.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "generate-draft":
-            payload = generate(args.output, args.seed)
+            args.output = args.output or Path(
+                f"eval/data/raw/synthetic-draft-{args.version}.json"
+            )
+            payload = generate(args.output, args.seed, version=args.version)
             print(
                 json.dumps(
                     {
@@ -200,28 +223,7 @@ def main(argv: list[str] | None = None) -> int:
                     raise PermissionError(
                         "exploratory run contains a non-dev or unknown pair"
                     )
-                selected_ids = set(record_ids)
-                gold_pairs = []
-                for pair in dataset_payload["pairs"]:
-                    if pair["split"] != "dev" or pair["pair_id"] not in selected_ids:
-                        continue
-                    draft = pair["draft_annotation"]
-                    gold_pairs.append(
-                        {
-                            "pair_id": pair["pair_id"],
-                            "documents": pair["documents"],
-                            "units": [
-                                {
-                                    "unit_id": pair["pair_id"] + "-DRAFT",
-                                    "topic": draft["topic"],
-                                    "subtype": draft["subtype"],
-                                    "anchor_quote": draft["evidence_quotes"][0],
-                                    "status": draft["draft_status_hypothesis"],
-                                    "importance": "unreviewed",
-                                }
-                            ],
-                        }
-                    )
+                gold_pairs = draft_pairs(dataset_payload, set(record_ids))
                 scoring_status = "exploratory synthetic draft hypotheses; not human gold and not a research result"
             else:
                 if not args.gold:
@@ -327,6 +329,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.command == "report":
+            if args.markdown.exists() or args.csv.exists():
+                raise FileExistsError(
+                    "report output exists; choose new versioned paths"
+                )
             write_report(args.scores, args.markdown, args.csv)
             print(
                 json.dumps(
@@ -335,7 +341,61 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0
-    except (ValueError, PermissionError, FileExistsError, KeyError) as exc:
+        if args.command == "prepare-blind-sheets":
+            from .annotate_helper import prepare_blind_sheets
+
+            paths = prepare_blind_sheets(
+                args.dataset, args.freeze, args.out_dir, args.split
+            )
+            print(
+                json.dumps(
+                    {
+                        "outputs": [str(path) for path in paths],
+                        "review_status": "blank_independent_sheet",
+                    }
+                )
+            )
+            return 0
+        if args.command == "merge-annotations":
+            from .annotate_helper import merge_annotations
+
+            report = merge_annotations(
+                args.dataset,
+                args.freeze,
+                args.annotation_a,
+                args.annotation_b,
+                args.agreement_output,
+                adjudication_path=args.adjudication,
+                gold_path=args.gold_output,
+                gold_freeze_path=args.gold_freeze,
+            )
+            print(
+                json.dumps(
+                    {
+                        "agreement_output": str(args.agreement_output),
+                        "status_agreement": report["status_agreement"],
+                        "gold_output": str(args.gold_output)
+                        if args.gold_output
+                        else None,
+                    }
+                )
+            )
+            return 0
+        if args.command == "chart":
+            from .charts import write_charts
+
+            print(
+                json.dumps(
+                    {
+                        "outputs": [
+                            str(path)
+                            for path in write_charts(args.scores, args.out_dir)
+                        ]
+                    }
+                )
+            )
+            return 0
+    except (ValueError, PermissionError, FileExistsError, KeyError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 2

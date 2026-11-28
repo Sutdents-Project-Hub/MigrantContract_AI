@@ -1,4 +1,6 @@
 import asyncio
+import json
+import math
 import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -10,12 +12,12 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .engine import analyze
-from .example import example_request
+from .example import example_request, example_scenarios
 from .ingest import ingest_pair
 from .local_extract import extract_local
 from .models import (
@@ -23,6 +25,7 @@ from .models import (
     CompareRequest,
     CompareResponse,
     Document,
+    DocumentInput,
     ErrorResponse,
     Extraction,
     PreviewResponse,
@@ -153,10 +156,109 @@ class DocumentRequestLimit:
         await self.app(scope, limited_receive, send)
 
 
+class ReplayProvenance(StrictModel):
+    provider: str = Field(pattern=r"^(openai|codex)$")
+    model_id: str | None = Field(default=None, max_length=120)
+    actual_model: str | None = Field(default=None, max_length=120)
+    prompt_version: str = Field(min_length=1, max_length=120)
+    source_kind: str = Field(pattern=r"^(live_run|codex_extraction)$")
+    source_id: str = Field(min_length=1, max_length=240)
+    publishable_demo: bool = False
+
+    @model_validator(mode="after")
+    def coherent_source(self) -> "ReplayProvenance":
+        if (self.provider == "codex") != (self.source_kind == "codex_extraction"):
+            raise ValueError("Replay provider and source kind disagree")
+        return self
+
+
 class ReplayBundle(StrictModel):
     document_hashes: list[str] = Field(min_length=2, max_length=2)
     topics: list[Topic]
     extraction: Extraction
+    documents: list[DocumentInput] | None = Field(
+        default=None, min_length=2, max_length=2
+    )
+    provenance: ReplayProvenance | None = None
+
+    @model_validator(mode="after")
+    def bound_provenance(self) -> "ReplayBundle":
+        if self.provenance and self.documents is None:
+            raise ValueError("AI replay provenance requires exact source metadata")
+        if self.documents:
+            request = CompareRequest(
+                same_job=True, topics=self.topics, documents=self.documents
+            )
+            if self.document_hashes != [doc.sha256 for doc in ingest_pair(request)]:
+                raise ValueError("Replay document binding mismatch")
+        return self
+
+
+def evaluation_summary() -> dict[str, Any]:
+    """Read only explicit formal scorer output; expose only validated aggregate counters."""
+    unavailable = {"available": False, "scoring_status": "unavailable", "variants": {}}
+    path = os.getenv("MIGRANT_EVAL_SUMMARY_FILE")
+    if not path:
+        return unavailable
+    try:
+        raw = Path(path).read_bytes()
+        if len(raw) > 5_000_000:
+            return unavailable
+        report = json.loads(raw)
+        if not isinstance(report, dict):
+            return unavailable
+        if (
+            report.get("scoring_status") != "human_adjudicated_primary"
+            or not isinstance(report.get("run_id"), str)
+            or not isinstance(report.get("gold_sha256"), str)
+            or len(report["gold_sha256"]) != 64
+            or any(c not in "0123456789abcdef" for c in report["gold_sha256"])
+        ):
+            return unavailable
+        variants = {}
+        names = (
+            "accuracy",
+            "comparable_difference_precision",
+            "comparable_difference_recall",
+            "important_difference_miss_rate",
+            "important_difference_false_reassurance_rate",
+            "citation_location_presence",
+        )
+        for variant in ("v0", "v1", "v2"):
+            metrics = report["variants"][variant]["metrics"]
+            validated = {}
+            for name in names:
+                if name not in metrics:
+                    continue
+                metric = metrics[name]
+                n, d, value = (
+                    metric["numerator"],
+                    metric["denominator"],
+                    metric["value"],
+                )
+                if type(n) is not int or type(d) is not int or not 0 <= n <= d:
+                    return unavailable
+                if (d == 0 and value is not None) or (
+                    d > 0
+                    and (
+                        not isinstance(value, (int, float))
+                        or isinstance(value, bool)
+                        or not math.isfinite(value)
+                        or abs(value - n / d) > 1e-9
+                    )
+                ):
+                    return unavailable
+                validated[name] = {"numerator": n, "denominator": d, "value": value}
+            if "accuracy" not in validated:
+                return unavailable
+            variants[variant.upper()] = validated
+        return {
+            "available": True,
+            "scoring_status": "human_adjudicated_primary",
+            "variants": variants,
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return unavailable
 
 
 @dataclass
@@ -187,8 +289,16 @@ def create_app(
         config.model and os.getenv("OPENAI_API_KEY")
     )
     file_path = os.getenv("MIGRANT_REPLAY_FILE")
+    replay_warning = None
     if file_path and replay is None:
-        replay = ReplayBundle.model_validate_json(Path(file_path).read_bytes())
+        try:
+            raw_replay = Path(file_path).read_bytes()
+            if len(raw_replay) > 5_000_000:
+                raise ValueError("Replay exceeds configured input limit")
+            replay = ReplayBundle.model_validate_json(raw_replay)
+        except (OSError, ValueError):
+            replay_warning = "replay_configuration_unavailable"
+            replay = None
     daily_requests = (
         daily_requests
         if daily_requests is not None
@@ -251,8 +361,49 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/api/v1/options")
-    async def options() -> dict[str, bool]:
-        return {"model_available": available}
+    async def options() -> dict[str, Any]:
+        provenance = replay.provenance if replay else None
+        offered = bool(provenance and provenance.publishable_demo)
+        return {
+            "model_available": available,
+            "replay_available": offered,
+            "replay_warning": replay_warning,
+            "replay_metadata": (
+                {
+                    "provider": provenance.provider,
+                    "model_id": provenance.model_id,
+                    "actual_model": provenance.actual_model,
+                    "prompt_version": provenance.prompt_version,
+                    "source_kind": provenance.source_kind,
+                }
+                if offered and provenance
+                else None
+            ),
+        }
+
+    @app.get("/api/v1/evaluation-summary")
+    async def eval_summary() -> dict[str, Any]:
+        return evaluation_summary()
+
+    @app.get("/api/v1/examples")
+    async def examples() -> list[dict]:
+        return example_scenarios()
+
+    @app.get("/api/v1/replay-example")
+    async def replay_example() -> CompareRequest:
+        if (
+            not replay
+            or not replay.documents
+            or not replay.provenance
+            or not replay.provenance.publishable_demo
+        ):
+            raise APIError("fixture_unavailable")
+        return CompareRequest(
+            same_job=True,
+            topics=replay.topics,
+            documents=replay.documents,
+            mode="fixture_replay",
+        )
 
     @app.get("/api/v1/example")
     async def example() -> CompareRequest:
@@ -296,6 +447,10 @@ def create_app(
                     replay is None
                     or replay.document_hashes != [doc.sha256 for doc in documents]
                     or (replay.topics != payload.topics)
+                    or (
+                        replay.documents is not None
+                        and replay.documents != payload.documents
+                    )
                 ):
                     raise APIError("fixture_unavailable")
                 extracted = await FixtureProvider(replay.extraction).extract(
@@ -307,9 +462,22 @@ def create_app(
                 documents,
                 extracted.extraction,
                 mode=payload.mode,
-                model_id=extracted.metadata.actual_model or extracted.metadata.model_id,
-                prompt_version=extracted.metadata.prompt_version,
+                model_id=(
+                    replay.provenance.model_id
+                    if payload.mode == "fixture_replay" and replay and replay.provenance
+                    else extracted.metadata.actual_model or extracted.metadata.model_id
+                ),
+                prompt_version=(
+                    replay.provenance.prompt_version
+                    if payload.mode == "fixture_replay" and replay and replay.provenance
+                    else extracted.metadata.prompt_version
+                ),
             )
+        if payload.mode == "fixture_replay" and replay and replay.provenance:
+            result.actual_model = replay.provenance.actual_model
+            result.replay_source_kind = replay.provenance.source_kind
+        elif payload.mode == "live":
+            result.actual_model = extracted.metadata.actual_model
         result.timing_ms = round((monotonic() - started) * 1000)
         return result
 

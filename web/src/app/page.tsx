@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import {
+  ExampleScenario,
+  EvaluationSummary,
+  warningLabel,
+  evaluationMetricLabel,
   CompareRequest,
   CompareResponse,
   Document,
@@ -315,8 +319,13 @@ export default function Home() {
   ]);
   const [topics, setTopics] = useState<Topic[]>(TOPICS);
   const [sameJob, setSameJob] = useState(false);
-  const [mode, setMode] = useState<"local" | "live">("local");
+  const [mode, setMode] = useState<CompareRequest["mode"]>("local");
   const [cloudConsent, setCloudConsent] = useState(false);
+  const [examples, setExamples] = useState<ExampleScenario[]>([]);
+  const [replayWarning, setReplayWarning] = useState(false);
+  const [replayAvailable, setReplayAvailable] = useState(false);
+  const [evaluation, setEvaluation] = useState<EvaluationSummary | null>(null);
+  const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
   const [modelAvailable, setModelAvailable] = useState(false);
   const [optionsChecked, setOptionsChecked] = useState(false);
   const [serviceReady, setServiceReady] = useState(false);
@@ -347,6 +356,8 @@ export default function Home() {
         return r.json();
       })
       .then((v) => {
+        setReplayWarning(Boolean(v?.replay_warning));
+        setReplayAvailable(Boolean(v?.replay_available));
         setModelAvailable(Boolean(v?.model_available));
         setServiceReady(true);
       })
@@ -355,6 +366,8 @@ export default function Home() {
         setServiceReady(false);
       })
       .finally(() => setOptionsChecked(true));
+    fetch("/api/examples").then((r) => r.ok ? r.json() : []).then(setExamples).catch(() => {});
+    fetch("/api/evaluation-summary").then((r) => r.ok ? r.json() : null).then(setEvaluation).catch(() => {});
   }, []);
   useEffect(() => {
     if (screen !== "landing")
@@ -457,7 +470,7 @@ export default function Home() {
       setMessage(t.fileError);
     }
   }
-  function requestBody(useMode: "local" | "live"): CompareRequest {
+  function requestBody(useMode: CompareRequest["mode"]): CompareRequest {
     return {
       locale,
       same_job: true,
@@ -475,16 +488,16 @@ export default function Home() {
       cloud_consent: useMode === "live" && cloudConsent,
     };
   }
-  async function loadExample() {
+  async function loadExample(scenario?: ExampleScenario, saved = false) {
     const operation = beginOperation();
     setMessage("");
     setBusy(true);
     try {
-      const response = await fetch("/api/example", {
+      const response = scenario ? null : await fetch(saved ? "/api/replay-example" : "/api/example", {
         signal: operation.active.signal,
       });
-      if (!response.ok) throw new Error(t.errorTitle);
-      const example = (await response.json()) as CompareRequest;
+      if (response && !response.ok) throw new Error(t.errorTitle);
+      const example = scenario?.request ?? (await response!.json()) as CompareRequest;
       const previewResponse = await fetch("/api/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -509,9 +522,9 @@ export default function Home() {
       setPreviewDocuments(previewResult.documents);
       setTopics(example.topics);
       setSameJob(true);
-      setMode("local");
+      setMode(saved ? "fixture_replay" : "local");
       setCloudConsent(false);
-      setIsSample(true);
+      setIsSample(!saved);
       setScreen("preview");
     } catch (error) {
       if (
@@ -607,6 +620,7 @@ export default function Home() {
       if (!operation.current()) return;
       setResult(data as CompareResponse);
       setFilterTopic("all");
+      setFilterStatus("all");
       setScreen("results");
     } catch (error) {
       if (
@@ -650,9 +664,9 @@ export default function Home() {
   const visibleUnits = useMemo(
     () =>
       (result?.units || []).filter(
-        (unit) => filterTopic === "all" || unit.topic === filterTopic,
+        (unit) => (filterTopic === "all" || unit.topic === filterTopic) && (filterStatus === "all" || unit.status === filterStatus),
       ),
-    [result, filterTopic],
+    [result, filterTopic, filterStatus],
   );
   function downloadQuestions() {
     if (!result) return;
@@ -749,13 +763,14 @@ export default function Home() {
                 </button>
                 <button
                   className="button button-quiet"
-                  onClick={loadExample}
+                  onClick={() => loadExample()}
                   disabled={busy}
                 >
                   {t.example}
                   <span aria-hidden="true">→</span>
                 </button>
               </div>
+              <ExampleSelector examples={examples} locale={locale} busy={busy} replayAvailable={replayAvailable} onLoad={loadExample} />
               <p className="scope-note">
                 <span className="shield-icon" aria-hidden="true">
                   ◈
@@ -883,6 +898,7 @@ export default function Home() {
             </span>
           </div>
 
+          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replayAvailable={replayAvailable} onLoad={loadExample} />}
           {screen === "compose" && (
             <form onSubmit={preview}>
               <div className="same-job-row">
@@ -1098,6 +1114,12 @@ export default function Home() {
                       <p>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</p>
                     </div>
                   </label>
+                  {replayAvailable && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
+                    <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
+                      onChange={() => { setMode("fixture_replay"); setCloudConsent(false); }} />
+                    <span className="radio-ui" /><div><b>{locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）"}</b>
+                    <p>{locale === "en" ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above." : "僅能回放完全相同的封存文字、主題與範圍，請先載入上方封存案例。"}</p></div>
+                  </label>}
                 </div>
                 {mode === "live" && (
                   <label className="cloud-consent">
@@ -1222,7 +1244,7 @@ export default function Home() {
               <div className="preview-runbar">
                 <div className="mode-mini">
                   <span className="footer-dot" />
-                  {mode === "local" ? t.localMode : t.liveMode}
+                  {mode === "local" ? t.localMode : mode === "live" ? t.liveMode : (locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）")}
                   {mode === "live" && cloudConsent ? (
                     <span className="notice-tag">
                       {locale === "en" ? "Consent given" : "已同意"}
@@ -1282,7 +1304,7 @@ export default function Home() {
                 >
                   {t.backToText}
                 </button>
-                {mode === "live" && (
+                {mode !== "local" && (
                   <button
                     className="button button-quiet"
                     onClick={useLocalFallback}
@@ -1306,8 +1328,8 @@ export default function Home() {
                 <div>
                   <span className="mode-label">
                     <i className="footer-dot" />
-                    {isSample
-                      ? t.synthetic
+                    {result.mode === "fixture_replay"
+                      ? (result.replay_source_kind ? (locale === "en" ? "SAVED AI REPLAY · OFFLINE" : "已封存 AI 回放 · 離線") : (locale === "en" ? "SAVED FIXTURE REPLAY · TEST" : "封存測試資料回放"))
                       : result.mode === "live"
                         ? t.live
                         : t.localResult}
@@ -1330,10 +1352,11 @@ export default function Home() {
                 <div className="summary-totals">
                   {Object.entries(result.summary_counts).map(
                     ([status, count]) => (
-                      <div key={status}>
+                      <button type="button" key={status} aria-pressed={filterStatus === status}
+                        onClick={() => setFilterStatus(filterStatus === status ? "all" : status as Status)}>
                         <b>{count}</b>
                         <span>{statusLabel(status as Status, locale)}</span>
-                      </div>
+                      </button>
                     ),
                   )}
                 </div>
@@ -1363,9 +1386,11 @@ export default function Home() {
                 </div>
               )}
               <div className="run-meta">
+                {result.mode === "fixture_replay" && result.replay_source_kind && <span>{locale === "en" ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || (locale === "en" ? "Unknown / not recorded" : "未知／未記錄")}</b></span>}
+                {result.prompt_version && <span>Prompt: <b>{result.prompt_version}</b></span>}
                 {result.model_id && (
                   <span>
-                    {t.model}: <b>{result.model_id}</b>
+                    {result.mode === "fixture_replay" ? (locale === "en" ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b>
                   </span>
                 )}
                 <span>
@@ -1376,6 +1401,9 @@ export default function Home() {
                 </span>
               </div>
               <div className="results-toolbar">
+                <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
+                  {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
+                </button>
                 <div>
                   <span className="section-kicker">
                     {result.units.length} {t.count}
@@ -1426,7 +1454,7 @@ export default function Home() {
                   <b>{t.warnings}</b>
                   <ul>
                     {result.warnings.map((warning, i) => (
-                      <li key={i}>{warning}</li>
+                      <li key={i}>{warningLabel(warning, locale)}</li>
                     ))}
                   </ul>
                 </div>
@@ -1460,6 +1488,17 @@ export default function Home() {
         </section>
       )}
 
+      {replayWarning && <p className="evaluation-panel" role="status">{locale === "en" ? "The configured saved replay is unavailable. Local comparison remains available; check the backend replay configuration." : "封存回放設定目前無法使用。仍可進行本機比對，請檢查後端回放設定。"}</p>}
+      <details className="evaluation-panel">
+        <summary>{locale === "en" ? "Why not ask a general AI? Architecture and evidence" : "為什麼不直接問一般 AI？架構與實證"}</summary>
+        <p>{locale === "en" ? "V0 asks the model directly. V2 extracts claims, verifies exact source quotes, then applies deterministic five-state rules and Decimal arithmetic." : "V0 直接請模型判斷。V2 先抽取主張、驗證逐字原文，再以確定性五態規則及 Decimal 運算核對。"}</p>
+        {!evaluation?.available ? <p>{locale === "en" ? "Formal human-adjudicated test results are unavailable. Exploratory runs are not formal research scores." : "尚無正式人核測試成績。探索性試跑不代表正式研究分數。"}</p> : <>
+          <p>{locale === "en" ? "Formal human-adjudicated frozen test" : "正式人核凍結測試"}</p>
+          {Object.entries(evaluation.variants).map(([variant, metrics]) => <div key={variant}><b>{variant}</b><ul>
+            {Object.entries(metrics).map(([name, metric]) => <li key={name}>{evaluationMetricLabel(name, locale)}: {metric.numerator}/{metric.denominator} · {metric.value === null ? "N/A" : `${(metric.value * 100).toFixed(1)}%`}</li>)}
+          </ul></div>)}
+        </>}
+      </details>
       <footer className="site-footer">
         <a className="brand" href="#top">
           <span className="brand-mark">m</span>
@@ -1484,6 +1523,19 @@ export default function Home() {
       </footer>
     </main>
   );
+}
+
+function ExampleSelector({examples, locale, busy, replayAvailable, onLoad}: {
+  examples: ExampleScenario[]; locale: Locale; busy: boolean; replayAvailable: boolean;
+  onLoad: (example?: ExampleScenario, saved?: boolean) => Promise<void>;
+}) {
+  return <div className="example-selector" aria-label={copy[locale].sampleLabel}>
+    <span>{copy[locale].sampleLabel}</span>
+    {examples.map((example) => <button className="button button-quiet" type="button" key={example.id}
+      disabled={busy} onClick={() => onLoad(example)}>{locale === "en" ? example.name_en : example.name_zh}</button>)}
+    {replayAvailable && <button className="button button-quiet" type="button" disabled={busy}
+      onClick={() => onLoad(undefined, true)}>{locale === "en" ? "Load saved AI replay (offline)" : "載入已封存 AI 回放（離線）"}</button>}
+  </div>;
 }
 
 function FindingCard({
@@ -1560,6 +1612,12 @@ function FindingCard({
                       : "本次提供文字中未找到對應主張。"}
                 </p>
               )}
+              {docId === "C" && result.claims.filter((claim) =>
+                unit.contract_claim_ids.includes(claim.claim_id) && claim.translation?.status === "machine_unreviewed"
+              ).map((claim) => <div className="reference-translation" key={claim.claim_id}>
+                <small>{locale === "en" ? "Machine translation · unreviewed" : "機器翻譯（未經人核）"}</small>
+                <p>{claim.translation!.en}</p>
+              </div>)}
               <button className="source-toggle" onClick={toggle}>
                 {expanded
                   ? locale === "en"
@@ -1800,7 +1858,12 @@ function SourceDocument({
   evidence: Unit["evidence_spans"];
   locale: Locale;
 }) {
+  const [fullText, setFullText] = useState(false);
   const selected = new Set(evidence.map((span) => span.paragraph_id));
+  const contextIds = new Set<string>();
+  doc.paragraphs.forEach((paragraph, index) => {
+    if (selected.has(paragraph.id)) doc.paragraphs.slice(Math.max(0, index - 1), index + 2).forEach((p) => contextIds.add(p.id));
+  });
   const label =
     doc.id === "A"
       ? locale === "en"
@@ -1828,9 +1891,10 @@ function SourceDocument({
           ? ` · ${locale === "en" ? "Missing attachment noted" : "有缺漏附件"}`
           : ""}
       </div>
+      <button className="text-button" aria-pressed={fullText} onClick={() => setFullText(!fullText)}>{fullText ? (locale === "en" ? "Show quote and context" : "顯示引文與前後段落") : (locale === "en" ? "Show full document" : "顯示完整文件")}</button>
       {doc.paragraphs
         .filter(
-          (paragraph) => selected.size === 0 || selected.has(paragraph.id),
+          (paragraph) => fullText || selected.size === 0 || contextIds.has(paragraph.id),
         )
         .map((paragraph) => (
           <HighlightedParagraph

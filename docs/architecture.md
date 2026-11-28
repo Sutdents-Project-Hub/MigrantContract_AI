@@ -60,7 +60,10 @@ flowchart LR
 | 後端 | Next.js 同源 | 用途 |
 |---|---|---|
 | GET /healthz |  | 服務存活 |
-| GET /api/v1/options | GET /api/options | 雲端擷取能否選擇 |
+| GET /api/v1/options | GET /api/options | 雲端與合規展示回放可用性及有限來源 metadata |
+| GET /api/v1/examples | GET /api/examples | 三組虛構展示輸入 |
+| GET /api/v1/replay-example | GET /api/replay-example | 明確公開展示授權的已封存案例輸入 |
+| GET /api/v1/evaluation-summary | GET /api/evaluation-summary | 驗證後的正式三版評測彙總或 unavailable |
 | GET /api/v1/example | GET /api/example | 取得可進實際運算的示例輸入 |
 | POST /api/v1/preview | POST /api/preview | 驗證並回傳原始文字、雜湊、段落及讀取狀態 |
 | POST /api/v1/compare | POST /api/compare | 回傳所有核對單位、理由、可比數值、證據及提問 |
@@ -68,3 +71,13 @@ flowchart LR
 從本機 http://127.0.0.1:8000/openapi.json 讀取 Pydantic 生成契約。請求包含 locale、same_job、topics、documents、mode、cloud_consent。文件各 12,000 Unicode code points、請求最多 256 KiB，兩側角色必須不同。scope 為完整或節錄，另有日期、缺附件和模糊區間。瀏覽器確認 UTF-8 TXT 後只傳文字。
 
 成功結果含 run_id、mode、模型與提示版本、規則版本、文件及段落、通過驗證的主張、五態數量、比較單位、分期結果、明列扣款小計、限制及延遲。原文定位採半開區間，計算欄位採十進位字串。錯誤格式為 {code, message, retryable, trace_id}，包含 413 大小、415 格式、422 輸入、429 頻率、502 回應、503 可用性和 504 逾時。回應採 Cache-Control: no-store。
+
+## 封存展示與正式分數信任邊界
+
+`MIGRANT_REPLAY_FILE` 是僅由後端環境指定的本機 JSON 檔；API 不接受檔案路徑。檔案不存在、JSON 或 schema 不符時停用回放並提供不含私有路徑的通用設定提示，本機比對仍可使用。ReplayBundle 維持既有 `document_hashes`、`topics`、`extraction`，新增完整 `documents: DocumentInput[]` 與 `provenance`。凡有來源的封存都必須提供 documents，啟動時驗證其 hash，執行時比較原文 hash、topics 及完整文件 metadata；回放只重用抽取，五態與金額由當次確定性引擎產生。模式及 schema 保持 `fixture_replay`，介面名稱為 Saved AI replay。
+
+provenance 包含 provider（openai/codex）、model_id（記錄標籤，可空）、actual_model（實際回應值，未知為 null）、prompt_version、source_kind（live_run/codex_extraction）、source_id（內部追溯，不傳 UI）及 publishable_demo（預設 false）。provider 與 source_kind 必須相符；來源欄位不是外部真實性的自動認證，仍由封存建立者核對原始證據。只有明確標記可公開的虛構／合法去識別展示才可設 `publishable_demo=true`，才開放回放選項及載入原文 endpoint。options 不回傳文件、抽取、source_id 或檔案位置。
+
+相容舊測試：無 provenance 的 caller-supplied legacy fixture 仍只檢查原有 hash/topics；不得視為可展示 AI 回放，不提供 options metadata 或載入原文。需要驗證範圍的測試應提供 documents；新 Saved AI 路徑一律使用完整綁定。
+
+`MIGRANT_EVAL_SUMMARY_FILE` 只讀取明確指定的正式 `eval.cli score` JSON。必須有 `scoring_status=human_adjudicated_primary`、gold SHA256、run_id 及 v0/v1/v2 metrics；僅白名單的計數比例可輸出，檢查整數 `0 ≤ n ≤ N`、有限比例且等於 n/N，N=0 僅接受 null。缺檔、探索結果或格式不符回 unavailable，不回原始 JSON、路徑、文件或分項回答。這是展示來源的格式與範圍檢查，不取代正式 CLI 對人核／凍結／同模型的流程驗證。

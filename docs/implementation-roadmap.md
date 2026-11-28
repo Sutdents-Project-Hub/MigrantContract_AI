@@ -76,3 +76,21 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 同步根 README、AGENTS、Profile，以及架構、比較引擎、資料、研究、來源、隱私、介面、競賽、兩元件 README 和環境變數範例。本次驗收於本機完成，未涉及部署。
 
 正式 Web build ID Bge2_EIFWe7GUqhGchYM8。開發封存 SHA-256 5e2daec7f892173fb53bd6ebee07ac2ba73665cd9875858cfba398e6296dbadb。另目視檢查桌面與 360px 結果，實際 Chromium A4 輸出含明列扣款小計與核對問題，列印檔留在記憶體。已移除專案暫存截圖、重複的生成資料及測試快取，保留本機運作依賴與交接證據。
+
+## 8. 2026-11-28 競賽優化與驗收證據
+
+依[競賽優化工作包](competition-optimization-plan.md)完成 P0 缺陷修正、研究流程與展示強化。本節記錄實際結果。優化工作包中的入選機率、名次及費用預測屬前期估計，未用作成果。
+
+| 工作包 | 實際驗證與成果 |
+|---|---|
+| A1 引文與條件 | 規則版本 `p0.2`。對先前 Codex P01 原始抽取重新驗證，契約引文「為扣除前金額」正確支持稅前。原結果 `EVIDENCE_INVALID` 改為可追溯的 `CONDITION_MISMATCH`，因只有招募文字明示按整月，仍屬不可直接比較。已測後置幣別、數字錯置、付款方向、反向證據與按主題處理缺附件。 |
+| A2 計分與題組 | 舊資料位元內容保持可重現，修復 P03 被誤計漏列及多報。舊版四題本機 V2 為 2／4 符合草稿，P03 正確配對契約單側。新版 12 對獨立情境家族、52 草稿核對項（開發 19，候選 33）。四組開發題全部完成，符合草稿 8／19、配對 19、漏列 0、多報 1，草稿重大差異漏報 4／5、錯誤安心 0／5。這兩組結果用於定位錯誤，參考是作者草稿。 |
+| A3 盲標註 | 以最終凍結生成候選 8 對的 A/B 空白表，各 33 項。獨立人核與第三人裁決為 gold 門檻，空表不能產生 gold。新版 dev 回放四組的完整評分與錯誤稽核和原本機 run 相同。[資料、指令與產物路徑](research-evaluation.md#2026-11-28-離線探索證據與限制) |
+| B1–B3 展示 | 標準、分期、安全三案例經實際本機引擎執行。住宿第 1–3 個月一致，第 4 個月起有差異；安全案例保留不同幣別及缺附件的保守結論。工作台支援來源全文、主題／五態篩選、雙語警告與下載。已測離線封存、出錯切回本機及帶未人核警語的參考英譯。正式研究摘要正向渲染以受控資料驗證，實際工作台顯示正式成績待完成。 |
+| B2 真實封存 | `private/eval/saved-ai-replay-standard-v1.json` 由既有 Codex 工程試跑的原始抽取封裝。實際應用離線重算薪資及住宿，得到 2 項差異及 1 項不可比。改動原文、文件範圍或主題的回放請求均拒絕。封存標籤 `gpt-6.2-sol`、提示 `migrant-extract-v2`、實際模型未知，現行設定的 OpenAI 提示版本為 `migrant-extract-v4`。 |
+| C1–C2 作品證據 | 已由兩版實際探索計分產生各三份 SVG，保留水印、零分母及未執行項，三張新版圖經 Chromium 渲染檢查。私人升級稿含 293 字摘要、兩張流程圖、五項方法比較表、五份實際操作素材及 150 秒錄製腳本。原版 DOCX 及排練影片保留。[展示交接](competition.md#2026-11-28-展示更新) |
+| 品質與整合 | 後端 `uv run --frozen ruff check app eval tests`、`ruff format --check app eval tests`、`mypy app eval`、`pytest -q` 通過（127 項）。前端 `pnpm lint`、`pnpm typecheck`、`pnpm build` 通過。以本機 FastAPI 8000 / Next.js 正式建置 3176 執行 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3176 pnpm test`，26 項全過，含桌面、手機尺寸與真實封存離線回放。本輪手機驗證使用 Chromium 手機尺寸。 |
+
+最終資料凍結 `synthetic-draft-v2.a3-final.freeze.json` SHA-256 為 `2c08d6aa9fee58ab95eac241c39ab6d5adc7c375cf32bb145f5415be4b8576e8`。新版探索 score SHA-256 為 `aac2fde94ef0a03ec159a58ca853081e88681b0a66cb275826d1ad3505aad4d8`。展示用封存 SHA-256 為 `3c94f594befafe000b6c2f002913292f33eaa3c4ad0e99096b55f1feef90081f`。Next.js build ID 為 `TmGF-nZNyOCeoP1B5FvbD`。保留各一份可重現的最終開發與展示證據，清理本輪自建的重複中間檔。
+
+2026-11-28 核對 OpenAI 官方模型頁。文件公開 `gpt-6.2-sol` 並支援 Responses 與結構化輸出，未列日期快照。正式評分仍需雙語獨立標註及第三人裁決、團隊確認可用帳號／確切服務模型／費用並核准一次候選集三版執行。學生實際貢獻、解說、簽署和送件由參賽隊伍完成。本輪無新模型請求、部署、簽署、報名或 Git 發布。[OpenAI 模型頁](https://developers.openai.com/api/docs/models/gpt-6.2-sol)

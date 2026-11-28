@@ -24,6 +24,12 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 `MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
+## 離線封存與研究摘要
+
+在啟動後端前設定 `MIGRANT_REPLAY_FILE` 為已封存、可公開展示的虛構案例絕對路徑。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算；保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。
+
+選填 `MIGRANT_EVAL_SUMMARY_FILE` 為人核正式評測的三版計分檔，工作台只顯示聚合數值。開發草稿、探索計分和真實文件不應用於此設定。
+
 ## 品質指令
 
 ```shell
@@ -32,4 +38,12 @@ uv run --frozen mypy app eval
 uv run --frozen pytest -q
 ```
 
-研究工具入口 `uv run --frozen python -m eval.cli --help`。合成草稿、真實推論、錄存回放、人核 gold 的要求見 [研究規格](../docs/research-evaluation.md)；模型與隱私見 [整合文件](../docs/integrations.md)及[安全規格](../docs/security-and-privacy.md)。
+研究工具入口 `uv run --frozen python -m eval.cli --help`。合成草稿、盲標註、真實推論、錄存回放、人核 gold 與 SVG 圖表指令見[研究規格](../docs/research-evaluation.md)。模型與隱私見[整合文件](../docs/integrations.md)及[安全規格](../docs/security-and-privacy.md)。
+
+## 選用離線展示與評測彙總
+
+後端啟動前可設定 `MIGRANT_REPLAY_FILE` 指向自己已核實的本機封存 JSON；不讀取預設 private 路徑、不自行搜尋或連線取得。封存必含 extraction、document_hashes、topics；可展示 AI 回放另須完整 documents 與 provenance（格式見[架構](../docs/architecture.md)），並明確設 publishable_demo=true 才會提供選項及載入原文。只可展示虛構或合法去識別資料；請勿把真實契約或 private 原始研究檔標記為可展示。封存來源與模型資格由建立者核實，actual_model 未有實際證據就維持 null。比對時須符合 exact 原文、topics 與文件 metadata；不符回 fixture_unavailable，不改用雲端或本機結果冒充回放。
+
+無 provenance 的舊 fixture 保留 hash/topics 測試相容性，但不開放 UI AI 回放或原文載入。產品新封存一律完整綁定。回放無網路呼叫、無 API 費用；過往推論的成本與模型記錄仍須如實揭露。
+
+`MIGRANT_EVAL_SUMMARY_FILE` 可指向正式 `eval.cli score` 產物，後端只顯示通過格式與比例檢查的 human_adjudicated_primary 三版彙總。未配置、探索性或損壞資料皆顯示 unavailable，不產生假成績。這個展示介面不代替人核與正式凍結流程。

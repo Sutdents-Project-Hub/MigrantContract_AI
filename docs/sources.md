@@ -38,3 +38,12 @@ source_id、URL、downloaded_at、visible_version_date、sha256、license/terms 
 
 - S10 廠工契約 DOCX。SHA-256 67727724b322b37fd70c5a3ab1e890b5a953a4e6dfd2aa16feeb72af81570cf2。
 - S11 人力需求書一頁 PDF。SHA-256 25f21791ba8939e38126308c66554ee3d48ec34fb9acb5ae7a58e46534123420。
+
+## 競賽規則複核（2026-11-28）
+
+已下載競賽官網 HTML，查核最新公告、參賽資格、FAQ、動態評審資料與高中職組獎勵。四份報名用 Word 範本及主辦海報也已核對。來源、查核日期及頁面雜湊見[簡章與評審資料](competition-rules-2026.md)。
+
+## 競賽優化查核（2026-11-28）
+
+- 官方 GPT-6.2 Sol 頁列 `gpt-6.2-sol` 並支援 Responses 及結構化輸出，頁面未列日期快照 ID。Codex 封存的請求標籤與正式 Responses API 的回傳型號各自記錄。參賽隊伍的帳號存取、計費與服務回傳待確認。[OpenAI 模型頁](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+- 第三方比較按公開用途整理。Google Translate 支援文件翻譯。LegalOn 提供法務審閱、翻譯及修改工作流程。ContractNLI 的論文任務是一份契約搭配多個假設，輸出三類推論與證據。這三項沒有在本案題組做同條件實驗。[Google Translate 說明](https://support.google.com/translate/answer/2534559?hl=en) · [LegalOn Review](https://www.legalontech.com/review) · [ContractNLI 原論文](https://aclanthology.org/2021.findings-emnlp.164/)

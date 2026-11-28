@@ -279,6 +279,8 @@ class CompareResponse(StrictModel):
     mode: Mode
     model_id: str | None = None
     prompt_version: str | None = None
+    actual_model: str | None = None
+    replay_source_kind: str | None = None
     rules_version: str
     documents: list[Document]
     claims: list[Claim]

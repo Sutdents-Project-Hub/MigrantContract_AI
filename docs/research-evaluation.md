@@ -6,7 +6,7 @@ H2：結構抽取與引用驗證降低錯引、缺條件、不可重現計算，
 H3：雙邊原文/具體核對問題可能改善使用者理解；僅小型探索，不推論法律保護或真實社會效益。
 
 ## 資料製作與 AI 自動化
-目標 12 組控制文件對（4 dev、8 frozen test），預估 60–90 gold units，非已完成。兩側材料同職缺；設計案例矩陣涵蓋五態、收入基礎、扣薪/另付、分期、幣別、模態、條件與缺頁、注入、完全一致/同義改寫。合成稿由 AI 依預先變更表草擬並驗證格式；建立來源家族清單與 derivation chain。不能拿另一公司契約假裝真實成對。
+目標 12 組控制文件對（4 dev、8 candidate_test）；v2 已產生 52 個合成 draft units，尚無 human gold。兩側材料同職缺；設計案例矩陣涵蓋五態、收入基礎、扣薪/另付、分期、幣別、模態、條件與缺頁、注入、完全一致/同義改寫。合成稿由 AI 依預先變更表草擬並驗證格式；建立來源家族清單與 derivation chain。不能拿另一公司契約假裝真實成對。
 
 Gold schema 每單位：pair_id/family_id/split/topic/anchor type+id/相關主張、兩側 evidence（原文、paragraph ID、span）、status、reason、quantity/conditions、可允許運算及適用範圍、importance（預先定義，非看答案後選）、annotator_id、review_status。兩位可閱讀雙語者先獨立標兩組 dev、不看模型答案；比對分歧，修訂標註手冊；正式測試再獨立標註、第三位或教師 adjudicate（文本理解，不作法律裁定）。未核草稿不可叫 gold。記錄原始 A/B、分歧、版本及一致率（分子/分母；kappa 可選，報小樣本限制）。
 
@@ -46,50 +46,104 @@ N = frozen gold comparison units（招募錨點+契約獨有+雙邊未載明）�
 
 每個比率附 n/N；不同文件內 units 相關，勿把其視為全獨立做誇大顯著性。若擴增樣本，用 family/pair bootstrap；P0 報全逐題和錯誤。必交三張表：V0/V1/V2 指標+成本；混淆矩陣；全部重大漏報/錯誤安心案例（原文+因果分類）。額外比較人工修正、OCR、真實配對需分開；無真實人核即不出正式數據。
 
-## 本機評測工具（2026-11-27 實作狀態）
+## 本機評測工具（2026-11-28 A2／A3）
 
-`backend/eval/` 提供標準函式庫為主的研究工具：可重現合成草稿 generator、資料 hash/來源家族 leakage 驗證、不可覆寫的 freeze manifest、V0/V1/V2 provider runner、status-blind 一對一錨點/條件配對 scorer、明列分母與 confusion matrix 的 JSON/Markdown/CSV 報表，以及 miss/extra/status-mismatch error audit。V1 與 V2 使用同一次抽取物件；run record 保留 raw shared extraction、其 hash、provider/prompt/schema/model/token/latency/retry/error metadata。失敗不丟題，記為 failed，計分時仍將未輸出 gold unit 留在分母。Scorer 不使用五態作配對條件，額外輸出計 `EXTRA`，漏列計 `MISSING`。目前輸出五態 accuracy/per-class PRF/macro-F1、可比差異 precision/recall、重大漏報/錯誤安心、原文位置引文存在率、證據單位覆蓋、總完成/可判讀覆蓋與技術拒答分子分母；不推算成本或未提供的語意支持率。
+變更分類：缺陷修正與已核准研究工具擴充。所有產物仍為 synthetic draft／local dev 探索；**沒有人工 gold、正式 V0/V1/V2 主成績或新 live 請求**。
 
-目前的 12 組是新撰寫的虛構英語情境，四組 dev、八組 candidate_test，family ID 均不同。每組都有來源說明、文件 SHA-256、generator version 與一個僅供標註參考的 draft hypothesis。generator 不會產出 gold；檔案只寫入 `backend/eval/data/raw/`，此路徑已被 `.gitignore` 忽略。手冊與空白模板位於 `backend/eval/annotations/`。尚未有獨立標註、裁決或 human-adjudicated gold，因此目前沒有任何正式指標。
+### 版本、資料與不可覆寫
 
-從 `backend/` 執行以下命令可再生並檢查本機草稿；freeze 檔若已存在，需使用新的明確版本路徑，避免悄悄改寫凍結快照：
+- `synthetic-pairs-v1` 的預設 generator 產物與歷史版本逐值一致；未改寫原有資料、freeze 或研究輸出。Legacy P03 的「未述伙食費」是缺載說明，不能當招募承諾錨點；`dataset.draft_pairs()` 僅在衍生探索參考時轉為 `contract_only` 與精準契約引文。歷史輸出若受此錯誤影響，保留原檔，以新版本路徑重算，不能拿原錯誤配對當效能基線。
+- `synthetic-pairs-v2` 是另立版本：12 個獨立撰寫的虛構製造業情境／文件布局 family，4 dev／8 candidate_test；每對 3–5 主題、4–5 units，共 **52 units（dev 19、candidate 33）**。同主題底薪＋總收入雙主張、服務月份、跨段試用期、未定試用期、合併費、收取方法、附件／附表、模糊字元、幣別、週／月休息及不可信注入文字皆有 authoring 案例。均為 AI 協作的工程合成資料，並非獨立作者或真實文件泛化證據。
+- 五態 draft 假設分布為 CONSISTENT 10、COMPARABLE_DIFFERENCE 10、ONE_SIDED 9、NOT_DIRECTLY_COMPARABLE 11、INSUFFICIENT_OR_UNCERTAIN 12；預先標記 10 個重要差異。這些不是人核結論。每 unit 的側別、原文錨點、paragraph Unicode offsets、條件及 importance 置於獨立 `authoring_reference`；文件 pair 只帶原文與 task roster。盲表不匯出 reference，也不匯出任何模型答案。
+- 生成、freeze、run、score、report、盲表及合併結果拒絕覆寫現有目標。Freeze 綁定精確 dataset bytes、split／family、程式／prompt／rules hashes；gold freeze 另綁定通過驗證的 annotation bytes。任何來源變更都需新路徑與新 freeze，保留舊版。資料與人工檔均在 ignored 本機路徑。
 
-```bash
-uv run python -m eval.cli generate-draft
-uv run python -m eval.cli validate-data --verify-reproducible
-uv run python -m eval.cli freeze
-```
-
-dev 探索 run 範例（Codex CLI 僅送入以上虛構 dev 文件；請先確認本機已有 Codex CLI 並使用已授權登入）：
+從 `backend/` 執行（若路徑已存在，必須升新的明確版本）：
 
 ```bash
-uv run python -m eval.cli run --split dev --pair-id P01 --variant all --mode live \
-  --provider codex_cli --authorize-live \
-  --output eval/runs/private/codex-cli-dev.json
+uv run --frozen python -m eval.cli generate-draft --version v2 --output eval/data/raw/synthetic-draft-v2.json
+uv run --frozen python -m eval.cli validate-data --dataset eval/data/raw/synthetic-draft-v2.json --verify-reproducible
+uv run --frozen python -m eval.cli freeze --dataset eval/data/raw/synthetic-draft-v2.json --output eval/data/raw/synthetic-draft-v2.a3-final.freeze.json
+uv run --frozen python -m eval.cli run --dataset eval/data/raw/synthetic-draft-v2.json --freeze eval/data/raw/synthetic-draft-v2.a3-final.freeze.json --split dev --variant v2 --mode local --output eval/runs/private/v2-a3-final-local-dev-20261128.json
+uv run --frozen python -m eval.cli score --exploratory --dataset eval/data/raw/synthetic-draft-v2.json --freeze eval/data/raw/synthetic-draft-v2.a3-final.freeze.json --runs eval/runs/private/v2-a3-final-local-dev-20261128.json --output eval/runs/private/v2-a3-final-local-dev-20261128-scores.json
+uv run --frozen python -m eval.cli report --scores eval/runs/private/v2-a3-final-local-dev-20261128-scores.json --markdown eval/runs/private/v2-a3-final-local-dev-20261128-report.md --csv eval/runs/private/v2-a3-final-local-dev-20261128-report.csv
 ```
 
-`--pair-id` 可限縮一組或多組 dev 題。Codex CLI provider 被限定 synthetic-only，停用 shell、工具、browser、plugins、MCP、skills 與多代理等功能，使用 read-only sandbox、ephemeral 執行與明確 model/reasoning effort。它是工程探索合作方式，不等同可鎖定模型版本的正式 V0/V1/V2 科學基線；Codex 服務 runtime 開銷、重試與模型更新可能影響可比性。所有 live provider 均須明確提供 `--authorize-live`；OpenAI 另外要求已設定 provider、model ID 與 API key。本工具不會自行呼叫 provider；上述指令沒有在工具開發或本次離線驗證中執行，實際請求與結果須由操作者執行並如實保留。local 模式只接受 V2 並使用本機 extractor，不載入模型 provider。fixture replay 使用 `--mode fixture_replay --replay <saved-run.json>`，只接受同一資料與 freeze hash 的 dev run 輸出，不載入 provider 或發出模型請求。
+Scorer 仍採 status-blind 一對一匹配，保留 `MISSING`／`EXTRA` 分母；條件只作來源錨點匹配的偏好，不用預測狀態挑答案。重複 pair/unit ID、未知狀態不得悄悄覆蓋或轉成「資訊不足」。本機模式只允許 V2；不能用規則冒充 V0/V1 的同模型結果。Fixture replay 只接受相同 dataset/freeze hash 的已存 dev output，標明 replay，沒有新推論。原始 freeze 的 source hash 驗證不因歷史檔案變舊而放寬。
 
-候選 test runner 只有在兩位不同標註者、獨立 adjudicator、每單位 A/B 原始標註與裁決紀錄都存在，`review_status=human_adjudicated`、candidate_test gold 已凍結且 hash 綁定精確資料檔後才可執行；只能使用明確授權、已設定 key/model 的 direct OpenAI live provider，並同時執行 V0/V1/V2。runner 以資料/gold/freeze hash 建立一次性本機 lock；即使中斷或失敗也保留首次嘗試，不可換輸出路徑重跑同一版本。test 不可用於提示調整。正式 score 再次驗證 gold 狀態、不同標註者/裁決者、unit review status、dataset hash、gold freeze hash、candidate_test split 與 family；任何 gate 不符即停止。合成 draft 可用 `score --exploratory` 在 dev 做流程檢查，但產物只含實際執行的 variants/pairs，標記為非 gold 探索結果，不能支持研究成績主張。
+### 雙盲標註、原始一致率與第三人裁決
 
 ```bash
-uv run python -m eval.cli score --exploratory --dataset eval/data/raw/synthetic-draft-v1.json \
-  --freeze eval/data/raw/synthetic-draft-v1.freeze.json \
-  --runs eval/runs/private/codex-cli-dev.json --output eval/runs/private/dev-exploratory.json
-uv run python -m eval.cli report --scores eval/runs/private/dev-exploratory.json \
-  --markdown eval/runs/private/dev-exploratory.md --csv eval/runs/private/dev-exploratory.csv
+uv run --frozen python -m eval.cli prepare-blind-sheets --dataset eval/data/raw/synthetic-draft-v2.json --freeze eval/data/raw/synthetic-draft-v2.a3-final.freeze.json --out-dir eval/annotations/private/v2-candidate-blind-a3-final-20261128
 ```
 
-除 local/replay 外，live mode 僅接受固定的 `codex_cli` 或 `openai` 名稱；不支援動態載入 module/factory。`app.engine` 與 local extractor 已存在，runner 已接上 V2/local extractor 呼叫，但端到端 runner/report 尚未實跑。此版本尚未完成：candidate-test gold、實際 Codex CLI dev request/raw output、端到端 V0/V1/V2 run/score/report、錯誤分類人工審核及使用者研究。產生草稿、freeze 或離線測試不得被描述成上述成果。
+已產生的 `annotator-A.json`、`annotator-B.json` 是**空白表**。只含原文、段落編號、文件／段落字元範圍與固定 task ID/topic；沒有預填狀態、錨點、條件、importance、人名或模型輸出。A/B 各自保管並完成獨立雙語閱讀，不可查看 `authoring_reference`、模型回答或對方表格。每個 task 須填 status、側別／錨點、雙側適用條件、quantity、允許運算（不可算則空陣列）、importance、理由、逐字證據及完整 A/C 段落檢查清單；真實填入 `annotator_id`、`completed_by_human=true`、`independence_attested=true`。原文字段不可改寫。工具能驗證格式與來源，不能驗證自然人身份或其獨立性；由團隊負責真實紀錄與同意。
 
-本次本機檢查：`python3 -m compileall -q eval tests/test_evaluation.py` 通過；`python3 -m eval.cli generate-draft` 產生 12 組、4/8 split，`python3 -m eval.cli validate-data --verify-reproducible` 回報 `valid=true`、`reproducible=true`；`.venv/bin/pytest tests/test_evaluation.py -q` 通過 7 項測試。另以 `.venv/bin/ruff check app eval tests/test_evaluation.py`、`.venv/bin/ruff format --check app eval tests/test_evaluation.py`、`.venv/bin/mypy app eval` 驗證通過。測試涵蓋 family/split、freeze hash 變更偵測、跨模型證據配對、condition preference、contract-only/both-absent、嚴格引文位置、MISSING/EXTRA、19+ extras 的 polynomial matching、local provider 禁止及 fixture replay hash gate。未執行 Codex CLI、OpenAI API、正式 candidate-test 或模型評分。
+兩份實際完成的 A/B 可先產生**裁決前**一致率與分歧，不產生 gold：
+
+```bash
+uv run --frozen python -m eval.cli merge-annotations --dataset eval/data/raw/synthetic-draft-v2.json --freeze eval/data/raw/synthetic-draft-v2.a3-final.freeze.json --annotation-a eval/annotations/private/v2-candidate-blind-a3-final-20261128/annotator-A.json --annotation-b eval/annotations/private/v2-candidate-blind-a3-final-20261128/annotator-B.json --agreement-output eval/annotations/private/v2-agreement-before.json
+```
+
+報告含逐 pair 原始狀態一致數／分母、逐態雙方同判／至少一方判此態的計數、Cohen's κ（退化零分母 N/A）、所有結構性分歧，以及**全空白**裁決模板。這是小型合成題的相互一致，並非正確率；同文件 units 相關。
+
+由與 A/B 不同的第三位實際人員，將報告中的 `adjudication_template` 另存裁決 JSON，填入自己的身份、獨立與實際完成聲明，對**全部 33 units（包含 A/B 一致者）**給出 `resolved=true`、完整 `resolution`、證據及理由。保留原始 A/B；工具不替其填答或自動採納一致答案。裁決輸入的 dataset/A/B hashes 必須相符；任何 unresolved、漏題、重題、空身份、錯原文或缺欄均阻擋 gold。
+
+```bash
+uv run --frozen python -m eval.cli merge-annotations --dataset eval/data/raw/synthetic-draft-v2.json --freeze eval/data/raw/synthetic-draft-v2.a3-final.freeze.json --annotation-a eval/annotations/private/v2-candidate-blind-a3-final-20261128/annotator-A.json --annotation-b eval/annotations/private/v2-candidate-blind-a3-final-20261128/annotator-B.json --agreement-output eval/annotations/private/v2-agreement-final.json --adjudication eval/annotations/private/v2-adjudication.json --gold-output eval/annotations/private/gold-v2.json --gold-freeze eval/annotations/private/gold-v2.freeze.json
+```
+
+最後指令**尚未由真人資料執行**。只有全部 gate 通過才輸出 `human_adjudicated` gold 與 sealed manifest；pytest 的合成人名／裁決 fixture 只在暫存目錄驗證程式，不構成研究標註。未能解決題目不得選擇性刪題；需保留分歧，於主測試前另版修訂 roster 及重新獨立標註。
+
+Candidate test runner 與 primary score 保持原嚴格 gate：完整人核 gold、gold freeze、唯一 A/B／第三人、完整候選 split、一次性本機 lock，以及明確授權且已設定 provider/model/key 的 direct OpenAI live 模式，同時執行 V0/V1/V2。只有 `--authorize-live` 不會自動取得模型資格、資料條件或費用授權。Codex CLI 僅可 synthetic dev 探索，非可鎖定 snapshot 的正式科學基線。本任務沒有呼叫 live、沒有執行 candidate test，也沒有填入真實 API metadata。
+
+團隊完成上列裁決和模型授權後，從 `backend/` 執行一次下列正式流程。第一個指令讀入本機忽略的 `.env`，會對 OpenAI 發出付費請求。執行後查對每次回傳模型、完成數與失敗紀錄，保留原始 run。
+
+```bash
+uv run --frozen --env-file .env python -m eval.cli run \
+  --dataset eval/data/raw/synthetic-draft-v2.json \
+  --freeze eval/annotations/private/gold-v2.freeze.json \
+  --gold eval/annotations/private/gold-v2.json \
+  --split candidate_test --variant all --mode live --provider openai --authorize-live \
+  --output eval/runs/private/v2-primary.json
+uv run --frozen python -m eval.cli score \
+  --dataset eval/data/raw/synthetic-draft-v2.json \
+  --freeze eval/annotations/private/gold-v2.freeze.json \
+  --gold eval/annotations/private/gold-v2.json \
+  --runs eval/runs/private/v2-primary.json \
+  --output eval/runs/private/v2-primary-scores.json
+```
+
+### 2026-11-28 離線探索證據與限制
+
+`uv run --frozen ruff check eval tests/test_evaluation.py tests/test_annotation_helper.py`、`uv run --frozen mypy app eval` 與 `uv run --frozen pytest tests/test_evaluation.py tests/test_annotation_helper.py -q` 通過（14 tests）。涵蓋 v1 bytes 不變、P03 契約錨點、v2 可重現與唯一 family、盲表不洩漏假設、空白／身份／裁決拒絕、完整封存 fixture、引文修改／freeze 偵測、strict scorer 重複／未知標籤，以及既有一對一 MISSING/EXTRA、condition preference、local provider 與 replay gate。
+
+| 實際 dev 探索 | 假設相符 n/N | matched / missing / extra | 重要差異漏報 | 錯誤安心 |
+|---|---:|---:|---:|---:|
+| v1 新版正確對齊參考＋本機 V2 | 2/4 | 4 / 0 / 0 | 0/0（N/A） | 0/0（N/A） |
+| v2 挑戰草稿＋本機 V2 | 8/19 | 19 / 0 / 1 | 4/5 | 0/5 |
+
+兩列資料內容、units 與難度不同，**不得據此主張模型效益、顯著改善或正式準確率**。v1 P03 已正確配對契約單側；餘兩個錯誤為條件／稅基不可比。v2 全部 11 個狀態差異及 1 個額外輸出已保留 error_audit；原因包括本機抽取對英文數字字詞／語序及中文月期間辨識不足、同主題多主張歧義、跨段覆蓋／證據驗證拒答。未改資料迎合 extractor，也未調整 candidate-test。沒有達到計畫中「顯著提升」的效益主張；待真實雙語審閱及明確授權的模型 dev 驗證。
+
+本機資料／freeze：`backend/eval/data/raw/synthetic-draft-v1-a2-20261128.json`／`synthetic-draft-v1-a2-20261128.a3-final.freeze.json`、`synthetic-draft-v2.json`／`synthetic-draft-v2.a3-final.freeze.json`。Run、scores、Markdown/CSV 完整逐題證據位於 `backend/eval/runs/private/v1-a2-20261128-a3-final-local-dev-20261128*` 與 `v2-a3-final-local-dev-20261128*`；皆 ignored，不自動提交。盲表位於 `backend/eval/annotations/private/v2-candidate-blind-a3-final-20261128/`。`v2-a3-final-fixture-replay-dev-20261128.json` 與其 `-scores.json` 已實跑並驗證四組 dev 的完整評分與 error_audit 均與原 local run 相同；replay 明示回放、不新增推論。最後重新驗證兩版 freeze source hashes 相符。本任務初次自建、已失效的中間 freeze/run/空白表在驗證與最後版本分數完全相同後已清理；任何任務開始前的研究資料與凍結輸出均未覆寫。
+
+### SVG 報告（C1）
+
+從 `backend/` 執行，圖檔可重生，計分輸入須保留原有紀錄。
+
+```bash
+uv run --frozen python -m eval.cli chart \
+  --scores eval/runs/private/v2-a3-final-local-dev-20261128-scores.json \
+  --out-dir ../private/eval/v2-exploratory-charts
+```
+
+輸出 `variant-metrics.svg`、`confusion-matrix.svg`、`error-distribution.svg`。圖表依計分檔的 `scoring_status` 標明探索或正式，未執行的版本、零分母均顯示 N/A，Macro-F1 標參與平均類別數。錯誤圖中的技術拒答可與狀態誤判重疊。兩組開發題已輸出 SVG；實際正式評測完成後可用相同指令讀取正式 score，指定另一個輸出目錄。展示用正式摘要設定見[模型整合](integrations.md)。
 
 ## 小型使用者研究（有條件）
 3–5 位符合英文能力的成年移工、20–30 分鐘/人；同意、可撤回、匿名虛構情境；兩難度相近題組，交錯分派一般翻譯 vs 本工具。記錄找到原文、固定基本薪/伙食費/45,000 是否保證等問題的答對數與完成時間、理解一致與不足是否等於安全、信心及困難。只有教師/學生試用時標 proxy usability；無人則功能走查，未驗證目標使用者。禁止 AI 扮演真人研究或生成假訪談。將觀察與技術指標分開，按實際人數/情境報告。
 
-## 交付證據表（初始化全部未完成）
-- dataset manifest、annotation handbook、獨立 A/B 與 adjudicated gold、split/hash：待產生及人核
-- V0/V1/V2 raw outputs、run manifests、metrics、confusion、error analysis：待實際執行
-- demo golden fixture 與操作測試：待實作（不計入主盲測）
+## 交付證據表
+- v1/v2 synthetic dataset、split/family manifest、annotation handbook、空白盲表及 freeze：已離線產生／驗證；獨立 A/B、第三人裁決與真人 gold：尚待人工完成
+- V2 local dev run／fixture replay、探索性 scores／confusion／error audit：已產生；同模型 V0/V1/V2 正式主實驗：尚未執行
+- 展示封存及操作測試：已完成，使用個別虛構案例，不計入主盲測。[本輪證據](implementation-roadmap.md#8-2026-11-28-競賽優化與驗收證據)
 - 使用者研究：待招募/審閱/同意；可降級
 - 真實成對資料：未取得；不可宣稱具真實泛化證據

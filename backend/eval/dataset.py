@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -57,9 +58,10 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
         if pair.get("source_type") != "synthetic_draft":
             errors.append(f"{pair.get('pair_id')}: source_type is not synthetic_draft")
         if (
-            pair.get("draft_annotation", {}).get("review_status")
-            != "synthetic_draft_not_gold"
-        ):
+            pair.get("draft_annotation", {})
+            if payload.get("schema_version") == 1
+            else payload.get("authoring_reference", {})
+        ).get("review_status") != "synthetic_draft_not_gold":
             errors.append(
                 f"{pair.get('pair_id')}: draft label incorrectly marked as gold"
             )
@@ -72,6 +74,53 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
                 errors.append(
                     f"{pair.get('pair_id')}: document hash mismatch ({doc.get('document_id')})"
                 )
+    if payload.get("schema_version") == 2:
+        from .scoring import STATUSES, _citation_valid, _unit_kind
+
+        references = payload.get("authoring_reference", {}).get("units", [])
+        if not isinstance(references, list) or not 48 <= len(references) <= 60:
+            errors.append("v2 requires 48-60 authored reference units")
+            references = []
+        task_ids = [
+            task.get("unit_id")
+            for pair in pairs
+            for task in pair.get("annotation_tasks", [])
+        ]
+        ref_ids = [unit.get("unit_id") for unit in references]
+        if (
+            len(set(task_ids)) != len(task_ids)
+            or len(set(ref_ids)) != len(ref_ids)
+            or set(task_ids) != set(ref_ids)
+        ):
+            errors.append("v2 reference/task roster must be unique and complete")
+        pair_map = {pair["pair_id"]: pair for pair in pairs}
+        for pair in pairs:
+            if not 3 <= len(pair.get("selected_topics", [])) <= 5:
+                errors.append("v2 pair requires 3-5 selected topics")
+            if not 4 <= len(pair.get("annotation_tasks", [])) <= 5:
+                errors.append("v2 pair requires 4-5 authored task slots")
+            if {d.get("role") for d in pair.get("documents", [])} != {
+                "advertisement",
+                "contract",
+            }:
+                errors.append("v2 requires explicit advertisement and contract sides")
+        for unit in references:
+            pair = pair_map.get(unit.get("pair_id"))
+            if (
+                pair is None
+                or unit.get("draft_status_hypothesis") not in STATUSES
+                or unit.get("importance") not in {"ordinary", "important"}
+                or not unit.get("condition_key")
+            ):
+                errors.append(
+                    "invalid v2 reference identity/status/importance/conditions"
+                )
+                continue
+            if _unit_kind(unit, pair) != unit.get("alignment_kind") or any(
+                not _citation_valid(pair, span)
+                for span in unit.get("evidence_spans", [])
+            ):
+                errors.append("v2 reference anchor/side/evidence invalid")
     if any(len(splits) > 1 for splits in by_family.values()):
         errors.append("source family leakage across splits")
     if any(len(splits) > 1 for splits in by_source.values()):
@@ -84,7 +133,80 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
 
 
 def verify_reproducible(payload: dict[str, Any]) -> bool:
-    return payload == generated_payload(seed=int(payload.get("seed", -1)))
+    version = {"synthetic-pairs-v1": "v1", "synthetic-pairs-v2": "v2"}.get(
+        str(payload.get("generator"))
+    )
+    if version is None:
+        return False
+    try:
+        return payload == generated_payload(
+            seed=int(payload.get("seed", -1)), version=version
+        )
+    except (ValueError, TypeError):
+        return False
+
+
+def draft_pairs(payload: dict[str, Any], pair_ids: set[str]) -> list[dict[str, Any]]:
+    """Derive exploratory references without mutating historical v1 bytes.
+
+    The two legacy explicit 'not stated' sentences are absence notices, not
+    recruitment promises. Their only anchor is the actual contract citation.
+    """
+    pairs = []
+    for pair in payload["pairs"]:
+        if pair["split"] != "dev" or pair["pair_id"] not in pair_ids:
+            continue
+        if payload.get("schema_version") == 2:
+            units = [
+                dict(unit, status=unit["draft_status_hypothesis"])
+                for unit in payload["authoring_reference"]["units"]
+                if unit["pair_id"] == pair["pair_id"]
+            ]
+        else:
+            draft = pair["draft_annotation"]
+            contract_only = pair["pair_id"] in {"P03", "P09"}
+            spans = []
+            for doc in pair["documents"]:
+                if contract_only and doc["role"] == "advertisement":
+                    continue
+                side = "A" if doc["role"] == "advertisement" else "C"
+                for index, line in enumerate(
+                    (
+                        m.group()
+                        for m in re.finditer(r"[^\r\n]+", doc["text"])
+                        if m.group().strip()
+                    ),
+                    1,
+                ):
+                    spans.append(
+                        {
+                            "document_id": side,
+                            "paragraph_id": f"{side}{index:02d}",
+                            "start_char": 0,
+                            "end_char": len(line),
+                            "quote": line,
+                        }
+                    )
+            units = [
+                {
+                    "unit_id": pair["pair_id"] + "-DRAFT",
+                    "topic": draft["topic"],
+                    "subtype": draft["subtype"],
+                    "alignment_kind": "contract_only"
+                    if contract_only
+                    else "advertisement_anchor",
+                    "anchor_quote": None
+                    if contract_only
+                    else draft["evidence_quotes"][0],
+                    "evidence_spans": spans,
+                    "status": draft["draft_status_hypothesis"],
+                    "importance": "unreviewed",
+                }
+            ]
+        pairs.append(
+            {"pair_id": pair["pair_id"], "documents": pair["documents"], "units": units}
+        )
+    return pairs
 
 
 def freeze(
@@ -99,7 +221,18 @@ def freeze(
     if errors:
         raise ValueError("dataset validation failed: " + "; ".join(errors))
     annotation_hash = None
-    if annotation_path and annotation_path.exists():
+    if annotation_path:
+        from .scoring import validate_gold
+
+        if not annotation_path.is_file():
+            raise ValueError("annotation file does not exist")
+        gate_errors = validate_gold(
+            load_json(annotation_path), dataset_path, annotation_path
+        )
+        if gate_errors:
+            raise PermissionError(
+                "cannot freeze unvalidated human gold: " + "; ".join(gate_errors)
+            )
         annotation_hash = sha256_bytes(annotation_path.read_bytes())
     repo_root = Path(__file__).resolve().parents[2]
     source_paths = [
@@ -117,6 +250,9 @@ def freeze(
         "backend/eval/runner.py",
         "backend/eval/scoring.py",
         "backend/eval/synthetic.py",
+        "backend/eval/synthetic_v2.py",
+        "backend/eval/dataset.py",
+        "backend/eval/annotate_helper.py",
         "backend/pyproject.toml",
         "backend/uv.lock",
         "docs/comparison-engine.md",
@@ -143,8 +279,10 @@ def freeze(
         "generator": payload.get("generator"),
         "split_manifest": {p["pair_id"]: p["split"] for p in payload["pairs"]},
         "family_manifest": {p["pair_id"]: p["family_id"] for p in payload["pairs"]},
-        "review_status": "synthetic_draft_not_gold",
-        "scoring_authorized": False,
+        "review_status": "human_adjudicated"
+        if annotation_hash
+        else "synthetic_draft_not_gold",
+        "scoring_authorized": bool(annotation_hash),
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
@@ -164,6 +302,18 @@ def verify_freeze(dataset_path: Path, freeze_path: Path) -> tuple[bool, str]:
         p["pair_id"]: p["split"] for p in payload["pairs"]
     }:
         return False, "split manifest differs"
+    if manifest.get("family_manifest") != {
+        p["pair_id"]: p["family_id"] for p in payload["pairs"]
+    }:
+        return False, "family manifest differs"
+    if manifest.get("annotation_sha256"):
+        annotation_path = Path(manifest.get("annotation_path") or "")
+        if (
+            not annotation_path.is_file()
+            or sha256_bytes(annotation_path.read_bytes())
+            != manifest["annotation_sha256"]
+        ):
+            return False, "frozen annotation file changed or missing"
     repo_root = Path(__file__).resolve().parents[2]
     for name, expected in manifest.get("source_file_sha256", {}).items():
         path = repo_root / name

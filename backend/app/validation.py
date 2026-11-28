@@ -1,7 +1,8 @@
+import re
 from collections import Counter
 from decimal import Decimal
 
-from .ingest import incomplete_document
+from .ingest import ATTACHMENT_PRESENT, OMITTED_ATTACHMENT, incomplete_document
 from .local_extract import (
     DEDUCTION,
     ESTIMATE,
@@ -11,19 +12,21 @@ from .local_extract import (
     NET,
     OVERTIME_AVAILABILITY,
     SEPARATE,
+    TOPIC_PATTERNS,
     classification,
+    collection_in,
     conditions_in,
+    payer_in,
+    payer_signals,
     period_in,
     quantity_in,
 )
 from .models import Claim, Document, Evidence, Extraction, Quantity, Subtype, Topic
 from .text_rules import (
-    FREE,
-    NEGATED_FREE,
+    CURRENCY,
     currency_code,
-    money_mentions,
+    free_in,
     normalized,
-    numeric_mentions,
 )
 
 EVIDENCE_FIELDS = set(Claim.model_fields) - {
@@ -44,6 +47,27 @@ PAY_BASES = {
     Subtype.COMBINED: "fee",
 }
 QUANTITY_KEY = {"exact": "value", "min": "lower", "max": "upper"}
+
+
+def semantic_text(text: str, model_evidence: bool) -> str:
+    """Bounded evidence vocabulary, not permission to trust a model assertion.
+
+    Rewriting is only for checking the cited field; original source spans remain
+    untouched. Unsupported paraphrases still require review rather than guessing.
+    """
+    if not model_evidence:
+        return text
+    aliases = (
+        (r"\bbasic remuneration\b", "base salary"),
+        (r"\bliving quarters\b", "accommodation"),
+        (r"\bprior to (?:any )?withholding\b", "before deductions"),
+        (r"\bwithout (?:any )?overtime(?: pay)?\b", "excluding overtime"),
+        (r"\bbilled independently\b", "separate payment"),
+        (r"\bwhole calendar month\b", "full month"),
+    )
+    for pattern, replacement in aliases:
+        text = re.sub(pattern, replacement, text, flags=re.I)
+    return text
 
 
 def source_span_valid(span: Evidence, document: Document) -> bool:
@@ -71,7 +95,7 @@ def values(quantity: Quantity) -> list[str]:
 
 
 def validation_issues(
-    claim: Claim, document: Document
+    claim: Claim, document: Document, *, model_evidence: bool = False
 ) -> tuple[list[str], list[Evidence]]:
     evidence = [
         span for span in claim.evidence_spans if source_span_valid(span, document)
@@ -79,7 +103,11 @@ def validation_issues(
     if not evidence or len(evidence) != len(claim.evidence_spans):
         return ["EVIDENCE_INVALID"], evidence
     source_map = {
-        field: [normalized(span.quote) for span in evidence if field in span.supports]
+        field: [
+            semantic_text(normalized(span.quote), model_evidence)
+            for span in evidence
+            if field in span.supports
+        ]
         for field in EVIDENCE_FIELDS
     }
     source_ids = {span.paragraph_id for span in evidence}
@@ -106,6 +134,10 @@ def validation_issues(
         return ["EVIDENCE_INVALID"], evidence
     if claim.pay_basis != "unknown" and PAY_BASES.get(claim.subtype) != claim.pay_basis:
         return ["EVIDENCE_INVALID"], evidence
+    if claim.unit is not None and claim.unit != (
+        "days" if claim.topic in {Topic.REGULAR_REST, Topic.ANNUAL_LEAVE} else "money"
+    ):
+        return ["EVIDENCE_INVALID"], evidence
 
     quantity_values = values(claim.quantity)
     if claim.quantity.kind in {"exact", "min", "max", "range"} and not quantity_values:
@@ -117,25 +149,20 @@ def validation_issues(
         period_in(quote) == claim.period for quote in source_map["period"]
     ):
         return ["EVIDENCE_INVALID"], evidence
-    if (
-        claim.currency is not None
-        and not any(
-            currency == claim.currency
+    if claim.currency is not None:
+        currencies = {
+            currency_code(match.group())
             for quote in source_map["currency"] + source_map["quantity"]
-            for _, currency in money_mentions(quote)
-        )
-        and not any(
-            currency_code(quote.strip()) == claim.currency
-            for quote in source_map["currency"]
-        )
-    ):
-        return ["EVIDENCE_INVALID"], evidence
+            for match in re.finditer(CURRENCY, quote, re.I)
+        }
+        if currencies != {claim.currency}:
+            return ["EVIDENCE_INVALID"], evidence
 
     conditions = {(condition.kind, condition.value) for condition in claim.conditions}
     observed = {
         (condition.kind, condition.value)
         for quote in source_map["conditions"]
-        + [normalized(span.quote) for span in evidence]
+        + [semantic_text(normalized(span.quote), model_evidence) for span in evidence]
         for condition in conditions_in(quote, claim.topic)
     }
     # 全期措辭可被同側具體且有引文的期間例外限制。
@@ -147,37 +174,81 @@ def validation_issues(
         return ["CONTEXT_UNVERIFIED"], evidence
     if conditions - observed:
         return ["EVIDENCE_INVALID"], evidence
-
-    text = " ".join(normalized(span.quote) for span in evidence)
-    if claim.tax_basis == "gross" and not GROSS.search(text):
+    cited_conditions = {
+        (condition.kind, condition.value)
+        for quote in source_map["conditions"]
+        for condition in conditions_in(quote, claim.topic)
+    }
+    if conditions - cited_conditions:
         return ["EVIDENCE_INVALID"], evidence
-    if claim.tax_basis == "net" and not NET.search(text):
+
+    text = " ".join(
+        semantic_text(normalized(span.quote), model_evidence) for span in evidence
+    )
+    tax_text = " ".join(source_map["tax_basis"])
+    negated_tax = re.search(
+        r"\bnot\s+(?:gross|net|before (?:tax|deductions)|after tax)|非稅[前後]|不是稅[前後]",
+        text,
+    )
+    if claim.tax_basis != "unspecified" and (
+        negated_tax or GROSS.search(text) and NET.search(text)
+    ):
+        return ["EVIDENCE_INVALID"], evidence
+    if claim.tax_basis == "gross" and (NET.search(text) or not GROSS.search(tax_text)):
+        return ["EVIDENCE_INVALID"], evidence
+    if claim.tax_basis == "net" and (GROSS.search(text) or not NET.search(tax_text)):
         return ["EVIDENCE_INVALID"], evidence
     if claim.tax_basis == "unspecified" and (GROSS.search(text) or NET.search(text)):
         return ["CONTEXT_UNVERIFIED"], evidence
     if claim.includes_overtime is True and (
         EXCL_OVERTIME.search(text)
-        or not (INCL_OVERTIME.search(text) or OVERTIME_AVAILABILITY.search(text))
+        or not (
+            INCL_OVERTIME.search(" ".join(source_map["includes_overtime"]))
+            or OVERTIME_AVAILABILITY.search(" ".join(source_map["includes_overtime"]))
+        )
     ):
         return ["EVIDENCE_INVALID"], evidence
-    if claim.includes_overtime is False and not EXCL_OVERTIME.search(text):
+    if claim.includes_overtime is False and not EXCL_OVERTIME.search(
+        " ".join(source_map["includes_overtime"])
+    ):
+        return ["EVIDENCE_INVALID"], evidence
+    if claim.includes_overtime is False and INCL_OVERTIME.search(
+        EXCL_OVERTIME.sub("", text)
+    ):
         return ["EVIDENCE_INVALID"], evidence
     if claim.includes_overtime is None and (
         EXCL_OVERTIME.search(text) or INCL_OVERTIME.search(text)
     ):
         return ["CONTEXT_UNVERIFIED"], evidence
-    observed_collection = (
-        "salary_deduction"
-        if DEDUCTION.search(text)
-        else "separate_payment"
-        if SEPARATE.search(text)
-        else "unspecified"
-    )
+    observed_collection = collection_in(text)
     if (
         claim.topic in {Topic.FOOD, Topic.ACCOMMODATION}
         and claim.collection_method != observed_collection
     ):
         return ["EVIDENCE_INVALID"], evidence
+    if claim.topic in {Topic.FOOD, Topic.ACCOMMODATION}:
+        if all(payer_signals(text)):
+            return ["EVIDENCE_INVALID"], evidence
+        if DEDUCTION.search(text) and SEPARATE.search(text):
+            return ["EVIDENCE_INVALID"], evidence
+        if (
+            claim.collection_method != "unspecified"
+            and collection_in(" ".join(source_map["collection_method"]))
+            != claim.collection_method
+        ):
+            return ["EVIDENCE_INVALID"], evidence
+        payer = payer_in(text)
+        if claim.payer != payer:
+            return [
+                "CONTEXT_UNVERIFIED"
+                if claim.payer == "unspecified" and payer != "unspecified"
+                else "EVIDENCE_INVALID"
+            ], evidence
+        if (
+            claim.payer != "unspecified"
+            and payer_in(" ".join(source_map["payer"])) != claim.payer
+        ):
+            return ["EVIDENCE_INVALID"], evidence
     if (
         claim.quantity.kind == "exact"
         and ESTIMATE.search(text)
@@ -197,7 +268,11 @@ def quantity_grounded(claim: Claim, quotes: list[str], expected: list[str]) -> b
         return False
     candidates = [quantity_in(quote, claim.topic)[0] for quote in quotes]
     if claim.quantity.kind == "range":
-        return set(decimals) <= {Decimal(value) for value in numeric_mentions(quotes)}
+        return any(
+            candidate.kind == "range"
+            and [Decimal(value) for value in values(candidate)] == decimals
+            for candidate in candidates
+        )
     if any(
         candidate.kind == claim.quantity.kind
         and values(candidate)
@@ -206,16 +281,14 @@ def quantity_grounded(claim: Claim, quotes: list[str], expected: list[str]) -> b
     ):
         return True
     if claim.quantity.kind == "exact" and decimals[0] == 0:
-        return any(
-            FREE.search(quote) and not NEGATED_FREE.search(quote) for quote in quotes
-        )
+        return any(free_in(quote) for quote in quotes)
     return False
 
 
 def review_issues(
     extraction: Extraction, document: Document, topic: Topic
 ) -> list[str]:
-    if incomplete_document(document):
+    if missing_reference_affects(document, topic):
         return ["SOURCE_INCOMPLETE"]
     reviews = [
         item
@@ -240,9 +313,34 @@ def review_issues(
     return []
 
 
+def missing_reference_affects(document: Document, topic: Topic) -> bool:
+    if not incomplete_document(document):
+        return False
+    if document.missing_attachment:
+        return True
+    if any(ATTACHMENT_PRESENT.match(p.text) for p in document.paragraphs):
+        return False
+    references = [p for p in document.paragraphs if OMITTED_ATTACHMENT.search(p.text)]
+    affected: set[Topic] = set()
+    for paragraph in references:
+        topics = {
+            candidate
+            for candidate, _, pattern in TOPIC_PATTERNS
+            if re.search(pattern, paragraph.text, re.I)
+        }
+        # Generic references, multi-topic paragraphs and unclear text cannot be
+        # safely localized without reading the missing material.
+        if len(topics) != 1 or paragraph.reading_status != "readable":
+            return True
+        affected.update(topics)
+    return not references or topic in affected
+
+
 def validate_extraction(
     extraction: Extraction,
     documents: list[Document],
+    *,
+    model_evidence: bool = False,
 ) -> tuple[dict[str, tuple[list[str], list[Evidence]]], list[Claim]]:
     lookup = {document.id: document for document in documents}
     ids = Counter(claim.claim_id for claim in extraction.claims)
@@ -251,7 +349,9 @@ def validate_extraction(
     for claim in extraction.claims:
         if claim.claim_id in results:
             continue
-        issues, spans = validation_issues(claim, lookup[claim.document_id])
+        issues, spans = validation_issues(
+            claim, lookup[claim.document_id], model_evidence=model_evidence
+        )
         if ids[claim.claim_id] != 1:
             issues = ["EVIDENCE_INVALID"]
         results[claim.claim_id] = issues, spans

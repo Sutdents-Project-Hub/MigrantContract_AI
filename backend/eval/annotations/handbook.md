@@ -24,8 +24,15 @@
 
 ## 獨立標註與 adjudication
 
-兩位標註者先各自標兩組 dev，不看模型輸出；記錄各態與關鍵數字/期間/模態/條件一致數及分母，保留分歧原文。修訂手冊後再做 candidate-test gold。第三位／教師只裁決文字含義，不裁法律效力。無法裁決的 unit 保留爭議記錄，不放主要成績；不得在看見模型結果後選擇性排除。
+兩位標註者先各自標兩組 dev，不看模型輸出；記錄各態與關鍵數字/期間/模態/條件一致數及分母，保留分歧原文。修訂手冊後再做 candidate-test gold。第三位／教師只裁決文字含義，不裁法律效力。無法裁決的 unit 保留爭議記錄並阻擋主要成績，不可在凍結 roster 中選擇性排除；必須在主測試前另版修訂資料並重新獨立標註。
 
 ## Split、凍結與執行
 
 以來源/模板 family 分組。改數字、改寫、翻譯、OCR 或排版變體仍屬同 family，不可跨 split。`candidate_test` manifest、gold、prompt、規則及來源雜湊在第一次正式執行前凍結。開發、提示與規則變更只能使用 dev。凍結後只可由受限 runner 執行一次主測試；若修正資料，升新版本、保留舊版並標明已看過舊 test。
+
+
+## v2 工具交換格式（2026-11-28）
+
+操作命令與真實執行狀態見 `docs/research-evaluation.md`。`prepare-blind-sheets` 只輸出原文／段落索引及空欄，不可交付 authoring_reference 或模型答案給 A/B。`annotator_id` 必須由實際標註者填寫，並以 `completed_by_human`、`independence_attested` 確認真實獨立完成。每 task 填 `alignment_kind`、`condition_key`、`conditions`、`quantity`、`allowed_operations`、`status`、`evidence_spans`、`importance`、`rationale`、完整兩側 `inspected_paragraph_ids`。無主張時保留空值／空陣列並明示理由；不可把未載明句當招募承諾。
+
+`merge-annotations` 的第一階段只報原始一致率／κ／結構分歧及空裁決表，不會產生 gold。第三位不同人員須逐題（包含 A/B 一致者）提供完整 resolution、理由／證據及 resolved；無法以只有人名或只填分歧者繞過。全部通過才輸出 human_adjudicated 與新的不可覆寫 freeze。程式只能驗證輸入身份欄位、格式、精確引文與 hash，不能證明自然人或獨立性。團隊須保存真實原始工作紀錄。

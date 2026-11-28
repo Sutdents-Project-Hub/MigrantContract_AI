@@ -15,8 +15,9 @@
 
 P0 在瀏覽器與後端記憶體內處理，原文段落使用 ID、Unicode 半開位置及 SHA-256。英文解釋獨立於引文。修改後重新送出會產生新 run_id，清除或重新整理會移除瀏覽器狀態。
 
-- backend/app/example.py 含工程展示案例，工作台以本機引擎執行。案例有六列、包含模糊字元，與研究題分開。
-- backend/eval/synthetic.py 可重生控制情境草稿。該資料含預定比較議題、來源家族、兩側語言、原文與雜湊，草稿應先由人獨立判讀。
+- `backend/app/example.py` 含三個獨立於研究題的虛構案例。標準案例有六列、包含模糊字元。其他案例展示分期與安全情境。工作台以本機引擎執行。
+- `backend/eval/synthetic.py` 與 `backend/eval/synthetic_v2.py` 分別定義既有和新版草稿。盲表僅提供主題、原文、定位與待填欄位，作者假設與模型輸出保留在私有評測材料。人核流程見[研究規格](research-evaluation.md)。
+- 已封存 AI 回放以環境設定明確選用；可展示版本同時綁定完整文件資料、SHA-256、主題與擷取來源。只有明確可公開的虛構封存可顯示於工作台。相關資料放在 `private/eval/`。
 - backend/eval/annotations/ 提供審閱手冊與欄位樣板。真人審閱、同意及聯絡對照存放於 Git 忽略的 private/。
 - 輸出建議放 private/eval/，並以分開的 run 及 freeze 檔管理。含原始文字的 provider 輸出也視為原文。公開包須逐檔查授權和個資。
 

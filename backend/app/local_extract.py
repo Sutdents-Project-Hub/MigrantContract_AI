@@ -18,9 +18,8 @@ from .models import (
 )
 from .text_rules import (
     COUNT_PATTERN,
-    FREE,
-    NEGATED_FREE,
     NUMBER_PATTERN,
+    free_in,
     money_mentions,
     normalized,
     parse_count,
@@ -86,7 +85,10 @@ CONDITION_ONLY = re.compile(
     r"|(?:the above|this applies|only |provided that|except |however|during |after |if |unless ))",
     re.I,
 )
-GROSS = re.compile(r"稅前|\bgross\b|before tax", re.I)
+GROSS = re.compile(
+    r"稅前|扣除前(?:金額)?|扣款前|未扣(?:除|款)前|\bgross\b|before (?:tax|deductions)|pre-tax",
+    re.I,
+)
 NET = re.compile(
     r"稅後|到手|實領|\bnet (?:pay|salary|income|earnings)\b|after tax", re.I
 )
@@ -102,7 +104,9 @@ DEDUCTION = re.compile(
 SEPARATE = re.compile(
     r"另行支付|另付|另外支付|paid separately|separate payment|pay separately", re.I
 )
-FULL_MONTH = re.compile(r"整月|全月|full month|complete month", re.I)
+FULL_MONTH = re.compile(
+    r"整月|全月|完整(?:工作)?月|足月|full (?:working )?month|complete month", re.I
+)
 FULL_TERM = re.compile(
     r"(?:全|整個|整段)(?:契約|合約)(?:期間)?|契約全期|合約全期|全期|throughout (?:the )?(?:full )?contract|entire (?:contract|term)|(?:full|whole) contract (?:term|period)",
     re.I,
@@ -147,7 +151,7 @@ PERIOD_PATTERNS: tuple[
     ),
     (
         "month",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:個)?月|月薪|\b(?:per|each|every)\s+(?:(?:full|complete)\s+)?(?:({COUNT_PATTERN})\s+)?months?\b|\bmonthly\b",
+        rf"每\s*({COUNT_PATTERN})?\s*(?:個)?月|月薪|\b(?:per|each|every)\s+(?:(?:full(?: working)?|complete)\s+)?(?:({COUNT_PATTERN})\s+)?months?\b|\bmonthly\b",
     ),
     (
         "year",
@@ -196,17 +200,17 @@ NO_STATEMENT = re.compile(
     re.IGNORECASE,
 )
 FEE_CONTEXT = re.compile(
-    r"費|價|扣|收|付|負擔|免|free|charge|cost|fee|pay|deduct", re.IGNORECASE
+    r"費|價|扣|收|付|負擔|免|free|charge|cost|fee|pay|deduct|covered", re.IGNORECASE
 )
 
 FEE_ALLOWANCE = re.compile(r"補助|津貼|補貼|\ballowance\b|\bsubsid(?:y|ized)\b", re.I)
 UNPAID_LEAVE = re.compile(r"無薪|不支薪|不帶薪|不給薪|unpaid|without pay", re.I)
 WORKER_PAYS = re.compile(
-    r"(?:由)?勞工.{0,5}(?:支付|負擔)|(?:the )?worker (?:pays|shall pay|is responsible)",
+    r"(?:由)?(?:勞工|受僱人|乙方).{0,5}(?:支付|負擔|另付)|自付|(?:the )?(?:worker|employee) (?:pays|shall pay|is responsible)",
     re.I,
 )
 EMPLOYER_PAYS = re.compile(
-    r"(?:由)?雇主.{0,5}(?:支付|負擔)|(?:the )?employer (?:pays|shall pay|covers|is responsible)",
+    r"(?:由)?(?:雇主|甲方).{0,5}(?:支付|負擔)|(?:the )?(?:employer|company) (?:pays|shall pay|covers|is responsible)|covered by (?:the )?employer",
     re.I,
 )
 DEPENDENCY = re.compile(
@@ -353,7 +357,7 @@ def quantity_in(text: str, topic: Topic) -> tuple[Quantity, str | None]:
             kind="exact", value=amount
         ) if amount is not None else Quantity(), None
     fees = topic in {Topic.ACCOMMODATION, Topic.FOOD}
-    if fees and FREE.search(text) and not NEGATED_FREE.search(text):
+    if fees and free_in(text):
         if not money_mentions(text) or all(
             amount == "0" for amount, _ in money_mentions(text)
         ):
@@ -521,9 +525,21 @@ def collection_in(
     return "unspecified"
 
 
+def payer_signals(text: str) -> tuple[bool, bool]:
+    text = re.sub(
+        r"(?:勞工|受僱人|乙方|雇主|甲方).{0,3}(?:不|無需|無須)(?:支付|負擔)"
+        r"|(?:worker|employee|employer|company) (?:shall not|does not|need not) pay",
+        "",
+        text,
+        flags=re.I,
+    )
+    return bool(WORKER_PAYS.search(text) or DEDUCTION.search(text)), bool(
+        EMPLOYER_PAYS.search(text)
+    )
+
+
 def payer_in(text: str) -> Literal["worker", "employer", "unspecified"]:
-    worker = WORKER_PAYS.search(text) or DEDUCTION.search(text)
-    employer = EMPLOYER_PAYS.search(text)
+    worker, employer = payer_signals(text)
     if worker and not employer:
         return "worker"
     if employer and not worker:

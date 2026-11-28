@@ -17,6 +17,104 @@ STATUSES = [
 ]
 
 
+def validate_review_record(unit: dict[str, Any], pair: dict[str, Any]) -> list[str]:
+    """Validate explicitly supplied annotation fields; never supply an answer."""
+    errors: list[str] = []
+    if unit.get("status") not in STATUSES:
+        errors.append("a resolved five-state status is required")
+    kind = unit.get("alignment_kind")
+    if kind not in {"advertisement_anchor", "contract_only", "both_absent"}:
+        errors.append("explicit alignment_kind required")
+    elif _unit_kind(unit, pair) != kind:
+        errors.append("source evidence/anchors disagree with alignment_kind")
+    spans = unit.get("evidence_spans")
+    if not isinstance(spans, list) or any(
+        not isinstance(span, dict) or not _citation_valid(pair, span) for span in spans
+    ):
+        errors.append(
+            "all citations must resolve to original paragraph character offsets"
+        )
+    elif kind != "both_absent" and not spans:
+        errors.append("source evidence is required for every non-absence record")
+    if isinstance(spans, list) and all(isinstance(span, dict) for span in spans):
+        sides = {_source_side(span.get("document_id"), pair) for span in spans}
+        if kind == "advertisement_anchor" and "A" not in sides:
+            errors.append(
+                "advertisement anchor requires an actual advertisement citation"
+            )
+        if kind == "contract_only" and sides != {"C"}:
+            errors.append(
+                "contract-only anchor requires only actual contract citations"
+            )
+        quote = unit.get("anchor_quote")
+        if quote is not None and (
+            not isinstance(quote, str)
+            or not quote.strip()
+            or not any(
+                _source_side(span.get("document_id"), pair) == "A"
+                and (quote in span.get("quote", "") or span.get("quote", "") in quote)
+                for span in spans
+            )
+        ):
+            errors.append("anchor_quote must overlap a cited advertisement passage")
+    if kind == "both_absent" and (
+        unit.get("status") != "INSUFFICIENT_OR_UNCERTAIN"
+        or "BOTH_NOT_STATED" not in unit.get("reason_codes", [])
+    ):
+        errors.append("both_absent requires insufficient status and BOTH_NOT_STATED")
+    if (
+        unit.get("status")
+        in {"CONSISTENT", "COMPARABLE_DIFFERENCE", "NOT_DIRECTLY_COMPARABLE"}
+        and isinstance(spans, list)
+        and {_source_side(span.get("document_id"), pair) for span in spans}
+        != {"A", "C"}
+    ):
+        errors.append("bilateral judgments require evidence from both sources")
+    if (
+        not isinstance(unit.get("condition_key"), str)
+        or not unit["condition_key"].strip()
+    ):
+        errors.append("explicit condition_key (including unknown/none) required")
+    if (
+        not isinstance(unit.get("conditions"), (dict, list))
+        or not isinstance(unit.get("quantity"), dict)
+        or not isinstance(unit.get("allowed_operations"), list)
+    ):
+        errors.append("explicit conditions, quantity and allowed_operations required")
+    if unit.get("importance") not in {"ordinary", "important"}:
+        errors.append("predefined importance is required")
+    if not isinstance(unit.get("rationale"), str) or not unit["rationale"].strip():
+        errors.append("human rationale is required")
+    inspected = unit.get("inspected_paragraph_ids")
+    for side in ("A", "C"):
+        document = next(
+            (
+                d
+                for d in pair["documents"]
+                if d["role"] == ("advertisement" if side == "A" else "contract")
+            ),
+            None,
+        )
+        expected = {
+            f"{side}{i:02d}"
+            for i, _ in enumerate(
+                (
+                    m
+                    for m in re.finditer(r"[^\r\n]+", (document or {}).get("text", ""))
+                    if m.group().strip()
+                ),
+                1,
+            )
+        }
+        if (
+            not isinstance(inspected, dict)
+            or not isinstance(inspected.get(side), list)
+            or set(inspected[side]) != expected
+        ):
+            errors.append(f"complete {side} document-context inspection required")
+    return errors
+
+
 def validate_gold(
     gold: dict[str, Any],
     dataset_path: Path,
@@ -35,16 +133,23 @@ def validate_gold(
         errors.append("gold is not bound to the exact frozen dataset file")
     annotators = gold.get("annotators", [])
     ids = [a.get("annotator_id") if isinstance(a, dict) else a for a in annotators]
-    ids = [x for x in ids if isinstance(x, str) and x.strip()]
+    ids = [x.strip() for x in ids if isinstance(x, str) and x.strip()]
     adjudicator = gold.get("adjudicator_id")
     if len(set(ids)) < 2:
         errors.append("two distinct non-empty annotator IDs are required")
     if (
         not isinstance(adjudicator, str)
         or not adjudicator.strip()
-        or adjudicator in ids
+        or adjudicator.strip() in ids
     ):
         errors.append("independent adjudicator ID is required")
+    if (
+        gold.get("human_completion_attested") is not True
+        or gold.get("independence_attested") is not True
+    ):
+        errors.append(
+            "explicit human completion and independence attestations required"
+        )
     if freeze_path is not None:
         try:
             manifest = json.loads(freeze_path.read_text(encoding="utf-8"))
@@ -81,10 +186,33 @@ def validate_gold(
             if not source_pair or family != source_pair.get("family_id"):
                 errors.append(f"family provenance mismatch for {pair.get('pair_id')}")
             fam_splits.setdefault(str(family), set()).add(str(split))
+            expected_tasks = {
+                t["unit_id"]: t["topic"]
+                for t in (source_pair or {}).get("annotation_tasks", [])
+            }
+            units = pair.get("units", [])
+            unit_ids = (
+                [u.get("unit_id") for u in units] if isinstance(units, list) else []
+            )
+            if len(set(unit_ids)) != len(unit_ids):
+                errors.append(f"duplicate unit_id in {pair.get('pair_id')}")
+            if expected_tasks and (
+                set(unit_ids) != set(expected_tasks)
+                or any(
+                    u.get("topic") != expected_tasks.get(u.get("unit_id"))
+                    for u in units
+                )
+            ):
+                errors.append(f"gold task roster mismatch for {pair.get('pair_id')}")
             if not isinstance(pair.get("units"), list) or not pair.get("units"):
                 errors.append(f"gold pair {pair.get('pair_id')} has no units")
                 continue
             for unit in pair["units"]:
+                if source_pair:
+                    errors.extend(
+                        f"{unit.get('unit_id')}: {e}"
+                        for e in validate_review_record(unit, source_pair)
+                    )
                 if unit.get("status") not in STATUSES:
                     errors.append(
                         f"invalid status in {pair.get('pair_id')}/{unit.get('unit_id')}"
@@ -137,12 +265,41 @@ def validate_gold(
                         errors.append(
                             f"unit {unit.get('unit_id')} lacks two distinct identified annotators"
                         )
+                    if adjudication.get("resolved") is not True:
+                        errors.append(
+                            f"unit {unit.get('unit_id')} adjudication is unresolved"
+                        )
                     if adjudicator_id != adjudicator or adjudication.get(
                         "status"
                     ) != unit.get("status"):
                         errors.append(
                             f"unit {unit.get('unit_id')} adjudication identity/status mismatch"
                         )
+                    if source_pair:
+                        for record in (annotation_a, annotation_b, adjudication):
+                            errors.extend(
+                                f"{unit.get('unit_id')} review: {e}"
+                                for e in validate_review_record(record, source_pair)
+                            )
+                        for field in (
+                            "alignment_kind",
+                            "anchor_quote",
+                            "anchor_claim_id",
+                            "contract_claim_ids",
+                            "reason_codes",
+                            "inspected_paragraph_ids",
+                            "evidence_spans",
+                            "condition_key",
+                            "conditions",
+                            "quantity",
+                            "importance",
+                            "rationale",
+                            "allowed_operations",
+                        ):
+                            if adjudication.get(field) != unit.get(field):
+                                errors.append(
+                                    f"unit {unit.get('unit_id')} resolved {field} differs from adjudication"
+                                )
                     if (
                         annotation_a.get("status") not in STATUSES
                         or annotation_b.get("status") not in STATUSES
@@ -461,6 +618,20 @@ def _assign(
 def score(
     gold_pairs: list[dict[str, Any]], predicted_pairs: list[dict[str, Any]]
 ) -> dict[str, Any]:
+    for label, pairs in (("gold", gold_pairs), ("predicted", predicted_pairs)):
+        pair_ids = [p["pair_id"] for p in pairs]
+        if len(set(pair_ids)) != len(pair_ids):
+            raise ValueError(
+                f"duplicate {label} pair_id would silently discard records"
+            )
+        for pair in pairs:
+            unit_ids = [u.get("unit_id") for u in pair.get("units", [])]
+            if len(set(unit_ids)) != len(unit_ids):
+                raise ValueError(f"duplicate {label} unit_id")
+            if any(
+                unit.get("status") not in STATUSES for unit in pair.get("units", [])
+            ):
+                raise ValueError(f"invalid {label} status; refusing silent relabeling")
     gold_by_id = {p["pair_id"]: p for p in gold_pairs}
     pred_by_id = {p["pair_id"]: p for p in predicted_pairs}
     matrix = {

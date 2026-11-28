@@ -76,3 +76,18 @@ ComparisonUnit：unit_id、topic、anchor_claim_id|null、contract_claim_ids[]�
 - 金額 0 和免費需有原文。只有一方明示免費時可指出收費義務不同。差額仍須兩邊有相同幣別與給付週期。未擬定的區間比較規則保留不可比。
 - 明示試用期長度可從同份文件取得，按「試用期內／期滿後」決定分界，並附上定義段落。月份分段採左閉右開，條款不重疊、期間缺口或模糊內容皆在分段上呈現。小計只計契約中的明列扣薪金額，伙食另付由單列顯示。
 - 本機擷取以雙語常見措辭及明示格式為範圍。複合段落或不常見同義詞可能遺漏或觸發資訊不足。研究工具可獨立測出遺漏、分段與過度拒答。
+
+### A1 證據分層與安全邊界（2026-11-28）
+
+此次確定性規則版本為 `p0.2`，與既有 `p0.1` 封存結果區分；舊模型原始抽取可離線重算，重算不得冒稱原始模型輸出或既有凍結成績。
+
+- 本機抽取維持可重現的明確語法；模型抽取／fixture replay 另以有限的語意同義表驗證欄位引文，例如 `basic remuneration`、`prior to any withholding`、`without overtime pay`、`billed independently`、`whole calendar month`。只改驗證用文字，不改原文、位置或模型值。未知改寫仍保留不確定；沒有反向詞不代表有正向證據。
+- 所有模式均要求逐字 span、同側段落、可辨讀原文及已檢查上下文。模型填寫稅基、加班、收取方式、條件與付款人時，須有 `supports` 指定該欄位的引文；反向稅基、否定詞、同一主張互相矛盾的收費方式或付款人不得通過。數值及範圍必須由對應數量引文還原，不能把服務月數拼成費用區間；單位依主題檢查，填寫幣別必須明示且不得混幣別。
+- 金額支援前／後綴幣別（`TWD 34,000`、`34,000 NTD`、`1,100 USD`）及中英逗號句讀；未寫幣別仍不猜。支援「扣除前金額／扣款前／未扣除前」、`pre-tax`、`before deductions`、「完整工作月／足月」、`full working month`，與受僱人／乙方／甲方／company covers 等明示付款措辭。
+- 「免收／無需支付／無須負擔／no fee／waived」可支持零費用，否定免費不能。`covered by employer` 僅在直接費用語境、未列非零費用或向勞工追收時支持免費；已列金額且雇主支付仍保留原金額與雇主付款人，不改成零。補助／津貼不當成費用，扣薪與另付分開；同額不同付款人或收取方式可列差異，但不捏造金額差額。
+- 本機上下文檢查只找明示遺漏與衝突，不取代模型數值；先按語意同義表核對主張類型，避免把「不含加班」附近的底薪誤認為漏列加班費。明示條件與跨段付款方式仍必須引用、保留；未定義試用期不補月份。
+- 使用者勾選缺附件仍影響整份文件。自動附件參照只有在每個依賴段落均可明確且唯一定位至一個主題時，才限該主題保留 `SOURCE_INCOMPLETE`；泛稱附件、多主題段落或模糊段落仍保守影響全文件。附件實際提供與否沿用既有辨識邊界，不推斷未提供內容。
+
+歷史 synthetic dev P01 的完整來源已重建為 tiny fixture regression：契約「每月基本工資為新臺幣 34,000 元，為扣除前金額。加班費另行計算。」可驗證 gross 與加班另計，因此不再誤報 `EVIDENCE_INVALID` 或 `CONTEXT_UNVERIFIED`。但契約沒有招募的 `full month` 條件，結果仍是 `NOT_DIRECTLY_COMPARABLE / CONDITION_MISMATCH`，不宣稱一致。此測試是工程合成 fixture，不是新 live run、人工 gold 或研究成績。
+
+本次 A1 的 focused 驗證：`uv run --frozen ruff check app tests/test_validation.py`、`uv run --frozen mypy app` 通過；`uv run --frozen pytest tests/test_engine.py tests/test_validation.py -q` 通過 74 tests。新增 27 個合成工程測試涵蓋 P01／P02、後綴幣別、欄位同義改寫、無根據語意／數字／條件、稅基與加班反向、免費否定、付款方向、缺附件主題隔離與區間誤拼。整合驗證與其他工作包結果由 roadmap evidence ledger 記錄；未發出模型請求。

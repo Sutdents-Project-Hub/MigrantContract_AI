@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models import CompareRequest, Document, Extraction, Status, Topic
 from app.models import Evidence as EvidenceSpan
 
-PROMPT_VERSION = "migrant-extract-v3"
+PROMPT_VERSION = "migrant-extract-v4"
 
 
 @dataclass

@@ -24,12 +24,12 @@ pnpm build
 pnpm start --hostname 127.0.0.1 --port 3176
 ```
 
-開啟[本機工作台](http://127.0.0.1:3176)。點 **Try an example** 可載入展示案例，以本機規則即時核對。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。範例有六個核對項目，包含明確的基本薪差額、條件不同的總收入及無法辨讀的特休天數。
+開啟[本機工作台](http://127.0.0.1:3176)。可試用三個虛構案例，以本機規則即時核對薪資基礎、分期費用或缺漏條款。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。若已設定可公開的模型封存，工作台也會提供[離線回放](docs/competition.md#2026-11-28-展示更新)。
 
 ## 功能與邊界
 
-- 英文預設、可切換繁體中文。比較前預覽，結果可點回逐字引文與周邊段落。
-- 支援按主題篩選五態、核對分期及下載雙語 UTF-8 問題清單。金額以後端 Decimal 計算。
+- 英文預設、可切換繁體中文。比較前預覽，結果可點回逐字引文並展開全文。模型若有附英文參考譯文，會標示尚未人核。
+- 可按主題與五態篩選、核對分期及下載雙語 UTF-8 問題清單。金額以後端 Decimal 計算。
 - 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
 - 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
 
@@ -39,7 +39,7 @@ pnpm start --hostname 127.0.0.1 --port 3176
 |---|---|---|
 | [Web](web/README.md) | `web/src/`、`pnpm-lock.yaml` | Next.js 工作台、同源代理、Playwright |
 | [Backend](backend/README.md) | `backend/app/`、`uv.lock` | FastAPI、驗證、確定性比較、OpenAI adapter |
-| [研究工具](docs/research-evaluation.md) | `backend/eval/` | 草稿生成、封存、V0/V1/V2、計分與報告 |
+| [研究工具](docs/research-evaluation.md) | `backend/eval/` | 生成草稿、雙盲標註匯出與裁決、封存、V0/V1/V2、計分與 SVG 報告 |
 
 驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
 
@@ -48,6 +48,6 @@ pnpm start --hostname 127.0.0.1 --port 3176
 - [專案 Profile](docs/project-profile.md)、[目標與驗收](docs/project-overview.md)、[架構與 API](docs/architecture.md)
 - [比較引擎](docs/comparison-engine.md)、[介面行為](docs/ux-spec.md)、[模型整合](docs/integrations.md)
 - [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
-- [競賽展示與交接](docs/competition.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
+- [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
 Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。若後續建立本機 Compose，project name 使用 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。

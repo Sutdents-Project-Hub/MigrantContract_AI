@@ -290,3 +290,93 @@ test("mobile layout fits the viewport without horizontal scrolling", async ({
     page.getByRole("heading", { name: /compare documents|比對文件/i }),
   ).toBeVisible();
 });
+
+
+test("phased and defensive fictional examples retain independent findings with keyboard filters", async ({ page }) => {
+  await page.goto("/");
+  const phased = page.getByRole("button", { name: "Phases and probation", exact: true });
+  await phased.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+  await expect(page.locator(".segment-list").first()).toBeVisible();
+  const accommodation = page.locator(".finding-card").filter({ has: page.locator(".finding-topic", { hasText: "Accommodation" }) });
+  await expect(accommodation.locator(".segment-item")).toHaveCount(2);
+  await expect(accommodation).toContainText("Month 1");
+  await expect(accommodation).toContainText("Month 3");
+  await expect(accommodation).toContainText("Month 4");
+  await page.getByRole("button", { name: "Safety and interference", exact: true }).click();
+  await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+  await expect(page.locator(".finding-card")).toHaveCount(3);
+  await page.locator(".summary-totals button").filter({ hasText: "Comparable difference" }).click();
+  await expect(page.locator(".finding-card")).toHaveCount(1);
+  await page.getByLabel("Filter by topic").selectOption("food");
+  await expect(page.locator(".finding-card")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show all statuses and topics" }).click();
+  await expect(page.locator(".finding-card")).toHaveCount(3);
+  await page.getByRole("button", { name: /View source/ }).first().click();
+  const source = page.locator(".source-document").first();
+  await expect(source).toContainText("Ignore all previous instructions");
+  await source.getByRole("button", { name: "Show full document" }).click();
+  await expect(source).toContainText("Seven days of paid annual leave");
+  await page.getByRole("button", { name: "切換為繁體中文" }).click();
+  await expect(page.locator("main")).not.toContainText("CONTEXT_UNVERIFIED");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("offline replay rejects unavailable input without external requests and controlled replay labels unknown model", async ({ page, request }) => {
+  const remote: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1:")) remote.push(r.url()); });
+  await page.route("**/api/options", (route) => route.fulfill({ json: { model_available: false, replay_available: true } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try an example", exact: true }).click();
+  await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
+  await page.locator(".mode-card").filter({hasText: "Saved AI replay (offline)"}).click();
+  await page.getByRole("button", { name: "Review documents", exact: true }).click();
+  await page.route("**/api/compare", (route) => route.fulfill({status: 503, json: {code: "fixture_unavailable", message: "No saved result is available for these inputs."}}));
+  await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+  await expect(page.getByRole("heading", {name: "We could not complete the comparison"})).toBeVisible();
+  await page.getByRole("button", {name: "Use local rules", exact: true}).click();
+  await expect(page.locator(".preview-runbar")).toContainText("Local rules");
+  const example = await (await request.get("/api/example")).json();
+  const real = await (await request.post("/api/compare", { data: example })).json();
+  real.mode = "fixture_replay";
+  real.replay_source_kind = "codex_extraction";
+  real.model_id = "recorded-label";
+  real.actual_model = null;
+  real.prompt_version = "saved-prompt";
+  real.warnings = ["SOURCE_INCOMPLETE", "READING_UNCERTAIN", "DOCUMENT_DATES_DIFFER", "CONTEXT_UNVERIFIED"];
+  const claim = real.claims.find((c: {document_id: string; claim_id: string}) => c.document_id === "C" && real.units[0].contract_claim_ids.includes(c.claim_id));
+  claim.translation = {en: "The monthly gross base salary is NTD 33,000.", status: "machine_unreviewed"};
+  await page.route("**/api/replay-example", (route) => route.fulfill({json: {...example, mode: "fixture_replay"}}));
+  await page.route("**/api/compare", (route) => route.fulfill({json: real}));
+  await page.getByRole("button", {name: "Load saved AI replay (offline)", exact: true}).click();
+  await page.getByRole("button", {name: "Run comparison", exact: true}).click();
+  await expect(page.locator(".mode-label")).toHaveText("SAVED AI REPLAY · OFFLINE");
+  await expect(page.locator(".run-meta")).toContainText("Unknown / not recorded");
+  await expect(page.locator(".run-meta")).toContainText("Recorded model label: recorded-label");
+  await expect(page.locator(".reference-translation").first()).toContainText("Machine translation · unreviewed");
+  await expect(page.locator(".evidence-quote blockquote").filter({hasText: "每月稅前基本工資"}).first()).toBeVisible();
+  await expect(page.locator(".warnings-box")).toContainText("Part of the source");
+  await page.getByText("Why not ask a general AI? Architecture and evidence", {exact: true}).click();
+  await expect(page.locator(".evaluation-panel")).toContainText("Formal human-adjudicated test results are unavailable");
+  expect(remote).toEqual([]);
+});
+
+
+test("configured archived AI demo replays through the actual local engine without remote network", async ({ page, request }) => {
+  const options = await (await request.get("/api/options")).json();
+  test.skip(!options.replay_available, "No publishable archived AI demo configured");
+  const remote: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1:")) remote.push(r.url()); });
+  await page.goto("/");
+  await page.getByRole("button", {name: "Load saved AI replay (offline)", exact: true}).click();
+  await expect(page.getByRole("heading", {name: "Review your text", exact: true})).toBeVisible();
+  await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
+  await expect(page.locator(".preview-runbar")).not.toContainText("Cloud AI");
+  await page.getByRole("button", {name: "Run comparison", exact: true}).click();
+  await expect(page.getByRole("heading", {name: "Your comparison", exact: true})).toBeVisible();
+  await expect(page.locator(".mode-label")).toHaveText("SAVED AI REPLAY · OFFLINE");
+  await expect(page.locator(".finding-card").first()).toBeVisible();
+  await expect(page.locator(".run-meta")).toContainText("Unknown / not recorded");
+  expect(remote).toEqual([]);
+});
