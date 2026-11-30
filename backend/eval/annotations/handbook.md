@@ -36,3 +36,37 @@
 操作命令與真實執行狀態見 `docs/research-evaluation.md`。`prepare-blind-sheets` 只輸出原文／段落索引及空欄，不可交付 authoring_reference 或模型答案給 A/B。`annotator_id` 必須由實際標註者填寫，並以 `completed_by_human`、`independence_attested` 確認真實獨立完成。每 task 填 `alignment_kind`、`condition_key`、`conditions`、`quantity`、`allowed_operations`、`status`、`evidence_spans`、`importance`、`rationale`、完整兩側 `inspected_paragraph_ids`。無主張時保留空值／空陣列並明示理由；不可把未載明句當招募承諾。
 
 `merge-annotations` 的第一階段只報原始一致率／κ／結構分歧及空裁決表，不會產生 gold。第三位不同人員須逐題（包含 A/B 一致者）提供完整 resolution、理由／證據及 resolved；無法以只有人名或只填分歧者繞過。全部通過才輸出 human_adjudicated 與新的不可覆寫 freeze。程式只能驗證輸入身份欄位、格式、精確引文與 hash，不能證明自然人或獨立性。團隊須保存真實原始工作紀錄。
+
+## 用 CSV 標註與裁決
+
+從 `backend/` 執行。以下路徑以 `eval/annotations/private/round-1/` 為例。用現行程式建立新版本的 freeze 和 A／B 空白 JSON，再各自匯出。舊 freeze 綁定原始碼版本，若 `verify_freeze` 報告版本不同，保留舊檔並使用新路徑。
+
+```sh
+work=eval/annotations/private/round-1
+UV_OFFLINE=1 uv run --frozen python -m eval.cli export-annotation-sheet \
+  --sheet "$work/annotator-A.json" --out-dir "$work/for-A"
+```
+
+A／B 分開收取各自的 `-tasks.csv`、`-documents.md` 和 `-guide.md`。在 Excel、Google 試算表或 Numbers 開啟時，把欄位設為純文字。讀完每段原文，依指南逐列填寫，保留所有欄名和唯讀欄，另存為逗號分隔的 UTF-8 CSV。引文從同一段逐字複製，多段引文用單獨一行的 `||` 隔開。軟體會列出有誤的題號和列號，可修正後再匯入。含原文的資料只能在已獲授權的環境處理。
+
+以下匯入指令只由實際填答者本人執行。用本人的識別碼取代範例中的佔位字串，並在確實獨立完成人工作業後親自帶上兩個聲明旗標。標註者 B 使用自己的空表、CSV 和輸出路徑。
+
+```sh
+UV_OFFLINE=1 uv run --frozen python -m eval.cli import-annotation-sheet \
+  --sheet "$work/annotator-A.json" --csv "$work/for-A/filled.csv" \
+  --annotator-id YOUR_ID --completed-by-human --independence-attested \
+  --output "$work/completed-A.json"
+```
+
+把兩份完成的 JSON 交給既有 `merge-annotations`，先輸出 `agreement.json`。第三位裁決者可直接以這份報告或其中的 `adjudication_template` 匯出。如舊模板缺少試算表資料，用完成的 A／B JSON 重新產生新版報告。裁決 CSV 並列 A／B 作答，每題均須親自填寫完整決定和理由，包括兩位判斷一致的題目。
+
+```sh
+UV_OFFLINE=1 uv run --frozen python -m eval.cli export-adjudication-sheet \
+  --template "$work/agreement.json" --out-dir "$work/for-adjudicator"
+UV_OFFLINE=1 uv run --frozen python -m eval.cli import-adjudication-sheet \
+  --template "$work/agreement.json" --csv "$work/for-adjudicator/filled.csv" \
+  --adjudicator-id YOUR_ID --completed-by-human --independence-attested \
+  --output "$work/adjudicated.json"
+```
+
+最後把 `adjudicated.json` 傳給既有 `merge-annotations --adjudication` 流程以驗證並產生 gold。請保留原始工作檔。四個指令均拒絕覆寫既有輸出。

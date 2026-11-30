@@ -26,6 +26,27 @@ def _roster(dataset: dict[str, Any], split: str) -> dict[str, dict[str, Any]]:
     return {p["pair_id"]: p for p in dataset["pairs"] if p["split"] == split}
 
 
+def _paragraphs(document: dict[str, Any]) -> list[dict[str, Any]]:
+    side = "A" if document["role"] == "advertisement" else "C"
+    return [
+        {
+            "paragraph_id": f"{side}{index:02d}",
+            "text": match.group(),
+            "document_start_char": match.start(),
+            "document_end_char": match.end(),
+            "paragraph_char_range": [0, len(match.group())],
+        }
+        for index, match in enumerate(
+            (
+                m
+                for m in re.finditer(r"[^\r\n]+", document["text"])
+                if m.group().strip()
+            ),
+            1,
+        )
+    ]
+
+
 def prepare_blind_sheets(
     dataset_path: Path, freeze_path: Path, out_dir: Path, split: str = "candidate_test"
 ) -> list[Path]:
@@ -35,27 +56,10 @@ def prepare_blind_sheets(
     dataset = load_json(dataset_path)
     pairs = []
     for pair in _roster(dataset, split).values():
-        documents = []
-        for document in pair["documents"]:
-            side = "A" if document["role"] == "advertisement" else "C"
-            paragraphs = [
-                {
-                    "paragraph_id": f"{side}{index:02d}",
-                    "text": match.group(),
-                    "document_start_char": match.start(),
-                    "document_end_char": match.end(),
-                    "paragraph_char_range": [0, len(match.group())],
-                }
-                for index, match in enumerate(
-                    (
-                        m
-                        for m in re.finditer(r"[^\r\n]+", document["text"])
-                        if m.group().strip()
-                    ),
-                    1,
-                )
-            ]
-            documents.append({**document, "paragraphs": paragraphs})
+        documents = [
+            {**document, "paragraphs": _paragraphs(document)}
+            for document in pair["documents"]
+        ]
         units = []
         for task in pair["annotation_tasks"]:
             units.append(
@@ -285,6 +289,33 @@ def merge_annotations(
                 {"unit_id": key, "resolved": False, "resolution": None}
                 for key in rows_a
             ],
+            "spreadsheet_context": {
+                "annotators": [a["annotator_id"], b["annotator_id"]],
+                "pairs": [
+                    {
+                        "pair_id": pair_id,
+                        "documents": original["documents"],
+                        "units": original["annotation_tasks"],
+                    }
+                    for pair_id, original in roster.items()
+                ],
+                "reviews": {
+                    key: {
+                        side: {
+                            field: record.get(field)
+                            for field in (
+                                *fields,
+                                "anchor_claim_id",
+                                "contract_claim_ids",
+                                "inspected_paragraph_ids",
+                                "rationale",
+                            )
+                        }
+                        for side, record in (("A", rows_a[key]), ("B", rows_b[key]))
+                    }
+                    for key in rows_a
+                },
+            },
         },
     }
     outputs = [agreement_path] + (

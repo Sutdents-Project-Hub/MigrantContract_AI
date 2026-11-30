@@ -102,6 +102,28 @@ def main(argv: list[str] | None = None) -> int:
     blind.add_argument(
         "--split", choices=["dev", "candidate_test"], default="candidate_test"
     )
+    for kind, source, identity in (
+        ("annotation", "sheet", "annotator"),
+        ("adjudication", "template", "adjudicator"),
+    ):
+        export_sheet = sub.add_parser(f"export-{kind}-sheet")
+        export_sheet.add_argument(
+            f"--{source}", dest="source", type=Path, required=True
+        )
+        export_sheet.add_argument("--out-dir", type=Path, required=True)
+        import_sheet = sub.add_parser(f"import-{kind}-sheet")
+        import_sheet.add_argument(
+            f"--{source}", dest="source", type=Path, required=True
+        )
+        import_sheet.add_argument("--csv", type=Path, required=True)
+        import_sheet.add_argument(f"--{identity}-id", dest="identity", required=True)
+        import_sheet.add_argument(
+            "--completed-by-human", action="store_true", required=True
+        )
+        import_sheet.add_argument(
+            "--independence-attested", action="store_true", required=True
+        )
+        import_sheet.add_argument("--output", type=Path, required=True)
     merge = sub.add_parser("merge-annotations")
     merge.add_argument("--dataset", type=Path, required=True)
     merge.add_argument("--freeze", type=Path, required=True)
@@ -376,6 +398,45 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 )
             )
+            return 0
+        if args.command in ("export-annotation-sheet", "export-adjudication-sheet"):
+            from .annotation_csv import (
+                export_adjudication_sheet,
+                export_annotation_sheet,
+            )
+
+            export_sheet_csv = (
+                export_annotation_sheet
+                if args.command == "export-annotation-sheet"
+                else export_adjudication_sheet
+            )
+            paths = export_sheet_csv(args.source, args.out_dir)
+            print(
+                json.dumps(
+                    {"outputs": [str(path) for path in paths]}, ensure_ascii=False
+                )
+            )
+            return 0
+        if args.command in ("import-annotation-sheet", "import-adjudication-sheet"):
+            from .annotation_csv import (
+                import_adjudication_sheet,
+                import_annotation_sheet,
+            )
+
+            import_sheet_csv = (
+                import_annotation_sheet
+                if args.command == "import-annotation-sheet"
+                else import_adjudication_sheet
+            )
+            import_sheet_csv(
+                args.source,
+                args.csv,
+                args.identity,
+                args.output,
+                completed_by_human=args.completed_by_human,
+                independence_attested=args.independence_attested,
+            )
+            print(json.dumps({"output": str(args.output)}, ensure_ascii=False))
             return 0
         if args.command == "merge-annotations":
             from .annotate_helper import merge_annotations
