@@ -63,6 +63,6 @@ docker compose up -d --build
 - [專案 Profile](docs/project-profile.md)、[目標與驗收](docs/project-overview.md)、[架構與 API](docs/architecture.md)
 - [比較引擎](docs/comparison-engine.md)、[介面行為](docs/ux-spec.md)、[模型整合](docs/integrations.md)
 - [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
-- [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
+- [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[學生教學手冊](docs/student-guide.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
 Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。

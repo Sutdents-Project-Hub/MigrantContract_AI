@@ -177,7 +177,11 @@ backend/eval/annotations/private/v2-candidate-blind-20261130/
 3. 用既有 `merge-annotations`（`--freeze` 改為上述新凍結檔）產生一致率與裁決模板，再以 `export-adjudication-sheet`／`import-adjudication-sheet` 讓第三位人員逐題裁決（包含 A/B 一致的題目），最後 `merge-annotations --adjudication` 產生 human_adjudicated gold。
 4. gold 凍結後，依上文「正式流程」一次執行候選集 V0/V1/V2。
 
-工具與 33 題合成往返測試已通過（pytest 177 項），但 Excel／Google 試算表／Numbers 的實際介面操作與真人填答尚未驗證。
+工具與 33 題合成往返測試已通過，但 Excel／Google 試算表／Numbers 的實際介面操作與真人填答尚未驗證。
+
+練習回合：`backend/eval/annotations/private/v2-dev-practice-20261130/` 提供 4 組 dev（19 題）的空白表與試算表，綁定同一凍結檔。`check-practice-sheet` 只接受 dev 完成表，對照作者草稿逐題回饋，並可用 `--other` 報 A/B 原始一致率；拒絕 candidate_test。教學步驟見[學生教學手冊](student-guide.md#3-標註課產生正式成績的關鍵)。
+
+最終凍結 `synthetic-draft-v2.20261130-final.freeze.json`（freeze_id `draft-20261130T145048Z`）綁定研究工具與規則原始碼；學生開始標註後不可再改這些程式，否則需重新凍結並重產空白表。
 
 ## 小型使用者研究（有條件）
 3–5 位符合英文能力的成年移工、20–30 分鐘/人；同意、可撤回、匿名虛構情境；兩難度相近題組，交錯分派一般翻譯 vs 本工具。記錄找到原文、固定基本薪/伙食費/45,000 是否保證等問題的答對數與完成時間、理解一致與不足是否等於安全、信心及困難。只有教師/學生試用時標 proxy usability；無人則功能走查，未驗證目標使用者。禁止 AI 扮演真人研究或生成假訪談。將觀察與技術指標分開，按實際人數/情境報告。

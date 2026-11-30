@@ -132,6 +132,6 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 1. **人核 gold**：兩位能讀中英的隊員各自填 `backend/eval/annotations/private/v2-candidate-blind-20261130/for-A`、`for-B` 的試算表（33 題，估 2–3 小時），第三人逐題裁決。流程見[研究設計](research-evaluation.md#2026-11-30-試算表標註流程與新版盲表下一個人工關卡)。
 2. **候選集正式執行**：gold 凍結後一次執行 V0/V1/V2，正式成績才可寫成研究結果，並由 `MIGRANT_EVAL_SUMMARY_FILE` 顯示在工作台。
-3. **學生實際貢獻與操作練習**：每位學生至少操作一個案例並講解五態、分期與 V0 對照。
+3. **學生實際貢獻與操作練習**：每位學生至少操作一個案例並講解五態、分期與 V0 對照。教學順序、預期結果、問答與貢獻紀錄模板見[學生教學手冊](student-guide.md)；dev 練習回合與回饋工具已備妥。給主辦的提問信草稿在 `private/competition/organizer-questions-draft.md`（未寄出）。
 4. **向主辦確認**高中職評分表與 AI 協助開發的界線。
 5. 影片與作品說明書依隊伍安排另行製作（說明書草稿已依指示刪除）。
