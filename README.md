@@ -35,7 +35,7 @@ cp .env.example .env   # 選填：設定容器內的離線回放檔
 docker compose up -d --build
 ```
 
-開啟[本機工作台](http://127.0.0.1:3176)。只有 web 發布在 `127.0.0.1:3176`，backend 留在 Compose 內部網路。若有 `backend/.env` 會一併載入（例如 OpenAI 金鑰）；沒有也能用本機規則與範例。根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE` 指向 `/run/private-eval/<檔名>`，對應唯讀掛載的 `private/eval/`。停止用 `docker compose down`。這是本機展示用容器，不是部署。
+開啟[本機工作台](http://127.0.0.1:3176)。只有 web 發布在 `127.0.0.1:3176`，backend 留在 Compose 內部網路。若有 `backend/.env` 會一併載入（例如 OpenAI 金鑰）；沒有也能用本機規則與範例。根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILES` 以 `:` 列出 `/run/private-eval/<檔名>`，對應唯讀掛載的 `private/eval/`，可同時提供多組離線回放。停止用 `docker compose down`。這是本機展示用容器，不是部署。
 
 即時 OpenAI 模式需使用本機金鑰與[啟用指令](backend/README.md#選用-openai)。帶學生走查案例、練習標註及錄製影片時，可依[隊伍排練順序](docs/competition.md#隊伍排練順序)操作。
 
@@ -44,7 +44,7 @@ docker compose up -d --build
 - 英文預設、可切換繁體中文。比較前預覽，結果可點回逐字引文並展開全文。模型若有附英文參考譯文，會標示尚未人核。
 - 可按主題與五態篩選、核對分期及下載雙語 UTF-8 問題清單。金額以後端 Decimal 計算。
 - 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
-- 雲端或封存回放可並排顯示「同一模型直接判讀（V0）vs 本系統」，標出結論不同的主題與無法驗證的引文。V0 只供對照，不影響五態、金額與下載。
+- 三個內建案例各有一組真實模型封存，可離線回放。雲端或封存回放可並排顯示「同一模型直接判讀（V0）vs 本系統」，標出結論不同的主題與無法驗證的引文。V0 只供對照，不影響五態、金額與下載。
 - 2026-11-30 以 `gpt-6.2-sol` 對 4 組合成 dev 題（19 項，以作者草稿為參考、非人核）實跑：本系統是三版中唯一沒有把重大差異誤判為一致的版本。數字與限制見[研究設計](docs/research-evaluation.md#2026-11-30-真實模型-dev-探索)。
 - 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
 
@@ -56,7 +56,7 @@ docker compose up -d --build
 | [Backend](backend/README.md) | `backend/app/`、`uv.lock` | FastAPI、驗證、確定性比較、OpenAI adapter |
 | [研究工具](docs/research-evaluation.md) | `backend/eval/` | 生成草稿、雙盲標註匯出與裁決、封存、V0/V1/V2、計分與 SVG 報告 |
 
-驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
+驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。2026-11-30 最新結果：後端 177 項 pytest；Playwright 34 項（含 axe 無障礙自動掃描），在本機正式建置與 Docker 容器各跑一次全過。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
 
 ## 規格與交接
 

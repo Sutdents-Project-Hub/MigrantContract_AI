@@ -124,3 +124,18 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 | 品質 | 後端 `ruff check`、`ruff format --check`、`mypy app eval`、`pytest -q` 通過（162 項）。前端 `pnpm lint`、`pnpm typecheck`、`pnpm build` 通過。Playwright 對本機正式建置與 Docker 容器各跑一次，28 項全過（含實際封存回放與 V0 區塊）。 |
 
 同步文件：根 README（Docker、V0、實測摘要）、backend／web README、`.env.example`（根目錄與 backend）、架構、比較引擎、整合、介面、安全、資料、研究設計、競賽展示、簡章資料與本檔。未部署、未上傳任何送件資料；作品影片依使用者指示待專案完成後由學生錄製。候選測試集、人核 gold、學生分工與簽署仍為人工關卡。
+
+## 12. 2026-11-30 多組回放、標註試算表、無障礙與映像縮減
+
+變更分類：已核准範圍內的新能力與缺陷修正。使用者指示：刪除作品說明書草稿、以專案完成為主、可分派 Codex。
+
+| 工作 | 實際結果 |
+|---|---|
+| 說明書草稿 | 依指示刪除 `private/competition/` 的 Word 工作稿、送件前確認稿與升級稿（不在 Git）；官方空白範本與截圖保留，150 秒影片逐段稿抽出為 `video-script-150s.md`。 |
+| 多組封存回放 | Codex（gpt-6.2-sol、xhigh）實作 `MIGRANT_REPLAY_FILES`、`replays` 清單、`replay-example?id=` 與每案例按鈕。分期、安全防線案例各以 `capture-replay` 實際擷取一次；標準案例只補 `scenario_id`。三組 V0 引文全部可驗證；分期案例住宿結論不同。 |
+| 標註試算表 | Codex 實作 `export/import-annotation-sheet` 與 `export/import-adjudication-sheet`（標準函式庫、UTF-8 BOM、自動定位引文、逐列錯誤）；10 項測試含 33 題合成往返至 gold。以最終程式重新凍結 `synthetic-draft-v2.20261130-final.freeze.json`，重產空白盲表並匯出 A/B 試算表，確認作答欄全空、無草稿答案。 |
+| 無障礙 | 新增 `@axe-core/playwright`（開發依賴）與 `tests/a11y.spec.ts`。首次掃描發現對比不足（約 30 個文字色，比值 2.29–4.45）與語言按鈕名稱不符；調暗色彩至 ≥4.6:1、修正無障礙名稱後全數通過。僅自動規則，未做讀屏與真機稽核。 |
+| 映像縮減 | Docker 建置時以 `NEXT_OUTPUT_STANDALONE=1` 輸出 standalone，web 映像 885 MB → 404 MB；本機 `pnpm start` 維持原設定。期間發現 Turbopack 快取保留舊 CSS，清除 `.next/` 後重建正常。 |
+| 品質 | 後端 ruff、format、mypy 與 pytest 177 項通過。前端 lint、typecheck、build 通過。Playwright 34 項在本機正式建置與 Docker 容器各跑一次全過（含 axe 4 項與三組實際封存回放）；容器內另截圖檢查分期案例的 V0 對照。 |
+
+同步文件：根／backend／web README、兩份 `.env.example`、架構、介面、整合、研究設計、競賽展示、來源與本檔。未部署、未送件。

@@ -65,9 +65,9 @@ flowchart LR
 | service | 映像來源 | 對外 | 主要設定 |
 |---|---|---|---|
 | backend | `backend/Dockerfile`（python:3.12-slim、uv 0.13.10、`uv sync --frozen --no-dev`、非 root） | 不發布，只在 Compose 網路的 8000 | `env_file: backend/.env`（可缺）；唯讀根目錄檔案系統與 `/tmp` tmpfs；`./private/eval` 唯讀掛載到 `/run/private-eval`；healthcheck `/healthz` |
-| web | `web/Dockerfile`（node:24-slim、pnpm 11.16.0、正式建置） | `127.0.0.1:3176` | `BACKEND_BASE_URL=http://backend:8000`；等 backend healthy 才啟動 |
+| web | `web/Dockerfile`（node:24-slim、pnpm 11.16.0、以 `NEXT_OUTPUT_STANDALONE=1` 建置 Next.js standalone 輸出，映像約 404 MB） | `127.0.0.1:3176` | `BACKEND_BASE_URL=http://backend:8000`；等 backend healthy 才啟動 |
 
-`backend/.env` 與研究資料不進映像（`.dockerignore` 排除 `.env`、`eval/`、`tests/`）。容器內的回放與正式摘要路徑由根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE`、`MIGRANT_CONTAINER_EVAL_SUMMARY_FILE` 指定，並覆寫 `backend/.env` 內的主機路徑。這是本機展示用容器，不是部署設定。
+`backend/.env` 與研究資料不進映像（`.dockerignore` 排除 `.env`、`eval/`、`tests/`）。容器內的回放與正式摘要路徑由根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE`、`MIGRANT_CONTAINER_REPLAY_FILES`（以 `:` 分隔）、`MIGRANT_CONTAINER_EVAL_SUMMARY_FILE` 指定，並覆寫 `backend/.env` 內的主機路徑。這是本機展示用容器，不是部署設定。
 
 ## API v1
 
@@ -90,7 +90,7 @@ flowchart LR
 
 ## 封存展示與正式分數信任邊界
 
-`MIGRANT_REPLAY_FILE` 是僅由後端環境指定的本機 JSON 檔；API 不接受檔案路徑。檔案不存在、JSON 或 schema 不符時停用回放並提供不含私有路徑的通用設定提示，本機比對仍可使用。ReplayBundle 維持既有 `document_hashes`、`topics`、`extraction`，新增完整 `documents: DocumentInput[]` 與 `provenance`。凡有來源的封存都必須提供 documents，啟動時驗證其 hash，執行時比較原文 hash、topics 及完整文件 metadata；回放只重用抽取，五態與金額由當次確定性引擎產生。模式及 schema 保持 `fixture_replay`，介面名稱為 Saved AI replay。
+`MIGRANT_REPLAY_FILE`（單檔）與 `MIGRANT_REPLAY_FILES`（以 `os.pathsep` 分隔的多個絕對路徑，單檔先載入）是僅由後端環境指定的本機 JSON 檔；API 不接受檔案路徑。每個檔案各自驗證，壞檔或重複綁定只產生通用警告，不停用其他有效封存。每筆公開回放的 ID 取自封存的 `scenario_id`（`^[a-z][a-z0-9_-]{0,39}$`），沒有時用 `replay-<n>`。`/api/v1/options` 的 `replays` 列出 ID、對應內建案例名稱、是否含 V0 及模型 metadata；舊欄位維持代表第一筆。`GET /api/v1/replay-example?id=<id>` 取指定回放（省略取第一筆，未知 ID 回 fixture_unavailable，Next.js 代理先檢查 ID 格式）；比對時依雜湊、主題與完整文件挑出相符的那一筆。檔案不存在、JSON 或 schema 不符時停用回放並提供不含私有路徑的通用設定提示，本機比對仍可使用。ReplayBundle 維持既有 `document_hashes`、`topics`、`extraction`，新增完整 `documents: DocumentInput[]` 與 `provenance`。凡有來源的封存都必須提供 documents，啟動時驗證其 hash，執行時比較原文 hash、topics 及完整文件 metadata；回放只重用抽取，五態與金額由當次確定性引擎產生。模式及 schema 保持 `fixture_replay`，介面名稱為 Saved AI replay。
 
 ReplayBundle 可選 `direct_baseline`（V0 原始判讀、provider、model_id、actual_model、prompt_version、latency_ms），必須搭配已綁定的 documents。
 

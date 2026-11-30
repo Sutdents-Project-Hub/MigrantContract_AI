@@ -159,11 +159,31 @@ uv run --frozen python -m eval.cli chart \
 
 檔案（皆在 Git 忽略路徑）：凍結 `backend/eval/data/raw/synthetic-draft-v2.20261130-p04.freeze.json`；run／scores／報告 `backend/eval/runs/private/v2-p04-openai-live-dev-20261130*`、`v2-p04-local-dev-20261130*`；修正前與中間版 `v2-a3-final-openai-live-dev-20261130.json`、`v2-p03-*`；SVG 圖 `private/eval/v2-p04-live-dev-charts/`。修正前 run 的計分在 `052bad5` 乾淨 worktree 完成，因凍結綁定當時原始碼。
 
+### 2026-11-30 試算表標註流程與新版盲表（下一個人工關卡）
+
+研究工具程式在 dev 實跑後有變更，舊凍結 `a3-final` 的原始碼雜湊已不相符，舊盲表 `v2-candidate-blind-a3-final-20261128/` 不再使用。以最終程式重新凍結 `backend/eval/data/raw/synthetic-draft-v2.20261130-final.freeze.json`，重新產生空白盲表，並先匯出試算表：
+
+```text
+backend/eval/annotations/private/v2-candidate-blind-20261130/
+├── annotator-A.json、annotator-B.json   空白盲表（33 題，未預填）
+├── for-A/  annotator-A-tasks.csv、-documents.md、-guide.md
+└── for-B/  annotator-B-tasks.csv、-documents.md、-guide.md
+```
+
+已檢查匯出的 CSV 只預填唯讀欄（文件組、題號、主題、來源雜湊），作答欄全空，文件中沒有作者草稿或模型答案。流程（從 `backend/` 執行，`$D` 為上列資料夾）：
+
+1. A、B 各自用 Excel／Google 試算表／Numbers 開啟自己的 `*-tasks.csv`，對照 `*-documents.md` 填寫；引文直接貼原文，工具會自動找出段落與字元位置。填法見 `*-guide.md` 與 [標註手冊](../backend/eval/annotations/handbook.md)。
+2. 各自執行 `import-annotation-sheet --sheet $D/annotator-X.json --csv <填好的 CSV> --annotator-id <本人代號> --completed-by-human --independence-attested --output $D/completed-X.json`。兩個聲明旗標只能由本人在確實獨立完成後加上。
+3. 用既有 `merge-annotations`（`--freeze` 改為上述新凍結檔）產生一致率與裁決模板，再以 `export-adjudication-sheet`／`import-adjudication-sheet` 讓第三位人員逐題裁決（包含 A/B 一致的題目），最後 `merge-annotations --adjudication` 產生 human_adjudicated gold。
+4. gold 凍結後，依上文「正式流程」一次執行候選集 V0/V1/V2。
+
+工具與 33 題合成往返測試已通過（pytest 177 項），但 Excel／Google 試算表／Numbers 的實際介面操作與真人填答尚未驗證。
+
 ## 小型使用者研究（有條件）
 3–5 位符合英文能力的成年移工、20–30 分鐘/人；同意、可撤回、匿名虛構情境；兩難度相近題組，交錯分派一般翻譯 vs 本工具。記錄找到原文、固定基本薪/伙食費/45,000 是否保證等問題的答對數與完成時間、理解一致與不足是否等於安全、信心及困難。只有教師/學生試用時標 proxy usability；無人則功能走查，未驗證目標使用者。禁止 AI 扮演真人研究或生成假訪談。將觀察與技術指標分開，按實際人數/情境報告。
 
 ## 交付證據表
-- v1/v2 synthetic dataset、split/family manifest、annotation handbook、空白盲表及 freeze：已離線產生／驗證；獨立 A/B、第三人裁決與真人 gold：尚待人工完成
+- v1/v2 synthetic dataset、split/family manifest、annotation handbook、空白盲表及 freeze：已離線產生／驗證；2026-11-30 改以最終凍結重產盲表並提供試算表往返工具；獨立 A/B、第三人裁決與真人 gold：尚待人工完成
 - V2 local dev run／fixture replay、探索性 scores／confusion／error audit：已產生；同模型 V0/V1/V2 的 dev 探索實跑：2026-11-30 已完成三次（見上節）；候選集正式主實驗：尚未執行
 - 展示封存及操作測試：已完成，使用個別虛構案例，不計入主盲測。[本輪證據](implementation-roadmap.md#8-2026-11-28-競賽優化與驗收證據)
 - 使用者研究：待招募/審閱/同意；可降級

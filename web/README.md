@@ -32,6 +32,7 @@ pnpm dev
 - 首頁及工作台提供標準、分期／試用期、安全防線三組虛構案例；一鍵載入後須確認再比較，不是實驗成果或真實雇主文件。
 - 後端開放時可載入 Saved AI replay（離線），仍須確認文件；執行後標示回放、封存模型標籤、實際模型（未知時明列）、提示及規則版本。僅符合封存原文及 metadata 的輸入可回放。
 - 狀態計數可與主題交集篩選；來源可切換周邊段落／全文，選用契約參考英譯固定註明機器翻譯未人核且保留引文。
+- 後端設定多筆封存回放時，每筆有自己的載入按鈕（以內建案例命名）。
 - 架構與實證抽屜只顯示後端驗證的正式評測彙總；尚無人核成績時明確顯示不可用。
 - 雲端模式可勾選 V0 對照（預設不勾，多一次雲端請求）；含 V0 的封存回放預設顯示。結果頁並排列出同一模型直接判讀與本系統的五態，標記超出主題、引文是否驗證及「結論不同」的主題；V0 不影響五態摘要、金額與下載。
 - 同源 proxy 僅接受 JSON POST；若帶 `Origin`，必須符合 loopback web host，並拒絕 cross-site Fetch Metadata。請求與回應採 `no-store`，不記錄文件內容。
@@ -47,6 +48,8 @@ pnpm test
 pnpm build
 ```
 
+`tests/a11y.spec.ts` 以 `@axe-core/playwright` 掃描 WCAG A／AA 自動規則（首頁、預覽、結果、含 V0 的回放）。若改了 CSS 卻看到舊樣式，先刪除 `.next/` 再建置（Turbopack 快取曾保留舊 CSS）。
+
 `pnpm test` 會啟動 Playwright Chromium 尺寸的桌面與行動視窗，並呼叫正在執行的本機 FastAPI `127.0.0.1:8000`；涵蓋六列虛構案例、貼上輸入、來源標記、UTF-8 錯誤、XSS 呈現、locale、清除、下載、proxy 限制、雲端錯誤 fallback 與行動版寬度。測試輸出寫入系統暫存目錄。
 
 ## 環境變數
@@ -55,7 +58,7 @@ pnpm build
 
 ## 容器
 
-`Dockerfile` 以 node:24-slim、pnpm 11.16.0 正式建置，容器內監聽 3176。由根目錄 `compose.yaml` 啟動時只發布 `127.0.0.1:3176`，並以 `BACKEND_BASE_URL=http://backend:8000` 連到內部 backend。
+`Dockerfile` 以 node:24-slim、pnpm 11.16.0 正式建置，建置時設定 `NEXT_OUTPUT_STANDALONE=1` 產生 Next.js standalone 輸出（映像約 404 MB），容器內以 `node server.js` 監聽 3176。本機 `pnpm build`／`pnpm start` 不受影響。由根目錄 `compose.yaml` 啟動時只發布 `127.0.0.1:3176`，並以 `BACKEND_BASE_URL=http://backend:8000` 連到內部 backend。
 
 ## 部署
 

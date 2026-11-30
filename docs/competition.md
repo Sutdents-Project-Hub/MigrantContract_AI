@@ -102,8 +102,7 @@ MIGRANT_REPLAY_FILE="$PWD/../private/eval/saved-ai-replay-standard-v1.json" \
 uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-- 作品說明書升級稿在 `private/competition/proposal-upgrade-guide.md`，含官方章節、293 字摘要、架構與五態圖、相關方法比較、研究圖表插入位置及 150 秒解說稿。保留原版 Word 工作稿與前次排練片。
-- 本機 `private/competition/作品說明書_送件前確認稿.docx` 已沿用官方 Word 範本並嵌入實際畫面。隊伍填寫隊名、學校、組員與指導老師資料，核實學生分工與工具揭露，再依實際完成的人核評測補入可公開結果。
+- 作品說明書的升級稿、Word 工作稿與送件前確認稿已於 2026-11-30 依使用者指示刪除，先以專案完成為主，之後由隊伍依最新成果重寫。官方空白範本保留在 `private/competition/official-template-2026.docx`，操作截圖保留在 `private/competition/figures/`，150 秒影片逐段稿另存為 `private/competition/video-script-150s.md`。
 - [研究設計](research-evaluation.md)記錄新版草稿、盲標註、裁決及 SVG 指令。已完成的人核正式三版計分可透過 `MIGRANT_EVAL_SUMMARY_FILE` 設定到工作台。空白或探索檔在介面只會顯示正式評測待完成。
 - 正式用模型、API 帳號、成本、人工裁決、學生實際創作及解說、簽名和繳件須由隊伍確認。開發試跑與歷史封存用於說明工程實作，學生與指導老師應依實際結果補齊送件證據。[參賽要求](competition-rules-2026.md)
 
@@ -114,15 +113,25 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 1. **先找到原文。** 用標準案例讓學生找出招募的基本薪、契約的基本薪和可能含加班的最高總收入。請學生指出兩份原文，說明為什麼前兩筆可以相減。
 2. **再解釋分期。** 切到分期案例。讓另一位學生操作並解釋第 1 至 3 個月何以一致、第 4 個月起何以有差異，最後下載核對問題單。
 3. **練習研究分工。** 兩位能讀中英的標註者各自收到一份空白表。先用展示案例練如何找引文，再獨立填 33 個候選核對項，不看對方或模型答案。第三位人員依分歧紀錄完成裁決。保存每位隊員的實際操作與所做的修改。[盲標註與裁決](research-evaluation.md#雙盲標註原始一致率與第三人裁決)
-4. **錄製學生版影片。** 用 `private/competition/proposal-upgrade-guide.md` 的 150 秒逐段稿，保留回放模式標示與當時的研究狀態。如已驗證雲端，可在排練前確認可用，現場遇連線不穩就切回同一版本的已封存 AI 回放。[雲端啟用與本機回放](../backend/README.md#選用-openai)
+4. **錄製學生版影片。** 用 `private/competition/video-script-150s.md` 的 150 秒逐段稿，保留回放模式標示與當時的研究狀態。如已驗證雲端，可在排練前確認可用，現場遇連線不穩就切回同一版本的已封存 AI 回放。[雲端啟用與本機回放](../backend/README.md#選用-openai)
 
 ## 2026-11-30 AI 實證與容器化
 
 本輪目標是補強「技術實作與 AI 應用深度」與展示穩定度。工程、測試與文件由 Claude Code 與 Codex CLI（gpt-6.2-sol）協作完成，作品說明書須如實揭露。
 
 - **真實模型 dev 實跑**：使用者授權以 OpenAI `gpt-6.2-sol` 跑 4 組合成 dev 題的 V0/V1/V2。修正前本系統 V2 有 13/19 項因驗證過嚴退回資訊不足；逐條稽核、修正規則到 `p0.4` 後重新凍結並重跑，V2 為 16/19、重大差異誤判一致 0/5、無漏列多報；V0 為 16/19、誤判一致 1/5。完整數字、限制與檔案位置見[研究設計](research-evaluation.md#2026-11-30-真實模型-dev-探索)。這是探索性工程數據，不是人核研究成績，不可寫成正確率實驗結果。
-- **V0 vs 本系統並排畫面**：雲端模式可勾選讓同一模型直接判讀，結果頁並排顯示兩邊五態、結論不同的主題、引文是否能在原文找到。新封存 `private/eval/saved-ai-replay-standard-v2-20261130.json` 是標準案例的真實 `gpt-6.2-sol` 抽取加 V0 判讀，離線可回放；這個案例兩邊 6 項結論一致，介面也如實顯示 0 個主題結論不同。V0 的弱點要用整個 dev 題組的數字說明，不要只拿單一案例。
+- **V0 vs 本系統並排畫面**：雲端模式可勾選讓同一模型直接判讀，結果頁並排顯示兩邊五態、結論不同的主題、引文是否能在原文找到。三個內建案例各有一組真實 `gpt-6.2-sol` 抽取加 V0 判讀的封存，離線可回放，各只擷取一次、未挑選。標準與安全防線案例兩邊結論相同；分期案例的住宿結論不同，本系統因「餐宿合計另計」與免費住宿矛盾而退回資訊不足，V0 則直接分成一致與差異。這正好用來說明本系統的設計取捨：寧可要求人去確認，也不替文件補上解讀。V0 在分期題的錯誤安心要用整個 dev 題組的數字說明，不要只拿單一案例。
 - **Docker Compose**：`docker compose up -d --build` 一行啟動，只開放 `127.0.0.1:3176`。決賽換電腦時先裝 Docker Desktop，複製 `private/eval/` 中要展示的封存檔與根目錄 `.env`，即可離線展示。
 - **展示建議**（拍片仍待學生本人錄製）：標準案例走查五態 → 分期案例說明第 4 個月起的差異 → 載入已封存 AI 回放，打開「V0 vs 本系統」並說明引文驗證 → 用一張圖說明 dev 實跑中 V0 在分期住宿的錯誤安心 → 限制與未來人核。
 
-切換本機後端到新封存：在 `backend/.env` 把 `MIGRANT_REPLAY_FILE` 設為新檔的絕對路徑並重啟；容器版設定根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE=/run/private-eval/saved-ai-replay-standard-v2-20261130.json`。
+切換本機後端到新封存：在 `backend/.env` 以 `MIGRANT_REPLAY_FILES` 列出三個封存檔的絕對路徑（`:` 分隔）並重啟；容器版在根目錄 `.env` 設定 `MIGRANT_CONTAINER_REPLAY_FILES=/run/private-eval/saved-ai-replay-standard-v2-20261130.json:/run/private-eval/saved-ai-replay-phased-v1-20261130.json:/run/private-eval/saved-ai-replay-defensive-v1-20261130.json`。
+
+### 專案完成度與剩餘人工關卡（2026-11-30）
+
+工程面已完成：三案例真實模型離線回放、V0 對照、Docker 一鍵啟動（只開 127.0.0.1:3176）、axe 無障礙自動掃描無違規、試算表標註工具。剩下必須由人完成的，依影響排序：
+
+1. **人核 gold**：兩位能讀中英的隊員各自填 `backend/eval/annotations/private/v2-candidate-blind-20261130/for-A`、`for-B` 的試算表（33 題，估 2–3 小時），第三人逐題裁決。流程見[研究設計](research-evaluation.md#2026-11-30-試算表標註流程與新版盲表下一個人工關卡)。
+2. **候選集正式執行**：gold 凍結後一次執行 V0/V1/V2，正式成績才可寫成研究結果，並由 `MIGRANT_EVAL_SUMMARY_FILE` 顯示在工作台。
+3. **學生實際貢獻與操作練習**：每位學生至少操作一個案例並講解五態、分期與 V0 對照。
+4. **向主辦確認**高中職評分表與 AI 協助開發的界線。
+5. 影片與作品說明書依隊伍安排另行製作（說明書草稿已依指示刪除）。

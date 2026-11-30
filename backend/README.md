@@ -36,7 +36,7 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 ## 離線封存與研究摘要
 
-在本機 `.env` 設定 `MIGRANT_REPLAY_FILE` 為已封存、可公開展示的虛構案例絕對路徑。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算並保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。
+在本機 `.env` 設定 `MIGRANT_REPLAY_FILE`（單檔），或以 `MIGRANT_REPLAY_FILES` 列出多個絕對路徑（macOS／Linux 用 `:` 分隔），指向已封存、可公開展示的虛構案例。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算並保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。
 
 選填 `MIGRANT_EVAL_SUMMARY_FILE` 為人核正式評測的三版計分檔，工作台只顯示聚合數值。開發草稿、探索計分和真實文件不應用於此設定。
 
@@ -49,7 +49,7 @@ uv run --frozen mypy app eval
 uv run --frozen pytest -q
 ```
 
-研究工具入口 `uv run --frozen python -m eval.cli --help`。合成草稿、盲標註、真實推論、錄存回放、人核 gold 與 SVG 圖表指令見[研究規格](../docs/research-evaluation.md)。模型與隱私見[整合文件](../docs/integrations.md)及[安全規格](../docs/security-and-privacy.md)。
+研究工具入口 `uv run --frozen python -m eval.cli --help`。人工盲標註可用試算表：`export-annotation-sheet`／`import-annotation-sheet`（標註者）與 `export-adjudication-sheet`／`import-adjudication-sheet`（裁決者），填法見 `eval/annotations/handbook.md`。合成草稿、盲標註、真實推論、錄存回放、人核 gold 與 SVG 圖表指令見[研究規格](../docs/research-evaluation.md)。模型與隱私見[整合文件](../docs/integrations.md)及[安全規格](../docs/security-and-privacy.md)。
 
 ## 選用離線展示與評測彙總
 
@@ -62,7 +62,7 @@ uv run --frozen --env-file .env python -m eval.cli capture-replay \
   --example standard --output ../private/eval/<新檔名>.json --authorize-live
 ```
 
-`--example` 可選 `standard`、`phased`、`defensive`，不接受其他輸入。輸出含 `direct_baseline`，回放時工作台可顯示封存的 V0 對照。
+`--example` 可選 `standard`、`phased`、`defensive`，不接受其他輸入。輸出含 `scenario_id` 與 `direct_baseline`，回放時工作台以案例名稱列出，並可顯示封存的 V0 對照。2026-11-30 三個案例各封存一次，檔名為 `private/eval/saved-ai-replay-{standard-v2,phased-v1,defensive-v1}-20261130.json`。
 
 無 provenance 的舊 fixture 保留 hash/topics 測試相容性，但不開放 UI AI 回放或原文載入。產品新封存一律完整綁定。回放無網路呼叫、無 API 費用；過往推論的成本與模型記錄仍須如實揭露。
 
