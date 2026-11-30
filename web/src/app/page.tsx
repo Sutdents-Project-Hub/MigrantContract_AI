@@ -15,6 +15,7 @@ import {
   InputDocument,
   Locale,
   Paragraph,
+  ReplayOption,
   Status,
   TOPICS,
   Topic,
@@ -374,6 +375,8 @@ function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
   return originalOffset;
 }
 
+type ReplayChoice = ReplayOption | { id: null; has_baseline: boolean };
+
 export default function Home() {
   const [locale, setLocale] = useState<Locale>("en");
   const t = copy[locale];
@@ -391,8 +394,8 @@ export default function Home() {
   const [directBaseline, setDirectBaseline] = useState(false);
   const [examples, setExamples] = useState<ExampleScenario[]>([]);
   const [replayWarning, setReplayWarning] = useState(false);
-  const [replayAvailable, setReplayAvailable] = useState(false);
-  const [replayHasBaseline, setReplayHasBaseline] = useState(false);
+  const [replays, setReplays] = useState<ReplayChoice[]>([]);
+  const [selectedReplay, setSelectedReplay] = useState<ReplayChoice | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationSummary | null>(null);
   const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
   const [modelAvailable, setModelAvailable] = useState(false);
@@ -426,8 +429,9 @@ export default function Home() {
       })
       .then((v: CompareOptions) => {
         setReplayWarning(Boolean(v?.replay_warning));
-        setReplayAvailable(Boolean(v?.replay_available));
-        setReplayHasBaseline(Boolean(v?.replay_has_baseline));
+        setReplays(v?.replays ?? (v?.replay_available
+          ? [{ id: null, has_baseline: Boolean(v.replay_has_baseline) }]
+          : []));
         setModelAvailable(Boolean(v?.model_available));
         setServiceReady(true);
       })
@@ -446,6 +450,7 @@ export default function Home() {
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [screen]);
 
+  const replayHasBaseline = (selectedReplay ?? replays[0])?.has_baseline ?? false;
   const byteCount = utf8Bytes(docs[0].text) + utf8Bytes(docs[1].text);
   const maxExceeded =
     byteCount > 256 * 1024 ||
@@ -559,17 +564,20 @@ export default function Home() {
       direct_baseline: directBaseline && (useMode === "live" || (useMode === "fixture_replay" && replayHasBaseline)),
     };
   }
-  function selectMode(nextMode: CompareRequest["mode"]) {
+  function selectMode(nextMode: CompareRequest["mode"], hasBaseline = replayHasBaseline) {
     setMode(nextMode);
     setCloudConsent(false);
-    setDirectBaseline(nextMode === "fixture_replay");
+    setDirectBaseline(nextMode === "fixture_replay" && hasBaseline);
   }
-  async function loadExample(scenario?: ExampleScenario, saved = false) {
+  async function loadExample(scenario?: ExampleScenario, saved?: ReplayChoice) {
     const operation = beginOperation();
     setMessage("");
     setBusy(true);
     try {
-      const response = scenario ? null : await fetch(saved ? "/api/replay-example" : "/api/example", {
+      const path = saved?.id
+        ? `/api/replay-example?id=${encodeURIComponent(saved.id)}`
+        : saved ? "/api/replay-example" : "/api/example";
+      const response = scenario ? null : await fetch(path, {
         signal: operation.active.signal,
       });
       if (response && !response.ok) throw new Error(t.errorTitle);
@@ -598,7 +606,8 @@ export default function Home() {
       setPreviewDocuments(previewResult.documents);
       setTopics(example.topics);
       setSameJob(true);
-      selectMode(saved ? "fixture_replay" : "local");
+      setSelectedReplay(saved ?? null);
+      selectMode(saved ? "fixture_replay" : "local", saved?.has_baseline);
       setIsSample(!saved);
       setScreen("preview");
     } catch (error) {
@@ -727,6 +736,7 @@ export default function Home() {
     setPreviewDocuments(null);
     setTopics(TOPICS);
     setSameJob(false);
+    setSelectedReplay(null);
     selectMode("local");
     setResult(null);
     setMessage("");
@@ -824,7 +834,8 @@ export default function Home() {
             className="locale-switch"
             onClick={() => setLocale(locale === "en" ? "zh-TW" : "en")}
             aria-label={
-              locale === "en" ? "切換為繁體中文" : "Switch to English"
+              // Accessible name starts with the visible label (WCAG 2.5.3).
+              locale === "en" ? "繁中：切換為繁體中文" : "EN: Switch to English"
             }
           >
             {locale === "en" ? "繁中" : "EN"}
@@ -855,7 +866,7 @@ export default function Home() {
                   <span aria-hidden="true">→</span>
                 </button>
               </div>
-              <ExampleSelector examples={examples} locale={locale} busy={busy} replayAvailable={replayAvailable} onLoad={loadExample} />
+              <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} />
               <p className="scope-note">
                 <span className="shield-icon" aria-hidden="true">
                   ◈
@@ -983,7 +994,7 @@ export default function Home() {
             </span>
           </div>
 
-          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replayAvailable={replayAvailable} onLoad={loadExample} />}
+          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} />}
           {screen === "compose" && (
             <form onSubmit={preview}>
               <div className="same-job-row">
@@ -1196,7 +1207,7 @@ export default function Home() {
                       <p>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</p>
                     </div>
                   </label>
-                  {replayAvailable && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
+                  {replays.length > 0 && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
                     <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
                       onChange={() => selectMode("fixture_replay")} />
                     <span className="radio-ui" /><div><b>{locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）"}</b>
@@ -1575,7 +1586,7 @@ export default function Home() {
         </section>
       )}
 
-      {replayWarning && <p className="evaluation-panel" role="status">{locale === "en" ? "The configured saved replay is unavailable. Local comparison remains available; check the backend replay configuration." : "封存回放設定目前無法使用。仍可進行本機比對，請檢查後端回放設定。"}</p>}
+      {replayWarning && <p className="evaluation-panel" role="status">{locale === "en" ? "One or more saved replays could not be loaded. Check the backend replay configuration. Local comparison remains available." : "有封存回放無法載入。請檢查後端回放設定，仍可進行本機比對。"}</p>}
       <details className="evaluation-panel">
         <summary>{locale === "en" ? "Why not ask a general AI? Architecture and evidence" : "為什麼不直接問一般 AI？架構與實證"}</summary>
         <p>{locale === "en" ? "V0 asks the model directly. V2 extracts claims, verifies exact source quotes, then applies deterministic five-state rules and Decimal arithmetic." : "V0 直接請模型判斷。V2 先抽取主張、驗證逐字原文，再以確定性五態規則及 Decimal 運算核對。"}</p>
@@ -1612,16 +1623,21 @@ export default function Home() {
   );
 }
 
-function ExampleSelector({examples, locale, busy, replayAvailable, onLoad}: {
-  examples: ExampleScenario[]; locale: Locale; busy: boolean; replayAvailable: boolean;
-  onLoad: (example?: ExampleScenario, saved?: boolean) => Promise<void>;
+function ExampleSelector({examples, locale, busy, replays, onLoad}: {
+  examples: ExampleScenario[]; locale: Locale; busy: boolean; replays: ReplayChoice[];
+  onLoad: (example?: ExampleScenario, saved?: ReplayChoice) => Promise<void>;
 }) {
   return <div className="example-selector" aria-label={copy[locale].sampleLabel}>
     <span>{copy[locale].sampleLabel}</span>
     {examples.map((example) => <button className="button button-quiet" type="button" key={example.id}
       disabled={busy} onClick={() => onLoad(example)}>{locale === "en" ? example.name_en : example.name_zh}</button>)}
-    {replayAvailable && <button className="button button-quiet" type="button" disabled={busy}
-      onClick={() => onLoad(undefined, true)}>{locale === "en" ? "Load saved AI replay (offline)" : "載入已封存 AI 回放（離線）"}</button>}
+    {replays.map((replay) => {
+      const label = replay.id === null || replays.length === 1
+        ? (locale === "en" ? "Load saved AI replay (offline)" : "載入已封存 AI 回放（離線）")
+        : (locale === "en" ? `Saved AI replay · ${replay.name_en}` : `已封存 AI 回放・${replay.name_zh}`);
+      return <button className="button button-quiet" type="button" key={`replay-${replay.id ?? "default"}`}
+        disabled={busy} onClick={() => onLoad(undefined, replay)}>{label}</button>;
+    })}
   </div>;
 }
 

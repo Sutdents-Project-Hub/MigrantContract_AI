@@ -31,11 +31,24 @@ export type CompareRequest = {
   cloud_consent: boolean;
   direct_baseline: boolean;
 };
+export type ReplayOption = {
+  id: string;
+  scenario_id: string | null;
+  name_en: string;
+  name_zh: string;
+  has_baseline: boolean;
+  provider: "openai" | "codex";
+  model_id: string | null;
+  actual_model: string | null;
+  prompt_version: string;
+  source_kind: "live_run" | "codex_extraction";
+};
 export type CompareOptions = {
   model_available: boolean;
   replay_available: boolean;
   replay_has_baseline: boolean;
   replay_warning: string | null;
+  replays?: ReplayOption[];
 };
 export type Paragraph = {
   id: string;

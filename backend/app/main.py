@@ -9,7 +9,7 @@ from time import monotonic
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
@@ -39,7 +39,7 @@ from .providers import (
     ProviderError,
 )
 from .providers.base import DIRECT_PROMPT_VERSION
-from .replay import ReplayBundle
+from .replay import REPLAY_ID_PATTERN, ReplayBundle, load_replays, public_replays
 from .replay import ReplayDirectBaseline as ReplayDirectBaseline
 from .replay import ReplayProvenance as ReplayProvenance
 
@@ -291,17 +291,10 @@ def create_app(
     available = config.provider == "openai" and bool(
         config.model and os.getenv("OPENAI_API_KEY")
     )
-    file_path = os.getenv("MIGRANT_REPLAY_FILE")
-    replay_warning = None
-    if file_path and replay is None:
-        try:
-            raw_replay = Path(file_path).read_bytes()
-            if len(raw_replay) > 5_000_000:
-                raise ValueError("Replay exceeds configured input limit")
-            replay = ReplayBundle.model_validate_json(raw_replay)
-        except (OSError, ValueError):
-            replay_warning = "replay_configuration_unavailable"
-            replay = None
+    replays, replay_warning = load_replays() if replay is None else ([replay], None)
+    offered_replays = public_replays(replays)
+    first_replay = next(iter(offered_replays.values()), None)
+    scenarios = {scenario["id"]: scenario for scenario in example_scenarios()}
     daily_requests = (
         daily_requests
         if daily_requests is not None
@@ -365,24 +358,42 @@ def create_app(
 
     @app.get("/api/v1/options")
     async def options() -> dict[str, Any]:
-        provenance = replay.provenance if replay else None
-        offered = bool(provenance and provenance.publishable_demo)
+        replay_options = []
+        first_metadata = None
+        for index, (replay_id, bundle) in enumerate(offered_replays.items(), start=1):
+            provenance = bundle.provenance
+            assert provenance is not None
+            metadata = {
+                "provider": provenance.provider,
+                "model_id": provenance.model_id,
+                "actual_model": provenance.actual_model,
+                "prompt_version": provenance.prompt_version,
+                "source_kind": provenance.source_kind,
+            }
+            if index == 1:
+                first_metadata = metadata
+            scenario = scenarios.get(bundle.scenario_id)
+            replay_options.append(
+                {
+                    "id": replay_id,
+                    "scenario_id": bundle.scenario_id,
+                    "name_en": scenario["name_en"]
+                    if scenario
+                    else f"Saved AI replay {index}",
+                    "name_zh": scenario["name_zh"]
+                    if scenario
+                    else f"已封存 AI 回放 {index}",
+                    "has_baseline": bundle.direct_baseline is not None,
+                    **metadata,
+                }
+            )
         return {
             "model_available": available,
-            "replay_available": offered,
-            "replay_has_baseline": bool(offered and replay and replay.direct_baseline),
+            "replay_available": first_replay is not None,
+            "replay_has_baseline": bool(first_replay and first_replay.direct_baseline),
             "replay_warning": replay_warning,
-            "replay_metadata": (
-                {
-                    "provider": provenance.provider,
-                    "model_id": provenance.model_id,
-                    "actual_model": provenance.actual_model,
-                    "prompt_version": provenance.prompt_version,
-                    "source_kind": provenance.source_kind,
-                }
-                if offered and provenance
-                else None
-            ),
+            "replay_metadata": first_metadata,
+            "replays": replay_options,
         }
 
     @app.get("/api/v1/evaluation-summary")
@@ -394,18 +405,18 @@ def create_app(
         return example_scenarios()
 
     @app.get("/api/v1/replay-example")
-    async def replay_example() -> CompareRequest:
-        if (
-            not replay
-            or not replay.documents
-            or not replay.provenance
-            or not replay.provenance.publishable_demo
-        ):
+    async def replay_example(
+        replay_id: str | None = Query(
+            default=None, alias="id", pattern=REPLAY_ID_PATTERN
+        ),
+    ) -> CompareRequest:
+        bundle = first_replay if replay_id is None else offered_replays.get(replay_id)
+        if bundle is None or bundle.documents is None:
             raise APIError("fixture_unavailable")
         return CompareRequest(
             same_job=True,
-            topics=replay.topics,
-            documents=replay.documents,
+            topics=bundle.topics,
+            documents=bundle.documents,
             mode="fixture_replay",
         )
 
@@ -432,6 +443,7 @@ def create_app(
         started = monotonic()
         documents = ingest_pair(payload)
         baseline = None
+        replay_provenance = None
         if payload.mode == "local":
             result = await run_in_threadpool(compare_local, payload, documents)
         else:
@@ -464,21 +476,30 @@ def create_app(
                 finally:
                     quota.in_use = False
             else:
-                if (
-                    replay is None
-                    or replay.document_hashes != [doc.sha256 for doc in documents]
-                    or (replay.topics != payload.topics)
-                    or (
-                        replay.documents is not None
-                        and replay.documents != payload.documents
-                    )
-                ):
+                hashes = [doc.sha256 for doc in documents]
+                bound_request = (hashes, payload.topics, payload.documents)
+                legacy_request = (hashes, payload.topics, None)
+                bundle = next(
+                    (
+                        candidate
+                        for candidate in replays
+                        if candidate.binding() == bound_request
+                        # Hash-only fixtures are supported for an explicitly injected bundle.
+                        or (
+                            candidate is replay
+                            and candidate.binding() == legacy_request
+                        )
+                    ),
+                    None,
+                )
+                if bundle is None:
                     raise APIError("fixture_unavailable")
-                extracted = await FixtureProvider(replay.extraction).extract(
+                replay_provenance = bundle.provenance
+                extracted = await FixtureProvider(bundle.extraction).extract(
                     payload, documents
                 )
-                if payload.direct_baseline and replay.direct_baseline:
-                    saved = replay.direct_baseline
+                if payload.direct_baseline and bundle.direct_baseline:
+                    saved = bundle.direct_baseline
                     baseline = build_direct_baseline(
                         saved.judgment,
                         documents,
@@ -497,19 +518,19 @@ def create_app(
                 extracted.extraction,
                 mode=payload.mode,
                 model_id=(
-                    replay.provenance.model_id
-                    if payload.mode == "fixture_replay" and replay and replay.provenance
+                    replay_provenance.model_id
+                    if replay_provenance
                     else extracted.metadata.actual_model or extracted.metadata.model_id
                 ),
                 prompt_version=(
-                    replay.provenance.prompt_version
-                    if payload.mode == "fixture_replay" and replay and replay.provenance
+                    replay_provenance.prompt_version
+                    if replay_provenance
                     else extracted.metadata.prompt_version
                 ),
             )
-        if payload.mode == "fixture_replay" and replay and replay.provenance:
-            result.actual_model = replay.provenance.actual_model
-            result.replay_source_kind = replay.provenance.source_kind
+        if replay_provenance:
+            result.actual_model = replay_provenance.actual_model
+            result.replay_source_kind = replay_provenance.source_kind
         elif payload.mode == "live":
             result.actual_model = extracted.metadata.actual_model
         result.direct_baseline = baseline

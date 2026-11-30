@@ -21,7 +21,7 @@ const baseUrl = () => {
   return value;
 };
 
-function errorResponse(code: string, message: string, status: number) {
+export function errorResponse(code: string, message: string, status: number) {
   return NextResponse.json(
     { code, message, retryable: status >= 500, trace_id: null },
     {

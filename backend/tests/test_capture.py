@@ -128,6 +128,7 @@ def test_capture_writes_bound_replay_from_fake_provider(
     assert main(args) == 0
     assert calls == ["extract", "direct_compare"]
     bundle = ReplayBundle.model_validate_json(output.read_bytes())
+    assert bundle.scenario_id == "phased"
     assert bundle.documents == example.documents
     assert bundle.topics == (topics or example.topics)
     assert bundle.document_hashes == [doc.sha256 for doc in ingest_pair(example)]

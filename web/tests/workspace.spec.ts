@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import type { CompareRequest, CompareResponse, DirectBaseline, Document } from "../src/lib/contracts";
+import type { CompareRequest, CompareResponse, DirectBaseline, Document, ReplayOption } from "../src/lib/contracts";
 
 test("fictional example returns six source-backed outcomes and exports a checklist", async ({
   page,
@@ -455,13 +455,71 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await expect(page.getByRole("region", { name: "同一模型直接判讀（V0）vs 本系統" })).toContainText("引文位置無法驗證");
 });
 
+test("multiple saved replays load the selected ID and its V0 availability", async ({ page }) => {
+  const metadata = {
+    provider: "openai",
+    model_id: "fake-replay",
+    actual_model: null,
+    prompt_version: "saved-prompt",
+    source_kind: "live_run",
+  } as const;
+  const replays: ReplayOption[] = [
+    { ...metadata, id: "standard", scenario_id: "standard", name_en: "Standard comparison", name_zh: "標準綜合案例", has_baseline: true },
+    { ...metadata, id: "phased", scenario_id: "phased", name_en: "Phases and probation", name_zh: "分期條件與試用期", has_baseline: false },
+  ];
+  await page.route("**/api/options", (route) => route.fulfill({ json: {
+    model_available: false, replay_available: true, replay_has_baseline: true, replays,
+  } }));
+  await page.route("**/api/examples", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/evaluation-summary", (route) => route.fulfill({ json: { available: false } }));
+  const ids: (string | null)[] = [];
+  await page.route(/\/api\/replay-example(?:\?.*)?$/, (route) => {
+    const id = new URL(route.request().url()).searchParams.get("id");
+    ids.push(id);
+    const example: CompareRequest = {
+      locale: "en", same_job: true, topics: ["income"], mode: "fixture_replay",
+      direct_baseline: false, cloud_consent: false,
+      documents: [
+        { role: "advertisement", text: `Fictional ${id} recruitment.`, language: "en", scope: "full", document_date: null, missing_attachment: false, unclear_ranges: [] },
+        { role: "contract", text: "虛構契約。", language: "zh-TW", scope: "full", document_date: null, missing_attachment: false, unclear_ranges: [] },
+      ],
+    };
+    return route.fulfill({ json: example });
+  });
+  await page.route("**/api/preview", (route) => {
+    const { documents } = route.request().postDataJSON() as CompareRequest;
+    return route.fulfill({ json: {
+      documents: documents.map((doc, index) => ({ ...doc, id: index === 0 ? "A" : "C", sha256: "fake", paragraphs: [] })),
+    } });
+  });
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const first = page.getByRole("button", { name: "Saved AI replay · Standard comparison", exact: true });
+  const second = page.getByRole("button", { name: "Saved AI replay · Phases and probation", exact: true });
+  const baseline = page.getByRole("checkbox", { name: "Show the saved direct-model answer (V0)" });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  await first.click();
+  await expect(baseline).toBeChecked();
+  await second.click();
+  await expect(baseline).toHaveCount(0);
+  await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
+  expect(ids).toEqual(["standard", "phased"]);
+  await page.getByRole("button", { name: "切換為繁體中文" }).click();
+  await expect(page.getByRole("button", { name: "已封存 AI 回放・標準綜合案例", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "已封存 AI 回放・分期條件與試用期", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("configured archived AI demo replays through the actual local engine without remote network", async ({ page, request }) => {
   const options = await (await request.get("/api/options")).json();
   test.skip(!options.replay_available, "No publishable archived AI demo configured");
   const remote: string[] = [];
   page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1:")) remote.push(r.url()); });
   await page.goto("/");
-  await page.getByRole("button", {name: "Load saved AI replay (offline)", exact: true}).click();
+  // The first offered replay matches options.replay_metadata; label differs when several are configured.
+  await page.getByRole("button", {name: /^(Load saved AI replay \(offline\)|Saved AI replay · )/}).first().click();
   await expect(page.getByRole("heading", {name: "Review your text", exact: true})).toBeVisible();
   await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
   await expect(page.locator(".preview-runbar")).not.toContainText("Cloud AI");

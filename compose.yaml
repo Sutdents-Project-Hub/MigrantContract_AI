@@ -8,8 +8,9 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      # 覆寫 backend/.env 內的主機絕對路徑；改用容器內唯讀掛載的封存檔，留空則不提供回放。
+      # 覆寫 backend/.env 內的主機絕對路徑，使用容器內唯讀掛載的封存檔。
       MIGRANT_REPLAY_FILE: ${MIGRANT_CONTAINER_REPLAY_FILE:-}
+      MIGRANT_REPLAY_FILES: ${MIGRANT_CONTAINER_REPLAY_FILES:-}
       MIGRANT_EVAL_SUMMARY_FILE: ${MIGRANT_CONTAINER_EVAL_SUMMARY_FILE:-}
     volumes:
       - type: bind

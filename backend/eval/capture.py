@@ -54,6 +54,7 @@ async def capture_replay(
             raise ValueError("OpenAI extraction response ID is missing")
         bundle = ReplayBundle.model_validate(
             {
+                "scenario_id": example,
                 "documents": [doc.model_dump(mode="json") for doc in request.documents],
                 "document_hashes": [doc.sha256 for doc in documents],
                 "topics": [topic.value for topic in request.topics],

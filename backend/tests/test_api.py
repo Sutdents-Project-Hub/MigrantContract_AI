@@ -1,12 +1,13 @@
 import asyncio
 import json
+import os
 
 import httpx
 import pytest
 from pydantic import ValidationError
 
 from app.baseline import build_direct_baseline
-from app.example import example_request
+from app.example import example_request, example_scenarios
 from app.ingest import ingest_pair
 from app.local_extract import extract_local
 from app.main import ReplayBundle, ReplayDirectBaseline, ReplayProvenance, create_app
@@ -576,3 +577,239 @@ async def test_optional_invalid_replay_preserves_local_comparison(
         assert (
             await http.post(COMPARE, json=example_request().model_dump(mode="json"))
         ).status_code == 200
+
+
+def demo_replay(scenario_id, *, has_baseline=False):
+    request = next(
+        item["request"] for item in example_scenarios() if item["id"] == scenario_id
+    )
+    documents = ingest_pair(request)
+    return ReplayBundle(
+        scenario_id=scenario_id,
+        topics=request.topics,
+        document_hashes=[doc.sha256 for doc in documents],
+        documents=request.documents,
+        extraction=extract_local(request, documents),
+        provenance=ReplayProvenance(
+            provider="openai",
+            model_id=f"fake-{scenario_id}",
+            actual_model=f"fake-{scenario_id}-snapshot",
+            prompt_version="saved-extract",
+            source_kind="live_run",
+            source_id="private-source-id",
+            publishable_demo=True,
+        ),
+        direct_baseline=ReplayDirectBaseline(
+            judgment=baseline_judgment(documents),
+            provider="openai",
+            model_id=f"fake-{scenario_id}",
+            actual_model=f"fake-{scenario_id}-snapshot",
+            prompt_version=f"saved-v0-{scenario_id}",
+            latency_ms=42,
+        )
+        if has_baseline
+        else None,
+    )
+
+
+def write_demo_replay(path, bundle):
+    exclude = {"scenario_id"} if bundle.scenario_id is None else None
+    path.write_text(bundle.model_dump_json(exclude=exclude), encoding="utf-8")
+    return str(path)
+
+
+async def test_multiple_saved_replays_keep_legacy_first_and_match_each_request(
+    monkeypatch, tmp_path
+):
+    standard = demo_replay("standard", has_baseline=True)
+    phased = demo_replay("phased")
+    defensive = demo_replay("defensive", has_baseline=True)
+    defensive.scenario_id = None  # A captured bundle from before scenario IDs existed.
+    monkeypatch.setenv(
+        "MIGRANT_REPLAY_FILE", write_demo_replay(tmp_path / "standard.json", standard)
+    )
+    monkeypatch.setenv(
+        "MIGRANT_REPLAY_FILES",
+        os.pathsep.join(
+            [
+                write_demo_replay(tmp_path / "phased.json", phased),
+                write_demo_replay(tmp_path / "defensive.json", defensive),
+            ]
+        ),
+    )
+    async with client(create_app()) as http:
+        options_response = await http.get("/api/v1/options")
+        options = options_response.json()
+        assert options["replay_available"] and options["replay_has_baseline"]
+        assert options["replay_warning"] is None
+        assert options["replays"] == [
+            {
+                "id": replay_id,
+                "scenario_id": bundle.scenario_id,
+                "name_en": name_en,
+                "name_zh": name_zh,
+                "has_baseline": bundle.direct_baseline is not None,
+                **bundle.provenance.model_dump(
+                    exclude={"source_id", "publishable_demo"}
+                ),
+            }
+            for replay_id, bundle, name_en, name_zh in [
+                ("standard", standard, "Standard comparison", "標準綜合案例"),
+                ("phased", phased, "Phases and probation", "分期條件與試用期"),
+                ("replay-3", defensive, "Saved AI replay 3", "已封存 AI 回放 3"),
+            ]
+        ]
+        assert options["replay_metadata"] == standard.provenance.model_dump(
+            exclude={"source_id", "publishable_demo"}
+        )
+        for private in (str(tmp_path), "documents", "extraction", "private-source-id"):
+            assert private not in options_response.text
+
+        endpoint = "/api/v1/replay-example"
+        default = await http.get(endpoint)
+        assert (
+            default.json()
+            == (await http.get(endpoint, params={"id": "standard"})).json()
+        )
+        unknown = await http.get(endpoint, params={"id": "unknown"})
+        assert (
+            unknown.status_code == 503
+            and unknown.json()["code"] == "fixture_unavailable"
+        )
+        invalid = await http.get(endpoint, params={"id": "../standard.json"})
+        assert invalid.status_code == 422 and invalid.json()["code"] == "invalid_input"
+
+        for replay_id, bundle in [
+            ("standard", standard),
+            ("phased", phased),
+            ("replay-3", defensive),
+        ]:
+            example = await http.get(endpoint, params={"id": replay_id})
+            assert example.status_code == 200
+            body = example.json()
+            assert body["documents"] == [
+                document.model_dump(mode="json") for document in bundle.documents
+            ]
+            assert body["topics"] == bundle.topics
+            assert body["mode"] == "fixture_replay" and body["direct_baseline"] is False
+            body["direct_baseline"] = True
+            comparison = await http.post(COMPARE, json=body)
+            assert comparison.status_code == 200
+            result = comparison.json()
+            assert result["actual_model"] == bundle.provenance.actual_model
+            baseline = result["direct_baseline"]
+            if bundle.direct_baseline:
+                assert (
+                    baseline["prompt_version"] == bundle.direct_baseline.prompt_version
+                )
+            else:
+                assert baseline is None
+            body["documents"][0]["text"] += " Edited."
+            edited = await http.post(COMPARE, json=body)
+            assert (
+                edited.status_code == 503
+                and edited.json()["code"] == "fixture_unavailable"
+            )
+
+
+async def test_replay_config_isolates_invalid_files_and_keeps_first_duplicate(
+    monkeypatch, tmp_path
+):
+    first = demo_replay("standard")
+    duplicate = demo_replay("standard", has_baseline=True)
+    duplicate.scenario_id = "duplicate"
+    private = demo_replay("phased")
+    private.provenance.publishable_demo = False
+    defensive = demo_replay("defensive")
+    incoherent = demo_replay("phased")
+    incoherent.topics = [Topic.ACCOMMODATION]
+    incoherent.provenance.source_kind = "codex_extraction"
+    oversized = tmp_path / "oversized.json"
+    oversized.write_bytes(b" " * 5_000_001)
+    monkeypatch.setenv("MIGRANT_REPLAY_FILE", str(tmp_path / "missing.json"))
+    monkeypatch.setenv(
+        "MIGRANT_REPLAY_FILES",
+        os.pathsep.join(
+            [
+                write_demo_replay(tmp_path / "private.json", private),
+                write_demo_replay(tmp_path / "first.json", first),
+                write_demo_replay(tmp_path / "duplicate.json", duplicate),
+                write_demo_replay(tmp_path / "incoherent.json", incoherent),
+                str(oversized),
+                "relative.json",
+                write_demo_replay(tmp_path / "defensive.json", defensive),
+            ]
+        ),
+    )
+    async with client(create_app()) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["replay_warning"] == "replay_configuration_unavailable"
+        assert [replay["id"] for replay in options["replays"]] == [
+            "standard",
+            "defensive",
+        ]
+        assert options["replay_has_baseline"] is False
+        default = (await http.get("/api/v1/replay-example")).json()
+        assert default["documents"][0]["text"] == first.documents[0].text
+        for private_id in ("phased", "duplicate"):
+            result = await http.get("/api/v1/replay-example", params={"id": private_id})
+            assert result.json()["code"] == "fixture_unavailable"
+        result = await http.post(COMPARE, json={**default, "direct_baseline": True})
+        assert result.status_code == 200 and result.json()["direct_baseline"] is None
+
+
+async def test_replay_binding_distinguishes_scope_and_topics_for_identical_text(
+    monkeypatch, tmp_path
+):
+    standard = demo_replay("standard")
+    scoped = standard.model_copy(deep=True)
+    scoped.scenario_id = "other-scope"
+    scoped.documents[0].scope = "full"
+    scoped.provenance.model_id = "fake-other-scope"
+    scoped.provenance.actual_model = None
+    focused = scoped.model_copy(deep=True)
+    focused.scenario_id = "other-topics"
+    focused.topics = [Topic.INCOME]
+    focused.provenance.model_id = "fake-other-topics"
+    monkeypatch.delenv("MIGRANT_REPLAY_FILE", raising=False)
+    monkeypatch.setenv(
+        "MIGRANT_REPLAY_FILES",
+        os.pathsep.join(
+            write_demo_replay(tmp_path / f"{bundle.scenario_id}.json", bundle)
+            for bundle in (standard, scoped, focused)
+        ),
+    )
+    async with client(create_app()) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["replay_warning"] is None
+        for bundle in (scoped, focused):
+            example = await http.get(
+                "/api/v1/replay-example", params={"id": bundle.scenario_id}
+            )
+            result = await http.post(COMPARE, json=example.json())
+            assert result.status_code == 200
+            assert result.json()["model_id"] == bundle.provenance.model_id
+
+
+@pytest.mark.parametrize(
+    "scenario_ids",
+    [("standard", "standard", "custom"), ("replay-2", None, "custom")],
+)
+async def test_replay_public_ids_stay_unique(monkeypatch, tmp_path, scenario_ids):
+    paths = []
+    for name, scenario_id in zip(
+        ("standard", "phased", "defensive"), scenario_ids, strict=True
+    ):
+        bundle = demo_replay(name)
+        bundle.scenario_id = scenario_id
+        paths.append(write_demo_replay(tmp_path / f"{name}.json", bundle))
+    monkeypatch.delenv("MIGRANT_REPLAY_FILE", raising=False)
+    monkeypatch.setenv("MIGRANT_REPLAY_FILES", os.pathsep.join(paths))
+    async with client(create_app()) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["replay_warning"] is None
+        assert [replay["id"] for replay in options["replays"]] == [
+            "replay-1",
+            "replay-2",
+            "custom",
+        ]
