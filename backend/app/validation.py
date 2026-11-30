@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from .ingest import ATTACHMENT_PRESENT, OMITTED_ATTACHMENT, incomplete_document
 from .local_extract import (
+    AFTER_PROBATION,
     DEDUCTION,
     ESTIMATE,
     EXCL_OVERTIME,
@@ -11,15 +12,19 @@ from .local_extract import (
     INCL_OVERTIME,
     NET,
     OVERTIME_AVAILABILITY,
+    PROBATION_LENGTH,
     SEPARATE,
     TOPIC_PATTERNS,
     classification,
     collection_in,
     conditions_in,
+    first_group,
+    month_value,
     payer_in,
     payer_signals,
-    period_in,
+    periods_in,
     quantity_in,
+    without_negated_deduction,
 )
 from .models import Claim, Document, Evidence, Extraction, Quantity, Subtype, Topic
 from .text_rules import (
@@ -47,6 +52,8 @@ PAY_BASES = {
     Subtype.COMBINED: "fee",
 }
 QUANTITY_KEY = {"exact": "value", "min": "lower", "max": "upper"}
+# 模型可引用段落佐證閱讀或條件檢查狀態；這些欄位不承載數值，只需原文逐字存在。
+REVIEW_FIELDS = {"condition_review_status", "reading_status"}
 
 
 def semantic_text(text: str, model_evidence: bool) -> str:
@@ -71,7 +78,9 @@ def semantic_text(text: str, model_evidence: bool) -> str:
 
 
 def source_span_valid(span: Evidence, document: Document) -> bool:
-    if span.document_id != document.id or not set(span.supports) <= EVIDENCE_FIELDS:
+    if span.document_id != document.id or not set(span.supports) <= (
+        EVIDENCE_FIELDS | REVIEW_FIELDS
+    ):
         return False
     return any(
         paragraph.id == span.paragraph_id
@@ -145,8 +154,9 @@ def validation_issues(
     if not quantity_grounded(claim, source_map["quantity"], quantity_values):
         return ["EVIDENCE_INVALID"], evidence
 
-    if claim.period.unit is not None and not any(
-        period_in(quote) == claim.period for quote in source_map["period"]
+    if claim.period.unit is not None and not (
+        any(claim.period in periods_in(quote) for quote in source_map["period"])
+        or annual_leave_year(claim, source_map["period"])
     ):
         return ["EVIDENCE_INVALID"], evidence
     if claim.currency is not None:
@@ -158,13 +168,24 @@ def validation_issues(
         if currencies != {claim.currency}:
             return ["EVIDENCE_INVALID"], evidence
 
-    conditions = {(condition.kind, condition.value) for condition in claim.conditions}
-    observed = {
+    # 「第 1 個月起」是預設起點，不構成額外條件。
+    conditions: set[tuple[str, str]] = {
         (condition.kind, condition.value)
-        for quote in source_map["conditions"]
-        + [semantic_text(normalized(span.quote), model_evidence) for span in evidence]
-        for condition in conditions_in(quote, claim.topic)
+        for condition in claim.conditions
+        if (condition.kind, condition.value) != ("service_month_start", "1")
     }
+    all_quotes = source_map["conditions"] + [
+        semantic_text(normalized(span.quote), model_evidence) for span in evidence
+    ]
+    observed = probation_phases(
+        {
+            (condition.kind, condition.value)
+            for quote in all_quotes
+            for condition in conditions_in(quote, claim.topic)
+        },
+        all_quotes,
+    )
+    conditions = probation_equivalents(conditions, all_quotes)
     # 全期措辭可被同側具體且有引文的期間例外限制。
     stated = {
         (kind, value) for kind, value in observed if kind != "throughout_contract"
@@ -174,11 +195,14 @@ def validation_issues(
         return ["CONTEXT_UNVERIFIED"], evidence
     if conditions - observed:
         return ["EVIDENCE_INVALID"], evidence
-    cited_conditions = {
-        (condition.kind, condition.value)
-        for quote in source_map["conditions"]
-        for condition in conditions_in(quote, claim.topic)
-    }
+    cited_conditions = probation_phases(
+        {
+            (condition.kind, condition.value)
+            for quote in source_map["conditions"]
+            for condition in conditions_in(quote, claim.topic)
+        },
+        source_map["conditions"],
+    )
     if conditions - cited_conditions:
         return ["EVIDENCE_INVALID"], evidence
 
@@ -229,7 +253,7 @@ def validation_issues(
     if claim.topic in {Topic.FOOD, Topic.ACCOMMODATION}:
         if all(payer_signals(text)):
             return ["EVIDENCE_INVALID"], evidence
-        if DEDUCTION.search(text) and SEPARATE.search(text):
+        if DEDUCTION.search(without_negated_deduction(text)) and SEPARATE.search(text):
             return ["EVIDENCE_INVALID"], evidence
         if (
             claim.collection_method != "unspecified"
@@ -238,15 +262,17 @@ def validation_issues(
         ):
             return ["EVIDENCE_INVALID"], evidence
         payer = payer_in(text)
-        if claim.payer != payer:
+        if claim.payer != payer and not worker_pays_separately(claim, text):
             return [
                 "CONTEXT_UNVERIFIED"
                 if claim.payer == "unspecified" and payer != "unspecified"
                 else "EVIDENCE_INVALID"
             ], evidence
+        payer_text = " ".join(source_map["payer"])
         if (
             claim.payer != "unspecified"
-            and payer_in(" ".join(source_map["payer"])) != claim.payer
+            and payer_in(payer_text) != claim.payer
+            and not worker_pays_separately(claim, payer_text)
         ):
             return ["EVIDENCE_INVALID"], evidence
     if (
@@ -256,6 +282,73 @@ def validation_issues(
     ):
         return ["EVIDENCE_INVALID"], evidence
     return [], evidence
+
+
+def probation_phases(
+    observed: set[tuple[str, str]], quotes: list[str]
+) -> set[tuple[str, str]]:
+    """Cited probation length plus "after probation" means service month N+1 onward.
+
+    The definition sentence alone reads as months 1..N; once the same claim also
+    cites after-probation wording, that end month is the boundary, not a condition.
+    """
+    if not any(AFTER_PROBATION.search(quote) for quote in quotes):
+        return observed
+    lengths = {
+        value
+        for quote in quotes
+        if (match := PROBATION_LENGTH.search(quote))
+        and (value := month_value(first_group(match))) is not None
+    }
+    result = set(observed)
+    for months in lengths:
+        result.discard(("service_month_end", str(months)))
+        result.discard(("probation", "during"))
+        result |= {("service_month_start", str(months + 1)), ("probation", "after")}
+    return result
+
+
+def probation_equivalents(
+    conditions: set[tuple[str, str]], quotes: list[str]
+) -> set[tuple[str, str]]:
+    """With a cited N-month probation, "after probation" and "month N+1 onward"
+    are the same boundary; a claim may use either form."""
+    lengths = {
+        value
+        for quote in quotes
+        if (match := PROBATION_LENGTH.search(quote))
+        and (value := month_value(first_group(match))) is not None
+    }
+    result = set(conditions)
+    for months in lengths:
+        start = ("service_month_start", str(months + 1))
+        if ("probation", "after") in result or start in result:
+            result |= {("probation", "after"), start}
+    return result
+
+
+def worker_pays_separately(claim: Claim, text: str) -> bool:
+    """A fee the cited text says is paid separately, with no employer payer named."""
+    return (
+        claim.payer == "worker"
+        and payer_in(text) == "unspecified"
+        and collection_in(text) == "separate_payment"
+        and not payer_signals(text)[1]
+    )
+
+
+def annual_leave_year(claim: Claim, quotes: list[str]) -> bool:
+    """Annual leave is a yearly entitlement only when the cited text names it."""
+    return (
+        claim.topic == Topic.ANNUAL_LEAVE
+        and claim.period.unit == "year"
+        and claim.period.count == "1"
+        and any(
+            re.search(r"annual leave|特別休假|特休|年假", quote, re.I)
+            and not re.search(r"unpaid|無薪|不支薪", quote, re.I)
+            for quote in quotes
+        )
+    )
 
 
 def quantity_grounded(claim: Claim, quotes: list[str], expected: list[str]) -> bool:

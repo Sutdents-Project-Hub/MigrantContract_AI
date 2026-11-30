@@ -91,3 +91,17 @@ ComparisonUnit：unit_id、topic、anchor_claim_id|null、contract_claim_ids[]�
 歷史 synthetic dev P01 的完整來源已重建為 tiny fixture regression：契約「每月基本工資為新臺幣 34,000 元，為扣除前金額。加班費另行計算。」可驗證 gross 與加班另計，因此不再誤報 `EVIDENCE_INVALID` 或 `CONTEXT_UNVERIFIED`。但契約沒有招募的 `full month` 條件，結果仍是 `NOT_DIRECTLY_COMPARABLE / CONDITION_MISMATCH`，不宣稱一致。此測試是工程合成 fixture，不是新 live run、人工 gold 或研究成績。
 
 本次 A1 的 focused 驗證：`uv run --frozen ruff check app tests/test_validation.py`、`uv run --frozen mypy app` 通過；`uv run --frozen pytest tests/test_engine.py tests/test_validation.py -q` 通過 74 tests。新增 27 個合成工程測試涵蓋 P01／P02、後綴幣別、欄位同義改寫、無根據語意／數字／條件、稅基與加班反向、免費否定、付款方向、缺附件主題隔離與區間誤拼。整合驗證與其他工作包結果由 roadmap evidence ledger 記錄；未發出模型請求。
+
+### A1b 真實模型 dev 回饋修正（2026-11-30，規則版本 `p0.4`）
+
+2026-11-30 以 OpenAI `gpt-6.2-sol` 對 synthetic dev 4 組實際執行 V0/V1/V2（只含虛構合成文件）。共用抽取的主張大多逐字正確，但 V2 有 13/19 單位因驗證過嚴退回第五態。逐一檢查拒絕原因後，只放寬「格式比對」，不放寬逐字引文、數值還原與反向語意檢查：
+
+- 引文 `supports` 可另列 `reading_status`、`condition_review_status`。這兩個欄位不承載數值，引文仍須逐字存在；先前整條主張會因此被判 `EVIDENCE_INVALID`。
+- 金額後接句號（`TWD 35,000.`）仍可辨識。天數接受英文／中文數字字詞，例如 `one fixed rest day`、`seven paid annual leave days`、`annual leave is seven days`、「一日例假」、「四日休息」。
+- 期間比對改為檢查引文中「所有」明示期間，不只取第一個；新增「每一完整工作月」「seven-day cycle」。特休主張填每年時，引文須明寫 annual leave／特別休假／特休／年假，且非無薪假。
+- 「不自薪資扣除」「not deducted from wages」等否定扣薪不再當成扣薪。`paid … by the worker／employer`、「由雇主另付」列入明示付款人。費用寫明另付、未指名雇主時，模型可標勞工付款。
+- 條件：「第 1 至第 3 個月」等同前 3 個月；「第 1 個月起」是預設起點，不算額外條件；`after one year`、`overtime is not guaranteed`、`probation period is three months` 可辨識。同一主張同時引用「試用期為 N 個月」與「試用期滿後」時，解讀為第 N+1 個月起；主張可寫成 `probation: after` 或 `service_month_start: N+1`，兩者視為同一分界。
+- 上下文完整性：同段分期有多條主張時，只要其中一條涵蓋本機辨識的條件即可；沒有數值也沒有條件的提及（如「未保證總收入」）不再使整個主題標成未驗證。
+- 基本薪一側寫「不含加班」、另一側未提加班時，視為相同基礎；只有一側明示「含加班」才是不同基礎。
+
+中間版 `p0.3` 曾完成一次 dev 實跑；容器操作驗收再發現上述試用期兩種寫法互不承認，修正後升為 `p0.4` 並重新凍結、重跑，正式回報只採 `p0.4` 結果。V0 對照列的引文只檢查段落、位置與逐字相符（V0 的 `supports` 填主張 ID，不適用 V2 欄位檢查）。這些修正依 dev 錯誤稽核調整，dev 成績因此偏樂觀；候選測試集未讀取、未調參，保留給人核 gold 後一次執行。回歸測試見 `backend/tests/test_live_dev_regressions.py`。

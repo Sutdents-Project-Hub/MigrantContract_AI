@@ -31,7 +31,7 @@ from .models import (
 from .render import explain
 from .validation import review_issues, semantic_text, validate_extraction
 
-RULES_VERSION = "p0.2"
+RULES_VERSION = "p0.4"
 UNCERTAIN = Status.INSUFFICIENT_OR_UNCERTAIN
 INCOMPARABLE = Status.NOT_DIRECTLY_COMPARABLE
 DIFFERENCE = Status.COMPARABLE_DIFFERENCE
@@ -126,7 +126,13 @@ def comparable(
         return INCOMPARABLE, ["TAX_BASIS_MISMATCH"], None
     if ad.topic == Topic.INCOME and ad.tax_basis == "unspecified":
         return UNCERTAIN, ["VALUE_UNSPECIFIED"], None
-    if ad.includes_overtime != contract.includes_overtime and ad.topic == Topic.INCOME:
+    # 基本薪本身不含加班；只有一側明示「含加班」才是不同基礎，未提及與明示不含相容。
+    overtime = {ad.includes_overtime, contract.includes_overtime}
+    if (
+        ad.topic == Topic.INCOME
+        and len(overtime) > 1
+        and not (ad.subtype == Subtype.BASE_SALARY and overtime == {None, False})
+    ):
         return INCOMPARABLE, ["PAY_BASIS_MISMATCH"], None
     ad_context = {
         (item.kind, item.value) for item in ad.conditions if item.kind not in TEMPORAL
@@ -437,26 +443,36 @@ def context_issues(
             )
         ]
         if not matches:
-            uncovered_topics.add(local.topic)
-        for candidate in matches:
-            recognized = {
-                (condition.kind, condition.value)
-                for condition in local.conditions
-                if condition.kind != "throughout_contract"
-            }
+            # 沒有數值也沒有條件的提及（如「未保證總收入」）不是可核對的條款。
+            if local.quantity.kind != "unknown" or local.conditions:
+                uncovered_topics.add(local.topic)
+            continue
+        recognized = {
+            (condition.kind, condition.value)
+            for condition in local.conditions
+            if condition.kind != "throughout_contract"
+        }
+
+        def covers(candidate: Claim) -> bool:
             extracted = {
                 (condition.kind, condition.value) for condition in candidate.conditions
             }
-            if recognized - extracted or (
-                local.topic in FEES
-                and (
-                    local.payer != "unspecified"
-                    and local.payer != candidate.payer
-                    or local.collection_method != "unspecified"
-                    and local.collection_method != candidate.collection_method
+            return not (
+                recognized - extracted
+                or (
+                    local.topic in FEES
+                    and (
+                        local.payer != "unspecified"
+                        and local.payer != candidate.payer
+                        or local.collection_method != "unspecified"
+                        and local.collection_method != candidate.collection_method
+                    )
                 )
-            ):
-                incomplete_claims.add(candidate.claim_id)
+            )
+
+        # 同段分期條款有多條主張；只要其中一條完整涵蓋本機辨識的條件即可。
+        if not any(covers(candidate) for candidate in matches):
+            incomplete_claims.update(candidate.claim_id for candidate in matches)
     return incomplete_claims, uncovered_topics
 
 

@@ -21,7 +21,7 @@ ENGLISH_DIGITS = dict(
 )
 CURRENCY = r"(?:NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
 MONEY = re.compile(
-    rf"(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\d./A-Za-z]|,\d)"
+    rf"(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\d/A-Za-z]|[.,]\d)"
     rf"|(?<![\w.,+\-/−])(?P<suffix_amount>{NUMBER_PATTERN})\s*(?P<suffix_currency>{CURRENCY})(?![A-Za-z])",
     re.I,
 )

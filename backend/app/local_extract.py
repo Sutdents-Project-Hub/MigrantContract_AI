@@ -39,7 +39,7 @@ TOPIC_PATTERNS = (
     (
         Topic.REGULAR_REST,
         Subtype.REST,
-        r"休息日|例假|固定休息|週休|day[s]? off|(?:weekly|regular|rest) (?:rest|days?)",
+        r"休息日|例假|固定休息|週休|(?:日|天)休息|day[s]? off|(?:weekly|regular|rest) (?:rest|days?)",
     ),
     (
         Topic.ACCOMMODATION,
@@ -104,11 +104,24 @@ DEDUCTION = re.compile(
 SEPARATE = re.compile(
     r"另行支付|另付|另外支付|paid separately|separate payment|pay separately", re.I
 )
+# 「不自薪資扣除」等否定扣薪敘述不能當成扣薪證據。
+NEGATED_DEDUCTION = re.compile(
+    r"(?:不|非|無[需須]|不會)(?:自|從|由)?(?:薪[資水]|工資)?(?:中)?(?:扣除|扣款|扣)"
+    r"|(?:is |are |will )?not (?:be )?deducted from (?:the |your )?(?:pay|salary|wages)"
+    r"|no (?:salary|wage|pay) deduction",
+    re.I,
+)
+
+
+def without_negated_deduction(text: str) -> str:
+    return NEGATED_DEDUCTION.sub(" ", text)
+
+
 FULL_MONTH = re.compile(
     r"整月|全月|完整(?:工作)?月|足月|full (?:working )?month|complete month", re.I
 )
 FULL_TERM = re.compile(
-    r"(?:全|整個|整段)(?:契約|合約)(?:期間)?|契約全期|合約全期|全期|throughout (?:the )?(?:full )?contract|entire (?:contract|term)|(?:full|whole) contract (?:term|period)",
+    r"(?:全|整個|整段)(?:契約|合約)(?:期間)?|契約全期|合約全期|全期|(?:全部|整個)?僱(?:用|傭)期間|throughout (?:the )?(?:full |whole |entire )?(?:contract|employment)|entire (?:contract|term|employment)|(?:full|whole) contract (?:term|period)",
     re.I,
 )
 PROBATION = re.compile(r"試用期|\bprobation(?:ary period)?\b|\btrial period\b", re.I)
@@ -118,7 +131,8 @@ AFTER_PROBATION = re.compile(
 )
 ATTENDANCE = re.compile(r"全勤|依(?:實際)?出勤|attendance", re.I)
 OVERTIME_AVAILABILITY = re.compile(
-    r"when overtime is available|if there is overtime|有加班時|視加班|不保證提供加班",
+    r"when overtime is available|if there is overtime|overtime is not guaranteed"
+    r"|有加班時|視加班|不保證提供加班|加班(?:並)?不保證",
     re.I,
 )
 GUARANTEED_MIN = re.compile(
@@ -143,7 +157,7 @@ PERIOD_PATTERNS: tuple[
 ] = (
     (
         "day",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:日|天)|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?days?\b|\bdaily\b",
+        rf"每\s*({COUNT_PATTERN})?\s*(?:日|天)|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})[\s-]+)?days?\b|\bdaily\b",
     ),
     (
         "week",
@@ -151,7 +165,7 @@ PERIOD_PATTERNS: tuple[
     ),
     (
         "month",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:個)?月|月薪|\b(?:per|each|every)\s+(?:(?:full(?: working)?|complete)\s+)?(?:({COUNT_PATTERN})\s+)?months?\b|\bmonthly\b",
+        rf"每\s*({COUNT_PATTERN})?\s*(?:個)?月|每\s*一?\s*(?:個)?完整(?:工作)?月|完整工作月|月薪|\b(?:per|each|every)\s+(?:(?:full(?: working)?|complete)\s+)?(?:({COUNT_PATTERN})\s+)?months?\b|\bmonthly\b",
     ),
     (
         "year",
@@ -159,7 +173,9 @@ PERIOD_PATTERNS: tuple[
     ),
 )
 TERM_END = re.compile(
-    rf"(?:前\s*(?:({COUNT_PATTERN})\s*(?:個)?月|首月)|(?:first|initial)\s+(?:({COUNT_PATTERN})\s+months?|month\b)|僅首月)",
+    rf"(?:前\s*(?:({COUNT_PATTERN})\s*(?:個)?月|首月)|(?:first|initial)\s+(?:({COUNT_PATTERN})\s+months?|month\b)|僅首月"
+    rf"|第\s*[1一]\s*(?:個)?月?\s*(?:至|到|~|～|-)\s*第?\s*({COUNT_PATTERN})\s*(?:個)?月"
+    rf"|\bmonths?\s+1\s*(?:to|through|-|–)\s*({COUNT_PATTERN})\b)",
     re.I,
 )
 TERM_START = re.compile(
@@ -167,11 +183,12 @@ TERM_START = re.compile(
     re.I,
 )
 SERVICE = re.compile(
-    rf"(?:連續)?(?:服務|任職|工作)\s*滿\s*({COUNT_PATTERN})\s*((?:個)?月|年)|after\s+({COUNT_PATTERN})\s+(months?|years?)\s+(?:of\s+)?(?:continuous\s+)?(?:service|employment)",
+    rf"(?:連續)?(?:服務|任職|工作)\s*滿\s*({COUNT_PATTERN})\s*((?:個)?月|年)|after\s+({COUNT_PATTERN})\s+(months?|years?)(?:\s+(?:of\s+)?(?:continuous\s+)?(?:service|employment))?(?!\s+(?:of\s+)?probation)",
     re.I,
 )
 PROBATION_LENGTH = re.compile(
-    rf"試用期\s*(?:為|長|共|[:：])?\s*({COUNT_PATTERN})\s*(?:個)?月|({COUNT_PATTERN})\s*[- ]months?\s+(?:long\s+)?probation(?:ary period)?",
+    rf"試用期\s*(?:為|長|共|[:：])?\s*({COUNT_PATTERN})\s*(?:個)?月|({COUNT_PATTERN})\s*[- ]months?\s+(?:long\s+)?probation(?:ary period)?"
+    rf"|probation(?:ary period)?\s+(?:is|of|lasts)\s+({COUNT_PATTERN})\s+months?",
     re.I,
 )
 DURATION = re.compile(
@@ -179,7 +196,12 @@ DURATION = re.compile(
     re.I,
 )
 DAY_AMOUNT = re.compile(
-    rf"(?:有|為|享有|給予|休息|休)\s*({COUNT_PATTERN})\s*(?:天|日)|({COUNT_PATTERN})\s*(?:日|天)\s*(?:帶薪|特休|特別休假|年假|固定休息|休息日)|\b({COUNT_PATTERN})\s+(?:regular\s+)?days?(?:\s+of)?\s+(?:paid\s+annual leave|annual leave|off|rest)",
+    rf"(?:有|為|享有|給予|提供|休息|休)\s*({COUNT_PATTERN})\s*(?:天|日)(?![週周期])"
+    rf"|({COUNT_PATTERN})\s*(?:日|天)\s*(?:帶薪|特休|特別休假|年假|固定休息|休息日|例假|休息)"
+    rf"|\b({COUNT_PATTERN})\s+(?:regular\s+)?days?(?:\s+of)?\s+(?:paid\s+annual leave|annual leave|off|rest)"
+    rf"|\b({COUNT_PATTERN})\s+(?:fixed\s+|regular\s+|weekly\s+)?(?:rest\s+days?|days?\s+off)\b"
+    rf"|\b({COUNT_PATTERN})\s+(?:paid\s+)?(?:annual\s+leave|leave|vacation)\s+days?\b"
+    rf"|(?:annual leave|vacation)\s+(?:is|are|of)\s+({COUNT_PATTERN})\s+days?\b",
     re.I,
 )
 MONEY_BARE = re.compile(
@@ -206,11 +228,13 @@ FEE_CONTEXT = re.compile(
 FEE_ALLOWANCE = re.compile(r"補助|津貼|補貼|\ballowance\b|\bsubsid(?:y|ized)\b", re.I)
 UNPAID_LEAVE = re.compile(r"無薪|不支薪|不帶薪|不給薪|unpaid|without pay", re.I)
 WORKER_PAYS = re.compile(
-    r"(?:由)?(?:勞工|受僱人|乙方).{0,5}(?:支付|負擔|另付)|自付|(?:the )?(?:worker|employee) (?:pays|shall pay|is responsible)",
+    r"(?:由)?(?:勞工|受僱人|乙方).{0,5}(?:支付|負擔|另付)|自付|(?:the )?(?:worker|employee) (?:pays|shall pay|is responsible)"
+    r"|paid (?:separately |directly )?by (?:the )?(?:worker|employee)",
     re.I,
 )
 EMPLOYER_PAYS = re.compile(
-    r"(?:由)?(?:雇主|甲方).{0,5}(?:支付|負擔)|(?:the )?(?:employer|company) (?:pays|shall pay|covers|is responsible)|covered by (?:the )?employer",
+    r"(?:由)?(?:雇主|甲方).{0,5}(?:支付|負擔|另付)|(?:the )?(?:employer|company) (?:pays|shall pay|covers|is responsible)|covered by (?:the )?employer"
+    r"|paid (?:separately |directly )?by (?:the )?(?:employer|company)",
     re.I,
 )
 DEPENDENCY = re.compile(
@@ -236,6 +260,18 @@ def period_in(text: str) -> Period:
         if match:
             return Period(unit=unit, count=parse_count(first_group(match) or "1"))
     return Period(unit="contract", count="1") if FULL_TERM.search(text) else Period()
+
+
+def periods_in(text: str) -> list[Period]:
+    """Every explicitly worded period, for checking a model's choice among them."""
+    found = [
+        Period(unit=unit, count=parse_count(first_group(match) or "1"))
+        for unit, pattern in PERIOD_PATTERNS
+        for match in re.finditer(pattern, text, re.I)
+    ]
+    if FULL_TERM.search(text):
+        found.append(Period(unit="contract", count="1"))
+    return found
 
 
 def first_group(match: re.Match[str]) -> str | None:
@@ -518,7 +554,7 @@ def spans(paragraph: Paragraph) -> Iterable[tuple[int, int]]:
 def collection_in(
     text: str,
 ) -> Literal["salary_deduction", "separate_payment", "unspecified"]:
-    if DEDUCTION.search(text):
+    if DEDUCTION.search(without_negated_deduction(text)):
         return "salary_deduction"
     if SEPARATE.search(text):
         return "separate_payment"
@@ -533,9 +569,10 @@ def payer_signals(text: str) -> tuple[bool, bool]:
         text,
         flags=re.I,
     )
-    return bool(WORKER_PAYS.search(text) or DEDUCTION.search(text)), bool(
-        EMPLOYER_PAYS.search(text)
+    worker = bool(
+        WORKER_PAYS.search(text) or DEDUCTION.search(without_negated_deduction(text))
     )
+    return worker, bool(EMPLOYER_PAYS.search(text))
 
 
 def payer_in(text: str) -> Literal["worker", "employer", "unspecified"]:
