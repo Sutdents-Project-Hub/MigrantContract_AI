@@ -11,6 +11,19 @@ from typing import Any
 from .dataset import freeze, load_json, sha256_bytes, verify_freeze
 from .scoring import STATUSES, validate_gold, validate_review_record
 
+AGREEMENT_FIELDS = (
+    "status",
+    "alignment_kind",
+    "anchor_quote",
+    "condition_key",
+    "conditions",
+    "quantity",
+    "allowed_operations",
+    "evidence_spans",
+    "importance",
+    "reason_codes",
+)
+
 
 def _write_new(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,15 +131,19 @@ def prepare_blind_sheets(
 
 def _read_sheet(
     path: Path,
-    role: str,
+    role: str | None,
     dataset_path: Path,
     freeze_path: Path,
     roster: dict[str, dict[str, Any]],
     split: str,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     sheet = load_json(path)
-    if sheet.get("sheet_role") != role or sheet.get("split") != split:
-        raise ValueError(f"{role}: wrong independent sheet role or split")
+    if not isinstance(sheet, dict) or sheet.get("split") != split:
+        raise ValueError(f"wrong independent sheet split; expected {split}")
+    if role is None:
+        role = sheet.get("sheet_role")
+    if role not in ("A", "B") or sheet.get("sheet_role") != role:
+        raise ValueError("wrong independent sheet role")
     if sheet.get("dataset_sha256") != sha256_bytes(
         dataset_path.read_bytes()
     ) or sheet.get("freeze_sha256") != sha256_bytes(freeze_path.read_bytes()):
@@ -145,17 +162,22 @@ def _read_sheet(
     if (
         not isinstance(pairs, list)
         or len(pairs) != len(roster)
+        or not all(isinstance(pair, dict) for pair in pairs)
         or {p.get("pair_id") for p in pairs} != set(roster)
     ):
         raise ValueError(f"{role}: pair roster differs")
     for pair in pairs:
         original = roster[pair["pair_id"]]
+        if pair.get("split") != split:
+            raise ValueError(f"{role}: pair split differs; expected {split}")
         if pair.get("family_id") != original["family_id"]:
             raise ValueError(f"{role}: family provenance differs")
         source_documents = {d["document_id"]: d["text"] for d in original["documents"]}
         sheet_documents = pair.get("documents", [])
         if (
-            len(sheet_documents) != 2
+            not isinstance(sheet_documents, list)
+            or len(sheet_documents) != 2
+            or not all(isinstance(document, dict) for document in sheet_documents)
             or {d.get("document_id"): d.get("text") for d in sheet_documents}
             != source_documents
         ):
@@ -167,6 +189,7 @@ def _read_sheet(
         if (
             not isinstance(units, list)
             or len(units) != len(expected)
+            or not all(isinstance(unit, dict) for unit in units)
             or {u.get("unit_id") for u in units} != set(expected)
         ):
             raise ValueError(f"{role}: complete, unique task roster required")
@@ -178,6 +201,21 @@ def _read_sheet(
                 raise ValueError(f"{role}/{unit['unit_id']}: " + "; ".join(errors))
             rows[unit["unit_id"]] = unit
     return sheet, rows
+
+
+def _annotation_differences(
+    rows_a: dict[str, dict[str, Any]], rows_b: dict[str, dict[str, Any]]
+) -> dict[str, list[str]]:
+    differences = {}
+    for key, row in rows_a.items():
+        fields = [
+            field
+            for field in AGREEMENT_FIELDS
+            if row.get(field) != rows_b[key].get(field)
+        ]
+        if fields:
+            differences[key] = fields
+    return differences
 
 
 def merge_annotations(
@@ -207,7 +245,8 @@ def merge_annotations(
             "two distinct independently identified annotators and inputs required"
         )
     n = len(rows_a)
-    agree = sum(rows_a[key]["status"] == rows_b[key]["status"] for key in rows_a)
+    differences = _annotation_differences(rows_a, rows_b)
+    agree = n - sum("status" in fields for fields in differences.values())
     expected_agreement = (
         sum(
             sum(row["status"] == status for row in rows_a.values())
@@ -217,31 +256,14 @@ def merge_annotations(
         / n**2
     )
     po = agree / n
-    fields = [
-        "status",
-        "alignment_kind",
-        "anchor_quote",
-        "condition_key",
-        "conditions",
-        "quantity",
-        "allowed_operations",
-        "evidence_spans",
-        "importance",
-        "reason_codes",
-    ]
     disagreements = [
         {
             "unit_id": key,
-            "different_fields": [
-                field
-                for field in fields
-                if rows_a[key].get(field) != rows_b[key].get(field)
-            ],
+            "different_fields": fields,
             "annotation_a": rows_a[key],
             "annotation_b": rows_b[key],
         }
-        for key in rows_a
-        if any(rows_a[key].get(field) != rows_b[key].get(field) for field in fields)
+        for key, fields in differences.items()
     ]
     report = {
         "review_status": "pre_adjudication_agreement_not_gold",
@@ -304,7 +326,7 @@ def merge_annotations(
                         side: {
                             field: record.get(field)
                             for field in (
-                                *fields,
+                                *AGREEMENT_FIELDS,
                                 "anchor_claim_id",
                                 "contract_claim_ids",
                                 "inspected_paragraph_ids",

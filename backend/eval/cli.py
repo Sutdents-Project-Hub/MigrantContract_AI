@@ -124,6 +124,14 @@ def main(argv: list[str] | None = None) -> int:
             "--independence-attested", action="store_true", required=True
         )
         import_sheet.add_argument("--output", type=Path, required=True)
+    practice = sub.add_parser(
+        "check-practice-sheet", help="compare completed dev annotations with the draft"
+    )
+    practice.add_argument("--dataset", type=Path, required=True)
+    practice.add_argument("--freeze", type=Path, required=True)
+    practice.add_argument("--sheet", type=Path, required=True)
+    practice.add_argument("--other", type=Path)
+    practice.add_argument("--output", type=Path, required=True)
     merge = sub.add_parser("merge-annotations")
     merge.add_argument("--dataset", type=Path, required=True)
     merge.add_argument("--freeze", type=Path, required=True)
@@ -435,6 +443,18 @@ def main(argv: list[str] | None = None) -> int:
                 args.output,
                 completed_by_human=args.completed_by_human,
                 independence_attested=args.independence_attested,
+            )
+            print(json.dumps({"output": str(args.output)}, ensure_ascii=False))
+            return 0
+        if args.command == "check-practice-sheet":
+            from .practice_sheet import check_practice_sheet
+
+            check_practice_sheet(
+                args.dataset,
+                args.freeze,
+                args.sheet,
+                args.output,
+                other_path=args.other,
             )
             print(json.dumps({"output": str(args.output)}, ensure_ascii=False))
             return 0

@@ -70,3 +70,16 @@ UV_OFFLINE=1 uv run --frozen python -m eval.cli import-adjudication-sheet \
 ```
 
 最後把 `adjudicated.json` 傳給既有 `merge-annotations --adjudication` 流程以驗證並產生 gold。請保留原始工作檔。四個指令均拒絕覆寫既有輸出。
+
+## dev 練習與回饋
+
+老師先用目前程式建立新版 freeze，以 `prepare-blind-sheets --split dev` 產生練習表，再依上節匯出及匯入。等學生各自完成後，老師才用原本的資料集和 freeze 產生回饋。若有另一位學生的完成表，可加 `--other` 查看五態原始一致率及分歧題目。
+
+```sh
+UV_OFFLINE=1 uv run --frozen python -m eval.cli check-practice-sheet \
+  --dataset eval/data/raw/synthetic-draft-v2.json --freeze "$freeze" \
+  --sheet "$work/completed-A.json" --other "$work/completed-B.json" \
+  --output "$work/practice-feedback.md"
+```
+
+作者草稿可能有錯。一起回看引文和五態判斷順序，討論差異及草稿需要修正之處。引文重疊只表示位置有交集。條件摘要採文字對照，條件或數量缺少同格式的資料時列為不可比較。此指令只接受 dev，報告供課堂討論。正式候選集仍依獨立盲標與第三人裁決流程處理。
