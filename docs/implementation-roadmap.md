@@ -108,3 +108,19 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 使用者於本機設定金鑰並請求測試。重啟後端後，工作台代理回報雲端模型與離線回放均可用。透過工作台 `POST /api/compare` 發送一次即時請求，輸入僅含兩段虛構薪資條款，HTTP 200、模式 `live`，實際回傳模型 `gpt-6.2-sol`。後端記錄 17,617 毫秒，提示版本 `migrant-extract-v4`，規則版本 `p0.2`。
 
 兩份文件均為整月稅前基本薪，系統附上兩側引文並判為可比差異，契約 NT$33,000 比招募 NT$34,000 少 NT$1,000／月。本機規則基準得到相同差額。這次只驗證一組虛構條款的即時連線與比對流程。正式 V0／V1／V2 評測仍待人工裁決。
+
+## 11. 2026-11-30 AI 實證、V0 對照與容器化
+
+變更分類：已核准範圍內的新能力（V0 對照、Docker Compose、封存擷取指令）與缺陷修正（驗證層對真實模型輸出過嚴）。使用者當次授權：可用本機 OpenAI 金鑰跑合成資料評測、可用 Codex CLI 協作、直接在 `main` 提交並 push。
+
+| 工作 | 實際結果 |
+|---|---|
+| 真實模型 dev 實跑 | `gpt-6.2-sol`（實際回應模型同名）跑 4 組 dev 的 V0/V1/V2 共三次。修正前 V2 5/19、技術拒答 13/19；最終 `p0.4` V0 16/19、V1 17/19、V2 16/19，V2 重大差異誤判一致 0/5、漏列 0、多報 0。參考為作者草稿，屬探索數據。[研究設計](research-evaluation.md#2026-11-30-真實模型-dev-探索) |
+| 規則修正 `p0.4` | 逐條稽核拒絕原因後放寬格式比對，不放寬逐字引文、數值還原與反向語意檢查。新增 `backend/tests/test_live_dev_regressions.py`（15 項）。[比較引擎 A1b](comparison-engine.md#a1b-真實模型-dev-回饋修正2026-11-30規則版本-p04) |
+| V0 vs 本系統對照 | Codex CLI（gpt-6.2-sol、xhigh）依規格實作 API `direct_baseline`、`baseline.py`、`replay.py`、`eval.cli capture-replay` 與前端並排區塊；Claude Code 審查並修正 V0 引文誤用 V2 欄位檢查（全部顯示無法驗證）的缺陷，補「結論不同」標記與測試。 |
+| 封存回放 | `capture-replay --example standard` 實際送出一次抽取與一次 V0，產生 `private/eval/saved-ai-replay-standard-v2-20261130.json`；標準案例兩邊 6 項結論相同，V0 引文 6/6 可驗證。 |
+| Docker Compose | `compose.yaml`（`name: migrantcontract_ai`、service `backend`/`web`）、兩個 Dockerfile 與 `.dockerignore`。Docker Engine 29.3.1 建置成功（backend 映像 301 MB、web 885 MB）；只發布 `127.0.0.1:3176`，主機連 8000 無回應；backend healthy。 |
+| 容器內實際操作 | 以 Playwright 腳本在容器版操作：載入封存回放並截圖（桌面、390px 行動）；用分期案例發出一次真實「雲端 + V0」請求，回傳 HTTP 200、V0 延遲約 30 秒，此次發現上述引文檢查缺陷與試用期兩種寫法互不承認的問題，已修正並重測。 |
+| 品質 | 後端 `ruff check`、`ruff format --check`、`mypy app eval`、`pytest -q` 通過（162 項）。前端 `pnpm lint`、`pnpm typecheck`、`pnpm build` 通過。Playwright 對本機正式建置與 Docker 容器各跑一次，28 項全過（含實際封存回放與 V0 區塊）。 |
+
+同步文件：根 README（Docker、V0、實測摘要）、backend／web README、`.env.example`（根目錄與 backend）、架構、比較引擎、整合、介面、安全、資料、研究設計、競賽展示、簡章資料與本檔。未部署、未上傳任何送件資料；作品影片依使用者指示待專案完成後由學生錄製。候選測試集、人核 gold、學生分工與簽署仍為人工關卡。

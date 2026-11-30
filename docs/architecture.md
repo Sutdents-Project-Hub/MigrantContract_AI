@@ -36,7 +36,7 @@
 
 ## 實作架構
 
-前端為 Next.js App Router／TypeScript／pnpm。FastAPI／Pydantic／uv 管理資料契約，Python Decimal 處理金額。兩個程序以 loopback 連線，瀏覽器透過 Next.js 同源代理。環境的安裝與檢查指令在各元件 README。
+前端為 Next.js App Router／TypeScript／pnpm。FastAPI／Pydantic／uv 管理資料契約，Python Decimal 處理金額。直接在本機執行時，兩個程序以 loopback 連線；以根目錄 `compose.yaml` 執行時，web 透過 Compose 內部服務名稱 `backend` 連線，只有 web 發布在 `127.0.0.1:3176`，backend 不對主機發布。瀏覽器一律透過 Next.js 同源代理。環境的安裝與檢查指令在各元件 README。
 
 ~~~mermaid
 flowchart LR
@@ -46,6 +46,8 @@ flowchart LR
     API --> OpenAI["可選 OpenAI 結構化擷取"]
     Local --> Engine["證據核實、配對、分期、五態"]
     OpenAI --> Engine
+    API -. 選用 V0 對照 .-> Direct["同一模型直接判讀（僅顯示）"]
+    Direct -. 不進五態與金額 .-> UI
     Engine --> UI
     Eval["離線研究 CLI"] --> Engine
 ~~~
@@ -53,7 +55,19 @@ flowchart LR
 - web/src/app/ 維護工作台、頁面與 API 轉送。結果狀態及金額使用 API 值，前端只做顯示。
 - backend/app/main.py 管理輸入、大小、同一職缺確認、雲端同意及錯誤。models.py 定義 API 與領域資料，ingest.py 定義原文段落。
 - local_extract.py 和 providers/ 提供不同擷取來源。validation.py、engine.py 和 render.py 處理證據、比較和雙語理由。
-- backend/eval/ 產生研究草稿、封存、執行與計分；V2 重用產品引擎。專案使用記憶體處理原文，無登入、DB、worker 或公開部署。
+- baseline.py 把同一模型直接判讀（V0）的列轉成顯示用資料，只驗證引文的段落、位置與逐字相符，不影響五態、金額、小計或下載。replay.py 定義封存回放格式。
+- backend/eval/ 產生研究草稿、封存、執行與計分；V2 重用產品引擎。`eval.cli capture-replay` 只對內建虛構範例發出一次抽取與一次 V0 請求，寫成可回放的封存。專案使用記憶體處理原文，無登入、DB、worker 或公開部署。
+
+### 本機容器（Docker Compose）
+
+根目錄 `compose.yaml` 設定 `name: migrantcontract_ai`，service 為 `backend` 與 `web`，不設 `container_name`。
+
+| service | 映像來源 | 對外 | 主要設定 |
+|---|---|---|---|
+| backend | `backend/Dockerfile`（python:3.12-slim、uv 0.13.10、`uv sync --frozen --no-dev`、非 root） | 不發布，只在 Compose 網路的 8000 | `env_file: backend/.env`（可缺）；唯讀根目錄檔案系統與 `/tmp` tmpfs；`./private/eval` 唯讀掛載到 `/run/private-eval`；healthcheck `/healthz` |
+| web | `web/Dockerfile`（node:24-slim、pnpm 11.16.0、正式建置） | `127.0.0.1:3176` | `BACKEND_BASE_URL=http://backend:8000`；等 backend healthy 才啟動 |
+
+`backend/.env` 與研究資料不進映像（`.dockerignore` 排除 `.env`、`eval/`、`tests/`）。容器內的回放與正式摘要路徑由根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE`、`MIGRANT_CONTAINER_EVAL_SUMMARY_FILE` 指定，並覆寫 `backend/.env` 內的主機路徑。這是本機展示用容器，不是部署設定。
 
 ## API v1
 
@@ -68,13 +82,17 @@ flowchart LR
 | POST /api/v1/preview | POST /api/preview | 驗證並回傳原始文字、雜湊、段落及讀取狀態 |
 | POST /api/v1/compare | POST /api/compare | 回傳所有核對單位、理由、可比數值、證據及提問 |
 
-從本機 http://127.0.0.1:8000/openapi.json 讀取 Pydantic 生成契約。請求包含 locale、same_job、topics、documents、mode、cloud_consent。文件各 12,000 Unicode code points、請求最多 256 KiB，兩側角色必須不同。scope 為完整或節錄，另有日期、缺附件和模糊區間。瀏覽器確認 UTF-8 TXT 後只傳文字。
+從本機 http://127.0.0.1:8000/openapi.json 讀取 Pydantic 生成契約。請求包含 locale、same_job、topics、documents、mode、cloud_consent 與選填 direct_baseline（預設 false）。文件各 12,000 Unicode code points、請求最多 256 KiB，兩側角色必須不同。scope 為完整或節錄，另有日期、缺附件和模糊區間。瀏覽器確認 UTF-8 TXT 後只傳文字。
 
-成功結果含 run_id、mode、模型與提示版本、規則版本、文件及段落、通過驗證的主張、五態數量、比較單位、分期結果、明列扣款小計、限制及延遲。原文定位採半開區間，計算欄位採十進位字串。錯誤格式為 {code, message, retryable, trace_id}，包含 413 大小、415 格式、422 輸入、429 頻率、502 回應、503 可用性和 504 逾時。回應採 Cache-Control: no-store。
+成功結果含 run_id、mode、模型與提示版本、規則版本、文件及段落、通過驗證的主張、五態數量、比較單位、分期結果、明列扣款小計、限制及延遲。
+
+`direct_baseline=true` 只在 live 或 fixture_replay 有效，local 模式回 422 `invalid_input`。live 時後端在同一次雲端同意下，同時送出抽取與 V0 直接判讀，並一次預留兩次呼叫的額度；V0 失敗時主結果照常回傳，`direct_baseline.error_code` 記錄穩定代碼。fixture_replay 只在封存檔含 `direct_baseline` 時回傳封存的 V0。回應的 `direct_baseline` 含來源（live／saved_replay）、要求與實際模型、提示版本、延遲、每列主題、狀態、理由碼、引文驗證結果、是否超出所選主題及各項計數。`/api/v1/options` 另回 `replay_has_baseline`。原文定位採半開區間，計算欄位採十進位字串。錯誤格式為 {code, message, retryable, trace_id}，包含 413 大小、415 格式、422 輸入、429 頻率、502 回應、503 可用性和 504 逾時。回應採 Cache-Control: no-store。
 
 ## 封存展示與正式分數信任邊界
 
 `MIGRANT_REPLAY_FILE` 是僅由後端環境指定的本機 JSON 檔；API 不接受檔案路徑。檔案不存在、JSON 或 schema 不符時停用回放並提供不含私有路徑的通用設定提示，本機比對仍可使用。ReplayBundle 維持既有 `document_hashes`、`topics`、`extraction`，新增完整 `documents: DocumentInput[]` 與 `provenance`。凡有來源的封存都必須提供 documents，啟動時驗證其 hash，執行時比較原文 hash、topics 及完整文件 metadata；回放只重用抽取，五態與金額由當次確定性引擎產生。模式及 schema 保持 `fixture_replay`，介面名稱為 Saved AI replay。
+
+ReplayBundle 可選 `direct_baseline`（V0 原始判讀、provider、model_id、actual_model、prompt_version、latency_ms），必須搭配已綁定的 documents。
 
 provenance 包含 provider（openai/codex）、model_id（記錄標籤，可空）、actual_model（實際回應值，未知為 null）、prompt_version、source_kind（live_run/codex_extraction）、source_id（內部追溯，不傳 UI）及 publishable_demo（預設 false）。provider 與 source_kind 必須相符；來源欄位不是外部真實性的自動認證，仍由封存建立者核對原始證據。只有明確標記可公開的虛構／合法去識別展示才可設 `publishable_demo=true`，才開放回放選項及載入原文 endpoint。options 不回傳文件、抽取、source_id 或檔案位置。
 

@@ -33,6 +33,7 @@ source_id、URL、downloaded_at、visible_version_date、sha256、license/terms 
 | [MECO 文件索引](https://meco-labor.org.tw/download.php) | 重新查核廠工勞動契約與人力需求表欄位來源。檔案原件僅在查核期間存於暫存位置。 |
 | [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) | 查核 Responses 結構化輸出支援。Codex CLI 僅用於本案工程案例，正式 API 帳號和提交版本待團隊確認。 |
 | [Next.js](https://nextjs.org/docs/app/getting-started/installation) · [FastAPI](https://fastapi.tiangolo.com/tutorial/first-steps/) · [uv](https://docs.astral.sh/uv/guides/projects/) | 官方啟動指令和相容性依據。依賴固定於元件 lockfile。 |
+| [Docker 官方 python 映像](https://hub.docker.com/_/python) · [Docker 官方 node 映像](https://hub.docker.com/_/node) · [uv Docker 整合](https://docs.astral.sh/uv/guides/integration/docker/) | 2026-11-30 本機容器的基礎映像：`python:3.12-slim`、`node:24-slim`、`ghcr.io/astral-sh/uv:0.13.10`。只用於本機建置，不再散布映像。 |
 
 重新下載空白公開表單以確認檔案和雜湊。再散布許可未確認，研究語料保持自製案例。
 

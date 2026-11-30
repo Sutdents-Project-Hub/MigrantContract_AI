@@ -17,6 +17,8 @@ app/providers/ 透過 httpx 呼叫固定 Responses endpoint，使用 strict JSON
 - 研究 runner 以同一 provider 執行 V0 與 V1，V1、V2 共用一次抽取。保留原始輸出、規則及提示雜湊、失敗及延遲。
 - Codex CLI adapter 使用已授權帳號與獨立暫存工作目錄，明確指定 model/effort、唯讀、ephemeral，停用 web search、shell 等已知工具，僅限公開虛構開發題。CLI 執行與正式 Responses API 的模型、計費及執行條件須各自記錄。
 - `fixture_replay` 以已封存的擷取搭配目前規則運算。可公開展示的資料由營運者明確選取，後端比對兩份原文雜湊、文件範圍等完整資料及主題。工作台標明離線回放、封存模型標籤或已知實際模型、封存提示版本，以及當前規則版本。一般工作台案例使用即時本機規則。
+- 工作台的選用 V0 對照（`direct_baseline`）使用研究 runner 同一個 `direct_compare` 提示，metadata 提示版本記為 `migrant-direct-v1`。live 模式下抽取與 V0 同時送出，一次預留兩次呼叫額度；V0 的輸出只做顯示，不參與五態或金額。V0 約需 30–40 秒，`.env.example` 建議把 `MIGRANT_PROVIDER_TIMEOUT_SECONDS` 設為 100，Next.js 代理逾時為 120 秒。
+- `eval.cli capture-replay --example <standard|phased|defensive> --output <path> --authorize-live` 只接受內建虛構範例，各送一次抽取與一次 V0，寫成含 provenance（`source_kind=live_run`、實際回應模型、回應 ID）與 `direct_baseline` 的封存，拒絕覆寫既有檔案。2026-11-30 已用此指令封存 `private/eval/saved-ai-replay-standard-v2-20261130.json`（`gpt-6.2-sol`，實際回應模型 `gpt-6.2-sol`）。
 - 啟用 `MIGRANT_EVAL_SUMMARY_FILE` 可讓介面載入正式計分的摘要。後端驗證格式後提供聚合結果，探索分數與原始 Gold／模型回覆保留在私有檔案，不提供給前端。
 
 [Responses 結構化輸出](https://developers.openai.com/api/docs/guides/structured-outputs) · [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)

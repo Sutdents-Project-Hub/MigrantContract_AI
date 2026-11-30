@@ -18,6 +18,8 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 `uv.lock` 固定執行與開發依賴。前端與後端各自有啟動程序。應用程式無資料庫，對照資料只在請求中處理。
 
+`Dockerfile` 以 python:3.12-slim 與 uv 0.13.10 建置只含執行依賴的映像，非 root 執行、監聽容器內 8000。建議從根目錄 `docker compose up` 啟動，見[根 README](../README.md#docker-compose-一鍵啟動)。
+
 ## 選用 OpenAI
 
 若尚無本機 `.env`，先在 `backend/` 複製 `.env.example`。將 `MIGRANT_PROVIDER=openai`、`OPENAI_MODEL=gpt-6.2-sol`、`OPENAI_REASONING_EFFORT=medium` 與 `OPENAI_API_KEY` 寫到這份 Git 忽略的設定，並重新啟動後端。
@@ -27,6 +29,8 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 ```
 
 [/api/v1/options](http://127.0.0.1:8000/api/v1/options) 回傳 `model_available=true` 代表後端讀到設定。用一組可公開的虛構案例完成一次雲端比對，才能確認帳號、模型權限及回傳的實際模型。用正式文件前先核對參賽、成本及資料處理條件。正式 V0、V1、V2 對照需凍結同一 model ID 並保存實際回傳模型。
+
+雲端模式可加送 `direct_baseline=true`，讓同一模型另外直接判讀（V0），結果只做並排顯示，不改五態與金額；每次會用掉兩次呼叫額度。V0 約需 30–40 秒，`MIGRANT_PROVIDER_TIMEOUT_SECONDS` 建議 100。
 
 `MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
@@ -40,6 +44,7 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 ```shell
 uv run --frozen ruff check app eval tests
+uv run --frozen ruff format --check app eval tests
 uv run --frozen mypy app eval
 uv run --frozen pytest -q
 ```
@@ -49,6 +54,15 @@ uv run --frozen pytest -q
 ## 選用離線展示與評測彙總
 
 後端啟動前可設定 `MIGRANT_REPLAY_FILE` 指向自己已核實的本機封存 JSON；不讀取預設 private 路徑、不自行搜尋或連線取得。封存必含 extraction、document_hashes、topics；可展示 AI 回放另須完整 documents 與 provenance（格式見[架構](../docs/architecture.md)），並明確設 publishable_demo=true 才會提供選項及載入原文。只可展示虛構或合法去識別資料；請勿把真實契約或 private 原始研究檔標記為可展示。封存來源與模型資格由建立者核實，actual_model 未有實際證據就維持 null。比對時須符合 exact 原文、topics 與文件 metadata；不符回 fixture_unavailable，不改用雲端或本機結果冒充回放。
+
+用真實模型封存內建虛構範例（各一次抽取與一次 V0，會產生費用）：
+
+```shell
+uv run --frozen --env-file .env python -m eval.cli capture-replay \
+  --example standard --output ../private/eval/<新檔名>.json --authorize-live
+```
+
+`--example` 可選 `standard`、`phased`、`defensive`，不接受其他輸入。輸出含 `direct_baseline`，回放時工作台可顯示封存的 V0 對照。
 
 無 provenance 的舊 fixture 保留 hash/topics 測試相容性，但不開放 UI AI 回放或原文載入。產品新封存一律完整綁定。回放無網路呼叫、無 API 費用；過往推論的成本與模型記錄仍須如實揭露。
 

@@ -26,6 +26,17 @@ pnpm start --hostname 127.0.0.1 --port 3176
 
 開啟[本機工作台](http://127.0.0.1:3176)。可試用三個虛構案例，以本機規則即時核對薪資基礎、分期費用或缺漏條款。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。若已設定可公開的模型封存，工作台也會提供[離線回放](docs/competition.md#2026-11-28-展示更新)。
 
+### Docker Compose 一鍵啟動
+
+需要 Docker Desktop（已在 Docker Engine 29.3.1 驗證）。在根目錄：
+
+```shell
+cp .env.example .env   # 選填：設定容器內的離線回放檔
+docker compose up -d --build
+```
+
+開啟[本機工作台](http://127.0.0.1:3176)。只有 web 發布在 `127.0.0.1:3176`，backend 留在 Compose 內部網路。若有 `backend/.env` 會一併載入（例如 OpenAI 金鑰）；沒有也能用本機規則與範例。根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILE` 指向 `/run/private-eval/<檔名>`，對應唯讀掛載的 `private/eval/`。停止用 `docker compose down`。這是本機展示用容器，不是部署。
+
 即時 OpenAI 模式需使用本機金鑰與[啟用指令](backend/README.md#選用-openai)。帶學生走查案例、練習標註及錄製影片時，可依[隊伍排練順序](docs/competition.md#隊伍排練順序)操作。
 
 ## 功能與邊界
@@ -33,6 +44,8 @@ pnpm start --hostname 127.0.0.1 --port 3176
 - 英文預設、可切換繁體中文。比較前預覽，結果可點回逐字引文並展開全文。模型若有附英文參考譯文，會標示尚未人核。
 - 可按主題與五態篩選、核對分期及下載雙語 UTF-8 問題清單。金額以後端 Decimal 計算。
 - 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
+- 雲端或封存回放可並排顯示「同一模型直接判讀（V0）vs 本系統」，標出結論不同的主題與無法驗證的引文。V0 只供對照，不影響五態、金額與下載。
+- 2026-11-30 以 `gpt-6.2-sol` 對 4 組合成 dev 題（19 項，以作者草稿為參考、非人核）實跑：本系統是三版中唯一沒有把重大差異誤判為一致的版本。數字與限制見[研究設計](docs/research-evaluation.md#2026-11-30-真實模型-dev-探索)。
 - 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
 
 ## 專案與驗證
@@ -52,4 +65,4 @@ pnpm start --hostname 127.0.0.1 --port 3176
 - [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
 - [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
-Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。若後續建立本機 Compose，project name 使用 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。
+Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。

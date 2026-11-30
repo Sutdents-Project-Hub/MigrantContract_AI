@@ -33,6 +33,7 @@ pnpm dev
 - 後端開放時可載入 Saved AI replay（離線），仍須確認文件；執行後標示回放、封存模型標籤、實際模型（未知時明列）、提示及規則版本。僅符合封存原文及 metadata 的輸入可回放。
 - 狀態計數可與主題交集篩選；來源可切換周邊段落／全文，選用契約參考英譯固定註明機器翻譯未人核且保留引文。
 - 架構與實證抽屜只顯示後端驗證的正式評測彙總；尚無人核成績時明確顯示不可用。
+- 雲端模式可勾選 V0 對照（預設不勾，多一次雲端請求）；含 V0 的封存回放預設顯示。結果頁並排列出同一模型直接判讀與本系統的五態，標記超出主題、引文是否驗證及「結論不同」的主題；V0 不影響五態摘要、金額與下載。
 - 同源 proxy 僅接受 JSON POST；若帶 `Origin`，必須符合 loopback web host，並拒絕 cross-site Fetch Metadata。請求與回應採 `no-store`，不記錄文件內容。
 - 本工具只比對本次提供的內容，不提供法律結論、實領薪資預測或簽約建議。
 - 部署狀態：尚未確認。
@@ -50,7 +51,11 @@ pnpm build
 
 ## 環境變數
 
-- `BACKEND_BASE_URL`：本機 FastAPI 位址；安全範例見 `.env.example`。不支援遠端 backend 位址。
+- `BACKEND_BASE_URL`：FastAPI 位址；安全範例見 `.env.example`。只接受 loopback（`127.0.0.1`、`localhost`、`::1`）或 Docker Compose 內部服務名稱 `backend`，不支援遠端 backend。代理逾時 120 秒，涵蓋雲端抽取與選用 V0 對照。
+
+## 容器
+
+`Dockerfile` 以 node:24-slim、pnpm 11.16.0 正式建置，容器內監聽 3176。由根目錄 `compose.yaml` 啟動時只發布 `127.0.0.1:3176`，並以 `BACKEND_BASE_URL=http://backend:8000` 連到內部 backend。
 
 ## 部署
 
