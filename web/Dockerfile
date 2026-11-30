@@ -5,16 +5,15 @@ WORKDIR /srv/web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build && pnpm prune --prod
+RUN NEXT_OUTPUT_STANDALONE=1 pnpm build
 
+# Next.js standalone output: only the traced server files, static assets and public/.
 FROM node:24-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3176 HOSTNAME=0.0.0.0
 WORKDIR /srv/web
-COPY --from=build --chown=node:node /srv/web/package.json ./package.json
-COPY --from=build --chown=node:node /srv/web/next.config.ts ./next.config.ts
-COPY --from=build --chown=node:node /srv/web/node_modules ./node_modules
-COPY --from=build --chown=node:node /srv/web/.next ./.next
+COPY --from=build --chown=node:node /srv/web/.next/standalone ./
+COPY --from=build --chown=node:node /srv/web/.next/static ./.next/static
 COPY --from=build --chown=node:node /srv/web/public ./public
 USER node
 EXPOSE 3176
-CMD ["node_modules/.bin/next", "start", "--hostname", "0.0.0.0", "--port", "3176"]
+CMD ["node", "server.js"]

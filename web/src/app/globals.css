@@ -2,7 +2,7 @@
 
 :root {
   --ink: #172b35;
-  --muted: #63767c;
+  --muted: #5d6f75;
   --faint: #87989d;
   --line: #dce5e3;
   --paper: #fff;
@@ -10,7 +10,7 @@
   --teal: #21665d;
   --teal-dark: #184f49;
   --mint: #eaf3ef;
-  --amber: #a66b22;
+  --amber: #95601f;
   --amber-soft: #fbf2e6;
   --blue: #315e73;
   --blue-soft: #eaf2f5;
@@ -134,7 +134,7 @@ main {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #568176;
+  color: #4d7369;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.55px;
@@ -215,7 +215,7 @@ main {
   max-width: 500px;
   font-size: 12px;
   line-height: 1.65;
-  color: #74878a;
+  color: #5f6f71;
   margin: 24px 0 0;
 }
 .shield-icon {
@@ -289,7 +289,7 @@ main {
 }
 .paper-kicker {
   font-size: 8px;
-  color: #73867f;
+  color: #60706a;
   letter-spacing: 1.2px;
   font-weight: 700;
   margin-bottom: 5px;
@@ -475,7 +475,7 @@ main {
   border-radius: 20px;
   padding: 8px 12px;
   background: #fff;
-  color: #6b7d80;
+  color: #5f6f72;
   white-space: nowrap;
   font-size: 10px;
 }
@@ -655,7 +655,7 @@ main {
   flex-direction: column;
   gap: 5px;
   font-size: 9px;
-  color: #718185;
+  color: #616e72;
 }
 .doc-controls select,
 .doc-controls input {
@@ -826,7 +826,7 @@ main {
 }
 .mode-card p {
   font-size: 10px;
-  color: #718185;
+  color: #616e72;
   margin: 3px 0 0;
   line-height: 1.45;
 }
@@ -921,7 +921,7 @@ main {
 }
 .preview-note p {
   font-size: 11px;
-  color: #718185;
+  color: #616e72;
   margin: 3px 0 0;
 }
 .preview-docs {
@@ -952,7 +952,7 @@ main {
 }
 .preview-document header small {
   font-size: 9px;
-  color: #82918f;
+  color: #626f6d;
 }
 .preview-document pre {
   white-space: pre-wrap;
@@ -973,7 +973,7 @@ main {
   gap: 7px;
   padding: 10px 13px;
   border-top: 1px solid #eff2ef;
-  color: #92a09d;
+  color: #606e6b;
   font-size: 9px;
 }
 .preview-document footer > span:last-child {
@@ -1000,7 +1000,7 @@ main {
   align-items: center;
   gap: 9px;
   font-size: 11px;
-  color: #677a7a;
+  color: #5e6f6f;
 }
 .processing-card,
 .error-panel {
@@ -1085,7 +1085,7 @@ main {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: #578174;
+  color: #4e7368;
 }
 .mode-label i {
   width: 6px;
@@ -1094,7 +1094,7 @@ main {
 .result-summary p {
   font-size: 11px;
   line-height: 1.6;
-  color: #5f7573;
+  color: #5a6f6d;
   margin: 8px 0 0;
   max-width: 280px;
 }
@@ -1121,7 +1121,7 @@ main {
 .summary-totals span {
   font-size: 8px;
   line-height: 1.4;
-  color: #667b77;
+  color: #5d706c;
   margin-top: 2px;
 }
 .run-meta {
@@ -1129,7 +1129,7 @@ main {
   gap: 22px;
   flex-wrap: wrap;
   padding: 12px 2px;
-  color: #81918f;
+  color: #616f6d;
   font-size: 9px;
   border-bottom: 1px solid var(--line);
 }
@@ -1266,7 +1266,7 @@ main {
   gap: 9px;
   align-items: center;
   font-size: 9px;
-  color: #788a87;
+  color: #606f6c;
 }
 .results-toolbar select {
   height: 32px;
@@ -1298,7 +1298,7 @@ main {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #71827e;
+  color: #606f6b;
   font-size: 10px;
   font-weight: 700;
 }
@@ -1345,7 +1345,7 @@ main {
 .one_sided .status-pill,
 .status-pill.one_sided {
   background: #f2f1e9;
-  color: #797345;
+  color: #736d41;
 }
 .insufficient_or_uncertain .status-pill,
 .status-pill.insufficient_or_uncertain {
@@ -1374,7 +1374,7 @@ main {
 .evidence-label {
   font-size: 8px;
   letter-spacing: 1px;
-  color: #82938d;
+  color: #60706a;
   font-weight: 700;
 }
 .evidence-quote blockquote {
@@ -1391,14 +1391,14 @@ main {
 .evidence-quote blockquote small {
   display: block;
   margin-top: 3px;
-  color: #9aa7a2;
+  color: #606e69;
   font:
     9px Arial,
     sans-serif;
 }
 .missing-evidence {
   font-size: 10px;
-  color: #91a09d;
+  color: #5f6e6b;
   margin: 11px 0;
 }
 .source-toggle {
@@ -1425,7 +1425,7 @@ main {
   padding: 10px 0 0;
   border-top: 1px solid #eef1ee;
   font-size: 9px;
-  color: #758582;
+  color: #626f6d;
 }
 .basis-row > b,
 .segment-list > b {
@@ -1497,7 +1497,7 @@ main {
 .questions-box > b,
 .uncertainty-box > b {
   font-size: 9px;
-  color: #5e766f;
+  color: #59706a;
 }
 .calculation-box span,
 .calculation-box small {
@@ -1505,7 +1505,7 @@ main {
   color: #526763;
 }
 .calculation-box small {
-  color: #85948f;
+  color: #616e6a;
   font-size: 9px;
 }
 .uncertainty-box {
@@ -1546,7 +1546,7 @@ main {
 }
 .source-view-title > span:last-child {
   font-size: 9px;
-  color: #879793;
+  color: #606f6b;
 }
 .source-doc-grid {
   display: grid;
@@ -1569,7 +1569,7 @@ main {
 }
 .source-scope {
   font-size: 8px;
-  color: #97a39f;
+  color: #626f6b;
   margin: 7px 0 9px;
 }
 .source-paragraph {
@@ -1588,7 +1588,7 @@ main {
   background: #f5f8f5;
 }
 .paragraph-id {
-  color: #9aa9a2;
+  color: #607069;
   font:
     9px Arial,
     sans-serif;
@@ -1649,7 +1649,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  color: #8a9997;
+  color: #606f6d;
   font-size: 9px;
 }
 .site-footer .brand {
@@ -1662,7 +1662,7 @@ main {
   border-radius: 7px;
 }
 .site-footer a:last-child {
-  color: #497c70;
+  color: #447469;
   text-decoration: none;
 }
 .site-footer a:last-child:hover {
@@ -2045,7 +2045,7 @@ main {
 }
 .subtotal-card small {
   font-size: 9px;
-  color: #87958f;
+  color: #616e69;
 }
 .preview-lines {
   max-height: 380px;
@@ -2095,7 +2095,7 @@ main {
 
 .example-selector { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
 .example-selector > span { width: 100%; font-size: .8rem; color: var(--muted, #526169); }
-.example-selector button { min-height: 44px; white-space: normal; }
+.example-selector button { max-width: 100%; height: auto; min-height: 48px; white-space: normal; }
 .summary-totals button { background: transparent; border: 1px solid transparent; color: inherit; padding: .6rem; border-radius: .5rem; cursor: pointer; text-align: left; }
 .summary-totals button b, .summary-totals button span { display: block; }
 .summary-totals button[aria-pressed="true"] { border-color: currentColor; background: #edf4f2; }
