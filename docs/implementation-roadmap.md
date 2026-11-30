@@ -94,3 +94,17 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 最終資料凍結 `synthetic-draft-v2.a3-final.freeze.json` SHA-256 為 `2c08d6aa9fee58ab95eac241c39ab6d5adc7c375cf32bb145f5415be4b8576e8`。新版探索 score SHA-256 為 `aac2fde94ef0a03ec159a58ca853081e88681b0a66cb275826d1ad3505aad4d8`。展示用封存 SHA-256 為 `3c94f594befafe000b6c2f002913292f33eaa3c4ad0e99096b55f1feef90081f`。Next.js build ID 為 `TmGF-nZNyOCeoP1B5FvbD`。保留各一份可重現的最終開發與展示證據，清理本輪自建的重複中間檔。
 
 2026-11-28 核對 OpenAI 官方模型頁。文件公開 `gpt-6.2-sol` 並支援 Responses 與結構化輸出，未列日期快照。正式評分仍需雙語獨立標註及第三人裁決、團隊確認可用帳號／確切服務模型／費用並核准一次候選集三版執行。學生實際貢獻、解說、簽署和送件由參賽隊伍完成。本輪無新模型請求、部署、簽署、報名或 Git 發布。[OpenAI 模型頁](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+
+## 9. 2026-11-28 本機設定與隊伍交接
+
+已建立 Git 忽略的本機 `backend/.env`，預設指定 OpenAI `gpt-6.2-sol`、`medium` 及現有離線封存，金鑰欄待帳號持有人填入。以 `uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --env-file .env` 啟動後端。透過 3176 工作台代理確認可用回放及雲端未啟用。實測標準案例 6 項，離線回放 3 項，未同意的雲端請求回 422，缺金鑰的雲端請求回 503，未送出模型請求。Ruff、mypy、127 項後端測試及 26 項 Playwright 測試通過。
+
+隊伍先以虛構案例練習從五態追回兩側原文及條件，再獨立完成候選標註。本機已驗證 150 秒排練影片長度、1440×900 畫面與字幕軌，學生仍需錄製本人說明。[隊伍排練順序](competition.md#隊伍排練順序) · [本機啟用方式](../backend/README.md#選用-openai)
+
+已套用官方 Word 範本完成 `private/competition/作品說明書_送件前確認稿.docx`。確認稿共 8 頁、299 字摘要，納入 5 張實際操作截圖。逐頁渲染檢查中文字形、表格及分頁，核對封面隊伍欄、官方六章及研究狀態。原始範本和前版草稿保留，定稿仍待隊伍填寫真實分工與資料。
+
+## 10. 2026-11-30 即時 OpenAI 比對驗證
+
+使用者於本機設定金鑰並請求測試。重啟後端後，工作台代理回報雲端模型與離線回放均可用。透過工作台 `POST /api/compare` 發送一次即時請求，輸入僅含兩段虛構薪資條款，HTTP 200、模式 `live`，實際回傳模型 `gpt-6.2-sol`。後端記錄 17,617 毫秒，提示版本 `migrant-extract-v4`，規則版本 `p0.2`。
+
+兩份文件均為整月稅前基本薪，系統附上兩側引文並判為可比差異，契約 NT$33,000 比招募 NT$34,000 少 NT$1,000／月。本機規則基準得到相同差額。這次只驗證一組虛構條款的即時連線與比對流程。正式 V0／V1／V2 評測仍待人工裁決。

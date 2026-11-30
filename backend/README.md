@@ -20,13 +20,19 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 ## 選用 OpenAI
 
-複製 `.env.example` 到本機 `.env`。將 `MIGRANT_PROVIDER=openai`、`OPENAI_MODEL=gpt-6.2-sol` 和自己的 `OPENAI_API_KEY` 設好，並在啟動命令最後加 `--env-file .env`。可先使用 `OPENAI_REASONING_EFFORT=medium` 及已知允許公開的範例檢查輸出。用正式文件前先核對參賽、成本及資料處理條件。若要做正式對照，V0、V1、V2 都需凍結同一確切 model ID 並保存實際 response model。
+若尚無本機 `.env`，先在 `backend/` 複製 `.env.example`。將 `MIGRANT_PROVIDER=openai`、`OPENAI_MODEL=gpt-6.2-sol`、`OPENAI_REASONING_EFFORT=medium` 與 `OPENAI_API_KEY` 寫到這份 Git 忽略的設定，並重新啟動後端。
+
+```shell
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --env-file .env
+```
+
+[/api/v1/options](http://127.0.0.1:8000/api/v1/options) 回傳 `model_available=true` 代表後端讀到設定。用一組可公開的虛構案例完成一次雲端比對，才能確認帳號、模型權限及回傳的實際模型。用正式文件前先核對參賽、成本及資料處理條件。正式 V0、V1、V2 對照需凍結同一 model ID 並保存實際回傳模型。
 
 `MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
 ## 離線封存與研究摘要
 
-在啟動後端前設定 `MIGRANT_REPLAY_FILE` 為已封存、可公開展示的虛構案例絕對路徑。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算；保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。
+在本機 `.env` 設定 `MIGRANT_REPLAY_FILE` 為已封存、可公開展示的虛構案例絕對路徑。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算並保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。
 
 選填 `MIGRANT_EVAL_SUMMARY_FILE` 為人核正式評測的三版計分檔，工作台只顯示聚合數值。開發草稿、探索計分和真實文件不應用於此設定。
 
