@@ -76,6 +76,12 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument(
         "--replay", type=Path, help="compatible saved dev run JSON for fixture_replay"
     )
+    run.add_argument(
+        "--reference",
+        choices=["gold", "author_draft"],
+        default="gold",
+        help="candidate_test reference: human gold (default) or the author draft",
+    )
     run.add_argument("--output", type=Path, required=True)
     capture = sub.add_parser(
         "capture-replay", help="capture a built-in fictional example"
@@ -91,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--dataset", type=Path, required=True)
     sc.add_argument("--output", type=Path, required=True)
     sc.add_argument("--exploratory", action="store_true")
+    sc.add_argument(
+        "--author-draft-reference",
+        action="store_true",
+        help="score a held-out candidate_test author_draft run against the author draft",
+    )
     rep = sub.add_parser("report")
     rep.add_argument("--scores", type=Path, required=True)
     rep.add_argument("--markdown", type=Path, required=True)
@@ -200,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.pair_id,
                     args.authorize_live,
                     args.replay,
+                    args.reference,
                 )
             )
             print(
@@ -263,7 +275,32 @@ def main(argv: list[str] | None = None) -> int:
                 for record in records
             ):
                 raise ValueError("run record is missing an executed variant result")
-            if args.exploratory:
+            if args.author_draft_reference:
+                if (
+                    run_record.get("split") != "candidate_test"
+                    or run_record.get("reference") != "author_draft"
+                ):
+                    raise PermissionError(
+                        "author-draft reference scoring needs a candidate_test author_draft run"
+                    )
+                if any(
+                    dataset_pairs.get(pair_id, {}).get("split") != "candidate_test"
+                    for pair_id in record_ids
+                ):
+                    raise PermissionError("run contains a non-candidate pair")
+                if set(record_ids) != {
+                    pair_id
+                    for pair_id, pair in dataset_pairs.items()
+                    if pair.get("split") == "candidate_test"
+                }:
+                    raise PermissionError(
+                        "candidate-test run does not contain the complete frozen split"
+                    )
+                gold_pairs = draft_pairs(
+                    dataset_payload, set(record_ids), split="candidate_test"
+                )
+                scoring_status = "held-out candidate_test scored against the author draft reference; not human-adjudicated"
+            elif args.exploratory:
                 if run_record.get("split") != "dev":
                     raise PermissionError("exploratory scoring is limited to dev")
                 if any(

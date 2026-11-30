@@ -284,7 +284,12 @@ async def run_dataset(
     pair_ids: list[str] | None = None,
     authorize_live: bool = False,
     replay_path: Path | None = None,
+    reference: str = "gold",
 ) -> dict[str, Any]:
+    if reference not in {"gold", "author_draft"}:
+        raise ValueError("reference must be gold or author_draft")
+    if reference == "author_draft" and split != "candidate_test":
+        raise ValueError("author_draft reference applies only to candidate_test")
     if mode not in {"local", "live", "fixture_replay"}:
         raise ValueError("mode must be local, live, or fixture_replay")
     if split not in {"dev", "candidate_test"}:
@@ -336,14 +341,20 @@ async def run_dataset(
             raise PermissionError(
                 "candidate_test must include the complete frozen split"
             )
-        if not gold_path:
-            raise PermissionError("candidate_test requires human-adjudicated gold")
-        from .scoring import validate_gold
+        if reference == "author_draft":
+            # Held-out run scored later against the author's draft reference;
+            # recorded as such and never presented as human-adjudicated gold.
+            if gold_path:
+                raise PermissionError("author_draft reference run takes no gold")
+        else:
+            if not gold_path:
+                raise PermissionError("candidate_test requires human-adjudicated gold")
+            from .scoring import validate_gold
 
-        gold = load_json(gold_path)
-        errors = validate_gold(gold, dataset_path, gold_path, freeze_path)
-        if errors:
-            raise PermissionError("candidate_test gate: " + "; ".join(errors))
+            gold = load_json(gold_path)
+            errors = validate_gold(gold, dataset_path, gold_path, freeze_path)
+            if errors:
+                raise PermissionError("candidate_test gate: " + "; ".join(errors))
         if set(variants) != {"v0", "v1", "v2"}:
             raise PermissionError(
                 "candidate_test primary run must include V0, V1 and V2 together"
@@ -423,16 +434,19 @@ async def run_dataset(
 
     candidate_lock_path = None
     if split == "candidate_test":
-        if gold_path is None:
+        if reference == "gold" and gold_path is None:
             raise PermissionError(
                 "candidate_test gold is required before freeze lock creation"
             )
         lock_key = _digest(
             dataset_path.read_bytes()
-            + gold_path.read_bytes()
+            + (gold_path.read_bytes() if gold_path else b"author_draft")
             + freeze_path.read_bytes()
         )
-        lock_path = Path("eval/runs/private") / f"candidate-test-{lock_key}.started"
+        prefix = (
+            "candidate-test" if reference == "gold" else "candidate-test-author-draft"
+        )
+        lock_path = Path("eval/runs/private") / f"{prefix}-{lock_key}.started"
         candidate_lock_path = lock_path
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -491,8 +505,11 @@ async def run_dataset(
         "candidate_test_lock": str(candidate_lock_path)
         if candidate_lock_path
         else None,
+        "reference": reference,
         "records": records,
-        "scoring_status": "not_scored; requires human-adjudicated gold and frozen test",
+        "scoring_status": "not_scored; requires human-adjudicated gold and frozen test"
+        if reference == "gold"
+        else "not_scored; held-out candidate_test for author-draft reference scoring",
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(

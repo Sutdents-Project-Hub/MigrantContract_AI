@@ -17,7 +17,7 @@
 - 中英雙文件貼上與 UTF-8 TXT、範圍確認、原文段落定位
 - 五個主題的原子主張抽取、證據驗證、配對與條件分期
 - 五態確定性核對、雙語說明與可下載問題清單
-- V0/V1/V2 公平對照、人工 gold、錯誤分析與可重現評測
+- V0/V1/V2 公平對照、作者草稿／AI／人工參考答案、錯誤分析與可重現評測
 
 ### 專案限制
 
@@ -25,7 +25,7 @@
 - 已建立可執行的本機 P0，尚未部署
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
-- 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
+- AI 執行的測試、評測、標註與紀錄如實標示為 AI 執行；不得把 AI 結果寫成人工標註、真人參與者或學生貢獻；公開 AI 協作方式
 
 
 ### 命名對照
@@ -130,7 +130,7 @@
 - 開工必讀 docs/implementation-roadmap.md、docs/comparison-engine.md、docs/research-evaluation.md 及本次涉及之權威文件。private/original-research-plan.md 是完整原始構想，不能自動 stage。
 - 以 P0 和實際截止 2026-12-01 23:59:59（臺灣時間）為優先；不假設逾期可換件。以固定版本、可驗證結果完成各階段，不自作主張擴大範圍。
 - 確定性引擎是唯一五態與金額差異來源，LLM 只做抽取／語意候選；UI 不重做判定，亦不顯示模型自報信心為機率。
-- 所有測試必須明確區分 synthetic draft、human-adjudicated gold、live run、fixture replay；禁止 AI 假冒人工審閱、生成虛假指標／訪談／學生貢獻；學生與教師實際驗證及貢獻如實揭露。
-- AI Agent 可完成已授權的工程、合成資料草稿、測試、自動化、文案草案；人員同意、獨立雙語 gold 審閱、模型/成本/授權確認、簽署、正式參賽資料提交為人工關卡。
+- 所有測試與評測記錄實際執行者及參考類型（author draft、AI 標註、human-adjudicated gold）與模式（live run、fixture replay、local）；指標只依實際輸出計算，不改寫或虛構數據。
+- AI Agent 可直接執行已授權的工程、合成資料、測試、評測（含以作者草稿或 AI 標註為參考的 candidate_test 執行）、操作驗收、自動化與紀錄，不必等待人工標註或真人實操。仍須由本人處理的只有：簽署、正式參賽資料提交、涉及真實個資的同意，以及付費與帳號授權。
 - 若無合規模型或 API key：完成可測的純規則與 mock adapter，明確標示 fixture replay，不能宣稱有真實 AI 推論。未確認 API 資料保護條件不得傳真實文件。
 - Claude Code 入口 CLAUDE.md 只引用本檔與 roadmap；Codex 直接從本檔進入。完成每任務更新規格、實際驗證與 evidence ledger；未經授權不建立 remote、後續 commit 或 push。

@@ -146,7 +146,9 @@ def verify_reproducible(payload: dict[str, Any]) -> bool:
         return False
 
 
-def draft_pairs(payload: dict[str, Any], pair_ids: set[str]) -> list[dict[str, Any]]:
+def draft_pairs(
+    payload: dict[str, Any], pair_ids: set[str], split: str = "dev"
+) -> list[dict[str, Any]]:
     """Derive exploratory references without mutating historical v1 bytes.
 
     The two legacy explicit 'not stated' sentences are absence notices, not
@@ -154,7 +156,7 @@ def draft_pairs(payload: dict[str, Any], pair_ids: set[str]) -> list[dict[str, A
     """
     pairs = []
     for pair in payload["pairs"]:
-        if pair["split"] != "dev" or pair["pair_id"] not in pair_ids:
+        if pair["split"] != split or pair["pair_id"] not in pair_ids:
             continue
         if payload.get("schema_version") == 2:
             units = [

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -366,3 +367,56 @@ def test_provider_modes_cannot_load_dynamic_or_model_providers() -> None:
         _provider("anything:factory", "live", "dev", True)
     with pytest.raises(PermissionError):
         _provider("codex_cli", "live", "candidate_test", True)
+
+
+def test_author_draft_reference_is_candidate_only_and_explicit(tmp_path):
+    import asyncio
+
+    from eval.runner import run_dataset
+
+    data = Path("eval/data/raw/synthetic-draft-v2.json")
+    frozen = Path("eval/data/raw/synthetic-draft-v2.20261130-final.freeze.json")
+    if not data.exists() or not frozen.exists():
+        pytest.skip("local synthetic dataset not present")
+    out = tmp_path / "run.json"
+    with pytest.raises(ValueError, match="only to candidate_test"):
+        asyncio.run(
+            run_dataset(
+                data,
+                frozen,
+                "dev",
+                ["v2"],
+                "local",
+                None,
+                out,
+                reference="author_draft",
+            )
+        )
+    with pytest.raises(PermissionError):
+        asyncio.run(
+            run_dataset(
+                data,
+                frozen,
+                "candidate_test",
+                ["v0", "v1", "v2"],
+                "local",
+                None,
+                out,
+                reference="author_draft",
+            )
+        )
+    assert not out.exists()
+
+
+def test_draft_pairs_can_select_candidate_split():
+    from eval.dataset import draft_pairs, load_json
+
+    data = Path("eval/data/raw/synthetic-draft-v2.json")
+    if not data.exists():
+        pytest.skip("local synthetic dataset not present")
+    payload = load_json(data)
+    ids = {p["pair_id"] for p in payload["pairs"] if p["split"] == "candidate_test"}
+    assert draft_pairs(payload, ids) == []
+    pairs = draft_pairs(payload, ids, split="candidate_test")
+    assert {p["pair_id"] for p in pairs} == ids
+    assert sum(len(p["units"]) for p in pairs) == 33
