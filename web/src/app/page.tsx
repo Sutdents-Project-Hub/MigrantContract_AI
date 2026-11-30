@@ -7,8 +7,10 @@ import {
   EvaluationSummary,
   warningLabel,
   evaluationMetricLabel,
+  CompareOptions,
   CompareRequest,
   CompareResponse,
+  DirectBaseline,
   Document,
   InputDocument,
   Locale,
@@ -74,6 +76,33 @@ const copy = {
     localMode: "Local rules (recommended)",
     liveMode: "Cloud AI + rules",
     liveUnavailable: "Cloud model is not available",
+    baseline: {
+      liveOption: "Also ask the same model directly (V0 comparison · one extra cloud request)",
+      replayOption: "Show the saved direct-model answer (V0)",
+      title: "Same model, asked directly (V0) vs this system",
+      note: "V0 is shown for comparison only. Five states, amounts and the download come only from this system's verified rules.",
+      live: "LIVE",
+      replay: "SAVED REPLAY",
+      directModel: "V0 requested model",
+      actualModel: "V0 response model",
+      systemModel: "V2 model",
+      unknownModel: "Unknown / not recorded",
+      latency: "V0 latency",
+      directRows: "V0 rows",
+      outsideRows: "Out-of-scope rows",
+      unverifiedRows: "Rows with unverifiable quotes",
+      systemRows: "This system's rows",
+      direct: "Direct model (V0)",
+      system: "This system (V2)",
+      outside: "Outside selected topics",
+      unverified: "Quote not found at stated position",
+      verified: "Quotes verified",
+      unknownType: "Unknown",
+      noRows: "No rows for this topic.",
+      differs: "Different conclusion",
+      differsCount: "Topics with a different conclusion",
+      unavailable: "The direct-model answer is unavailable for this comparison.",
+    },
     continue: "Review documents",
     clear: "Clear all",
     back: "Back",
@@ -181,6 +210,33 @@ const copy = {
     localMode: "本機規則（建議）",
     liveMode: "雲端 AI + 規則",
     liveUnavailable: "雲端模型目前不可用",
+    baseline: {
+      liveOption: "同時請同一模型直接判讀（V0 對照・多一次雲端請求）",
+      replayOption: "顯示封存的模型直接判讀（V0）",
+      title: "同一模型直接判讀（V0）vs 本系統",
+      note: "V0 僅供對照，五態、金額與下載內容只來自本系統的驗證規則。",
+      live: "即時",
+      replay: "封存回放",
+      directModel: "V0 指定模型",
+      actualModel: "V0 實際回應模型",
+      systemModel: "V2 模型",
+      unknownModel: "未知／未記錄",
+      latency: "V0 回應耗時",
+      directRows: "V0 列數",
+      outsideRows: "超出指定主題的列數",
+      unverifiedRows: "引文無法驗證的列數",
+      systemRows: "本系統列數",
+      direct: "模型直接判讀（V0）",
+      system: "本系統（V2）",
+      outside: "超出指定主題",
+      unverified: "引文位置無法驗證",
+      verified: "引文已驗證",
+      unknownType: "未知",
+      noRows: "此主題沒有結果。",
+      differs: "結論不同",
+      differsCount: "結論不同的主題",
+      unavailable: "目前無法顯示這次比對的模型直接判讀結果。",
+    },
     continue: "檢查文件",
     clear: "全部清除",
     back: "返回",
@@ -251,6 +307,17 @@ const topicLabelKey: Record<
   regular_rest: "rest",
   annual_leave: "leave",
 };
+const subtypeLabels = new Map<string, [string, string]>([
+  ["base_salary", ["base pay", "基本薪資"]],
+  ["total_earnings", ["total earnings", "總收入"]],
+  ["overtime", ["overtime pay", "加班費"]],
+  ["bonus", ["bonus", "獎金"]],
+  ["accommodation_fee", ["accommodation fee", "住宿費"]],
+  ["food_fee", ["food fee", "伙食費"]],
+  ["combined_food_lodging", ["combined food and lodging", "餐宿合計"]],
+  ["regular_day_off", ["regular rest day", "例假休息"]],
+  ["paid_annual_leave", ["paid annual leave", "特別休假"]],
+]);
 type DraftDoc = {
   text: string;
   language: InputDocument["language"];
@@ -321,9 +388,11 @@ export default function Home() {
   const [sameJob, setSameJob] = useState(false);
   const [mode, setMode] = useState<CompareRequest["mode"]>("local");
   const [cloudConsent, setCloudConsent] = useState(false);
+  const [directBaseline, setDirectBaseline] = useState(false);
   const [examples, setExamples] = useState<ExampleScenario[]>([]);
   const [replayWarning, setReplayWarning] = useState(false);
   const [replayAvailable, setReplayAvailable] = useState(false);
+  const [replayHasBaseline, setReplayHasBaseline] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationSummary | null>(null);
   const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
   const [modelAvailable, setModelAvailable] = useState(false);
@@ -355,9 +424,10 @@ export default function Home() {
         if (!r.ok) throw new Error("unavailable");
         return r.json();
       })
-      .then((v) => {
+      .then((v: CompareOptions) => {
         setReplayWarning(Boolean(v?.replay_warning));
         setReplayAvailable(Boolean(v?.replay_available));
+        setReplayHasBaseline(Boolean(v?.replay_has_baseline));
         setModelAvailable(Boolean(v?.model_available));
         setServiceReady(true);
       })
@@ -486,7 +556,13 @@ export default function Home() {
       })) as [InputDocument, InputDocument],
       mode: useMode,
       cloud_consent: useMode === "live" && cloudConsent,
+      direct_baseline: directBaseline && (useMode === "live" || (useMode === "fixture_replay" && replayHasBaseline)),
     };
+  }
+  function selectMode(nextMode: CompareRequest["mode"]) {
+    setMode(nextMode);
+    setCloudConsent(false);
+    setDirectBaseline(nextMode === "fixture_replay");
   }
   async function loadExample(scenario?: ExampleScenario, saved = false) {
     const operation = beginOperation();
@@ -522,8 +598,7 @@ export default function Home() {
       setPreviewDocuments(previewResult.documents);
       setTopics(example.topics);
       setSameJob(true);
-      setMode(saved ? "fixture_replay" : "local");
-      setCloudConsent(false);
+      selectMode(saved ? "fixture_replay" : "local");
       setIsSample(!saved);
       setScreen("preview");
     } catch (error) {
@@ -638,8 +713,7 @@ export default function Home() {
     }
   }
   function useLocalFallback() {
-    setMode("local");
-    setCloudConsent(false);
+    selectMode("local");
     setMessage("");
     setScreen("preview");
   }
@@ -653,8 +727,7 @@ export default function Home() {
     setPreviewDocuments(null);
     setTopics(TOPICS);
     setSameJob(false);
-    setMode("local");
-    setCloudConsent(false);
+    selectMode("local");
     setResult(null);
     setMessage("");
     setIsSample(false);
@@ -714,6 +787,18 @@ export default function Home() {
     link.click();
     URL.revokeObjectURL(link.href);
   }
+
+  const baselineOption = (mode === "live" || (mode === "fixture_replay" && replayHasBaseline)) && (
+    <label className="checkline baseline-option">
+      <input
+        type="checkbox"
+        checked={directBaseline}
+        onChange={(event) => setDirectBaseline(event.target.checked)}
+      />
+      <span className="check-ui" />
+      <span>{mode === "live" ? t.baseline.liveOption : t.baseline.replayOption}</span>
+    </label>
+  );
 
   return (
     <main>
@@ -1086,10 +1171,7 @@ export default function Home() {
                       name="mode"
                       value="local"
                       checked={mode === "local"}
-                      onChange={() => {
-                        setMode("local");
-                        setCloudConsent(false);
-                      }}
+                      onChange={() => selectMode("local")}
                     />
                     <span className="radio-ui" />
                     <div>
@@ -1106,7 +1188,7 @@ export default function Home() {
                       value="live"
                       checked={mode === "live"}
                       disabled={!modelAvailable}
-                      onChange={() => setMode("live")}
+                      onChange={() => selectMode("live")}
                     />
                     <span className="radio-ui" />
                     <div>
@@ -1116,7 +1198,7 @@ export default function Home() {
                   </label>
                   {replayAvailable && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
                     <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
-                      onChange={() => { setMode("fixture_replay"); setCloudConsent(false); }} />
+                      onChange={() => selectMode("fixture_replay")} />
                     <span className="radio-ui" /><div><b>{locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）"}</b>
                     <p>{locale === "en" ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above." : "僅能回放完全相同的封存文字、主題與範圍，請先載入上方封存案例。"}</p></div>
                   </label>}
@@ -1135,6 +1217,7 @@ export default function Home() {
                     </span>
                   </label>
                 )}
+                {baselineOption}
               </section>
               {message && (
                 <p className="form-error" role="alert">
@@ -1241,6 +1324,7 @@ export default function Home() {
                   );
                 })}
               </div>
+              {baselineOption}
               <div className="preview-runbar">
                 <div className="mode-mini">
                   <span className="footer-dot" />
@@ -1400,6 +1484,9 @@ export default function Home() {
                   {t.duration}: <b>{result.timing_ms} ms</b>
                 </span>
               </div>
+              {result.direct_baseline && (
+                <DirectBaselinePanel baseline={result.direct_baseline} result={result} locale={locale} />
+              )}
               <div className="results-toolbar">
                 <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
                   {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
@@ -1538,6 +1625,114 @@ function ExampleSelector({examples, locale, busy, replayAvailable, onLoad}: {
   </div>;
 }
 
+function StatusPill({ status, locale }: { status: Status; locale: Locale }) {
+  return (
+    <span className={`status-pill ${status.toLowerCase()}`}>
+      <i aria-hidden="true" />
+      {statusLabel(status, locale)}
+    </span>
+  );
+}
+
+function DirectBaselinePanel({ baseline, result, locale }: {
+  baseline: DirectBaseline;
+  result: Pick<CompareResponse, "units" | "model_id" | "actual_model">;
+  locale: Locale;
+}) {
+  const t = copy[locale].baseline;
+  const statusKey = (units: { status: Status }[]) =>
+    [...new Set(units.map((unit) => unit.status))].sort().join("|");
+  const differing = new Set(
+    TOPICS.filter((topic) => {
+      const direct = baseline.units.filter((unit) => unit.topic === topic && unit.in_scope);
+      const system = result.units.filter((unit) => unit.topic === topic);
+      return (direct.length || system.length) && statusKey(direct) !== statusKey(system);
+    }),
+  );
+  const counts = [
+    [t.differsCount, differing.size],
+    [t.directRows, baseline.units.length],
+    [t.outsideRows, baseline.out_of_scope_count],
+    [t.unverifiedRows, baseline.unverified_evidence_count],
+    [t.systemRows, result.units.length],
+  ] as const;
+  function subtypeText(subtype: string) {
+    return subtypeLabels.get(subtype)?.[locale === "en" ? 0 : 1]
+      ?? (subtype === "unknown" ? t.unknownType : subtype.replaceAll("_", " "));
+  }
+  return (
+    <section className="baseline-panel" aria-labelledby="baseline-title">
+      <header>
+        <span className="baseline-source">{baseline.source === "live" ? t.live : t.replay}</span>
+        <h2 id="baseline-title">{t.title}</h2>
+        <p>{t.note}</p>
+      </header>
+      <div className="baseline-meta">
+        <span>{t.directModel} · <b>{baseline.model_id || t.unknownModel}</b></span>
+        <span>{t.actualModel} · <b>{baseline.actual_model || t.unknownModel}</b></span>
+        <span>{t.systemModel} · <b>{result.actual_model || result.model_id || t.unknownModel}</b></span>
+        {!baseline.error_code && <span>{t.latency} · <b>{baseline.latency_ms} ms</b></span>}
+      </div>
+      {baseline.error_code ? (
+        <p role="status">{t.unavailable}</p>
+      ) : (
+        <>
+          <dl className="baseline-counts">
+            {counts.map(([label, count]) => (
+              <div key={label}><dt>{label}</dt><dd>{count}</dd></div>
+            ))}
+          </dl>
+          {TOPICS.map((topic) => {
+            const directRows = baseline.units.filter((unit) => unit.topic === topic);
+            const systemRows = result.units.filter((unit) => unit.topic === topic);
+            if (!directRows.length && !systemRows.length) return null;
+            return (
+              <div className={`baseline-topic ${differing.has(topic) ? "differs" : ""}`} key={topic}>
+                <h3>
+                  {topicLabel(topic, locale)}
+                  {differing.has(topic) && <span className="baseline-differs">{t.differs}</span>}
+                </h3>
+                <div className="baseline-columns">
+                  <div>
+                    <h4>{t.direct}</h4>
+                    {directRows.length ? (
+                      <ul>
+                        {directRows.map((unit, index) => (
+                          <li key={index}>
+                            <StatusPill status={unit.status} locale={locale} />
+                            {unit.subtype && <span>{subtypeText(unit.subtype)}</span>}
+                            <div className="baseline-flags">
+                              {!unit.in_scope && <span>{t.outside}</span>}
+                              <span>{unit.evidence_verified ? t.verified : t.unverified}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>{t.noRows}</p>}
+                  </div>
+                  <div>
+                    <h4>{t.system}</h4>
+                    {systemRows.length ? (
+                      <ul>
+                        {systemRows.map((unit) => (
+                          <li key={unit.unit_id}>
+                            <StatusPill status={unit.status} locale={locale} />
+                            <span>{subtypeText(unit.subtype)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>{t.noRows}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
+    </section>
+  );
+}
+
 function FindingCard({
   unit,
   result,
@@ -1575,10 +1770,7 @@ function FindingCard({
           </span>
           <span>{topicLabel(unit.topic, locale)}</span>
         </div>
-        <span className={`status-pill ${statusClass}`}>
-          <i />
-          {statusLabel(unit.status, locale)}
-        </span>
+        <StatusPill status={unit.status} locale={locale} />
       </header>
       <h3>{explanation || unit.subtype.replaceAll("_", " ")}</h3>
       <div className="evidence-grid">
@@ -1754,18 +1946,6 @@ function formatBasis(basis: Record<string, unknown>, locale: Locale) {
     ["advertisement", locale === "en" ? "Recruitment" : "招募"],
     ["contract", locale === "en" ? "Contract" : "契約"],
   ];
-  const typeNames: Record<string, string> = {
-    base_salary: locale === "en" ? "base pay" : "基本薪資",
-    total_earnings: locale === "en" ? "total earnings" : "總收入",
-    overtime: locale === "en" ? "overtime pay" : "加班費",
-    bonus: locale === "en" ? "bonus" : "獎金",
-    accommodation_fee: locale === "en" ? "accommodation fee" : "住宿費",
-    food_fee: locale === "en" ? "food fee" : "伙食費",
-    combined_food_lodging:
-      locale === "en" ? "combined food and lodging" : "餐宿合計",
-    regular_day_off: locale === "en" ? "regular rest day" : "例假休息",
-    paid_annual_leave: locale === "en" ? "paid annual leave" : "特別休假",
-  };
   const sideLabels: Record<string, string> = {
     gross: locale === "en" ? "before tax" : "稅前",
     net: locale === "en" ? "after tax" : "稅後",
@@ -1820,7 +2000,7 @@ function formatBasis(basis: Record<string, unknown>, locale: Locale) {
       if (typeof claim.tax_basis === "string" && sideLabels[claim.tax_basis])
         parts.push(sideLabels[claim.tax_basis]);
       const subtype =
-        typeof claim.subtype === "string" ? typeNames[claim.subtype] : null;
+        typeof claim.subtype === "string" ? subtypeLabels.get(claim.subtype)?.[locale === "en" ? 0 : 1] : null;
       if (subtype) parts.push(subtype);
       if (claim.includes_overtime === false)
         parts.push(locale === "en" ? "excluding overtime" : "不含加班");

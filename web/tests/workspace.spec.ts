@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import type { CompareRequest, CompareResponse, DirectBaseline, Document } from "../src/lib/contracts";
 
 test("fictional example returns six source-backed outcomes and exports a checklist", async ({
   page,
@@ -363,6 +364,97 @@ test("offline replay rejects unavailable input without external requests and con
 });
 
 
+test("direct-model comparison shows scope and quote badges without changing the five-state summary", async ({ page }) => {
+  const example: CompareRequest = {
+    locale: "en",
+    same_job: true,
+    topics: ["income"],
+    mode: "local",
+    cloud_consent: false,
+    direct_baseline: false,
+    documents: [
+      { role: "advertisement", text: "Base salary is NTD 34,000.", language: "en", scope: "full", document_date: null, missing_attachment: false, unclear_ranges: [] },
+      { role: "contract", text: "每月底薪新臺幣33,000元。", language: "zh-TW", scope: "full", document_date: null, missing_attachment: false, unclear_ranges: [] },
+    ],
+  };
+  const documents: Document[] = example.documents.map((doc, index) => {
+    const id = index === 0 ? "A" : "C";
+    return {
+      ...doc, id, sha256: "fake-hash",
+      paragraphs: [{ id: `${id}01`, start_char: 0, end_char: doc.text.length, text: doc.text, reading_status: "readable", source_page: null }],
+    };
+  });
+  const result: CompareResponse = {
+    schema_version: "1.0", run_id: "fake-run", mode: "live",
+    model_id: "same-model", actual_model: "same-model-snapshot", prompt_version: "fake-extract", rules_version: "fake-rules",
+    documents, claims: [], warnings: [], timing_ms: 60, subtotal: null, direct_baseline: null,
+    summary_counts: { CONSISTENT: 0, COMPARABLE_DIFFERENCE: 1, NOT_DIRECTLY_COMPARABLE: 0, ONE_SIDED: 0, INSUFFICIENT_OR_UNCERTAIN: 0 },
+    units: [{
+      unit_id: "verified-pay", topic: "income", subtype: "base_salary", anchor_claim_id: null,
+      contract_claim_ids: [], other_ad_claim_ids: [], status: "COMPARABLE_DIFFERENCE", reason_codes: [], evidence_spans: [], basis: {}, segments: [], calculation: null, uncertainties: [],
+      explanation_en: "Base pay differs.", explanation_zh: "基本薪資有差異。", questions_en: [], questions_zh: [],
+    }],
+  };
+  const verified = { document_id: "A", paragraph_id: "A01", start_char: 0, end_char: documents[0].text.length, quote: documents[0].text, verified: true } as const;
+  const baseline: DirectBaseline = {
+    source: "live", provider: "openai", model_id: "same-model", actual_model: "same-model-snapshot", prompt_version: "fake-direct", latency_ms: 55,
+    out_of_scope_count: 1, unverified_evidence_count: 1, error_code: null,
+    units: [
+      { topic: "income", subtype: "base_salary", status: "CONSISTENT", reason_codes: [], evidence: [verified], in_scope: true, evidence_verified: true },
+      { topic: "food", subtype: "long-model-subtype".repeat(10), status: "ONE_SIDED", reason_codes: [], evidence: [{ ...verified, start_char: 1, verified: false }], in_scope: false, evidence_verified: false },
+    ],
+  };
+  const runs: CompareRequest[] = [];
+  await page.route("**/api/options", (route) => route.fulfill({ json: { model_available: true, replay_available: true, replay_has_baseline: true } }));
+  await page.route("**/api/examples", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/evaluation-summary", (route) => route.fulfill({ json: { available: false } }));
+  await page.route("**/api/example", (route) => route.fulfill({ json: example }));
+  await page.route("**/api/preview", (route) => route.fulfill({ json: { documents } }));
+  await page.route("**/api/compare", (route) => {
+    const body = route.request().postDataJSON() as CompareRequest;
+    runs.push(body);
+    return route.fulfill({ json: { ...result, direct_baseline: body.direct_baseline ? baseline : null } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try an example", exact: true }).click();
+  await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
+  await page.locator(".mode-card").filter({ hasText: "Saved AI replay (offline)" }).click();
+  await expect(page.getByRole("checkbox", { name: "Show the saved direct-model answer (V0)" })).toBeChecked();
+  await page.locator(".mode-card").filter({ hasText: "Cloud AI + rules" }).click();
+  const option = "Also ask the same model directly (V0 comparison · one extra cloud request)";
+  await expect(page.getByRole("checkbox", { name: option })).not.toBeChecked();
+  await page.locator(".cloud-consent").click();
+  await page.getByRole("button", { name: "Review documents", exact: true }).click();
+  await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+
+  const summaryCounts = page.locator(".summary-totals button b");
+  const panel = page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" });
+  await expect(summaryCounts).toHaveText(["0", "1", "0", "0", "0"]);
+  await expect(panel).toHaveCount(0);
+  await page.locator(".results-actions").getByRole("button", { name: "Edit documents" }).click();
+  await page.getByText(option, { exact: true }).click();
+  await page.getByRole("button", { name: "Review documents", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: option })).toBeChecked();
+  await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+
+  await expect(panel).toBeVisible();
+  for (const label of ["LIVE", "Outside selected topics", "Quote not found at stated position", "Quotes verified", "Matches", "Comparable difference"]) {
+    await expect(panel.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(panel.locator(".baseline-counts dd")).toHaveText(["1", "2", "1", "1", "1"]);
+  await expect(panel.locator(".baseline-topic.differs h3")).toHaveText(["PayDifferent conclusion"]);
+  await expect(summaryCounts).toHaveText(["0", "1", "0", "0", "0"]);
+  expect(runs.map(({ mode, cloud_consent, direct_baseline }) => [mode, cloud_consent, direct_baseline])).toEqual([
+    ["live", true, false], ["live", true, true],
+  ]);
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "切換為繁體中文" }).click();
+  await expect(page.getByRole("region", { name: "同一模型直接判讀（V0）vs 本系統" })).toContainText("引文位置無法驗證");
+});
+
 test("configured archived AI demo replays through the actual local engine without remote network", async ({ page, request }) => {
   const options = await (await request.get("/api/options")).json();
   test.skip(!options.replay_available, "No publishable archived AI demo configured");
@@ -377,6 +469,11 @@ test("configured archived AI demo replays through the actual local engine withou
   await expect(page.getByRole("heading", {name: "Your comparison", exact: true})).toBeVisible();
   await expect(page.locator(".mode-label")).toHaveText("SAVED AI REPLAY · OFFLINE");
   await expect(page.locator(".finding-card").first()).toBeVisible();
-  await expect(page.locator(".run-meta")).toContainText("Unknown / not recorded");
+  await expect(page.locator(".run-meta")).toContainText(options.replay_metadata?.actual_model || "Unknown / not recorded");
+  if (options.replay_has_baseline) {
+    const panel = page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" });
+    await expect(panel).toBeVisible();
+    await expect(panel.locator(".baseline-source")).toHaveText("SAVED REPLAY");
+  }
   expect(remote).toEqual([]);
 });

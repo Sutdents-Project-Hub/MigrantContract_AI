@@ -29,6 +29,13 @@ export type CompareRequest = {
   documents: [InputDocument, InputDocument];
   mode: "local" | "live" | "fixture_replay";
   cloud_consent: boolean;
+  direct_baseline: boolean;
+};
+export type CompareOptions = {
+  model_available: boolean;
+  replay_available: boolean;
+  replay_has_baseline: boolean;
+  replay_warning: string | null;
 };
 export type Paragraph = {
   id: string;
@@ -96,6 +103,31 @@ export type Claim = {
   translation?: { en: string; status: "machine_unreviewed" | "human_reviewed" } | null;
   evidence_spans: EvidenceSpan[];
 };
+export type BaselineEvidence = Omit<EvidenceSpan, "supports" | "document_id"> & {
+  document_id: "A" | "C";
+  verified: boolean;
+};
+export type BaselineUnit = {
+  topic: Topic;
+  subtype: string | null;
+  status: Status;
+  reason_codes: string[];
+  evidence: BaselineEvidence[];
+  in_scope: boolean;
+  evidence_verified: boolean;
+};
+export type DirectBaseline = {
+  source: "live" | "saved_replay";
+  provider: string;
+  model_id: string | null;
+  actual_model: string | null;
+  prompt_version: string;
+  latency_ms: number;
+  units: BaselineUnit[];
+  out_of_scope_count: number;
+  unverified_evidence_count: number;
+  error_code: string | null;
+};
 export type CompareResponse = {
   schema_version: string;
   run_id: string;
@@ -112,6 +144,7 @@ export type CompareResponse = {
   warnings: string[];
   timing_ms: number;
   subtotal: Calculation | null;
+  direct_baseline: DirectBaseline | null;
 };
 export type ApiError = {
   code: string;

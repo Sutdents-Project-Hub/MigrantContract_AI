@@ -1,4 +1,4 @@
-"""Command line for reproducible research artifacts; standard library only."""
+"""Command line for reproducible research artifacts and fictional replays."""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from app.models import Topic
+
+from .capture import capture_replay
 from .dataset import (
     draft_pairs,
     freeze,
@@ -74,6 +77,13 @@ def main(argv: list[str] | None = None) -> int:
         "--replay", type=Path, help="compatible saved dev run JSON for fixture_replay"
     )
     run.add_argument("--output", type=Path, required=True)
+    capture = sub.add_parser(
+        "capture-replay", help="capture a built-in fictional example"
+    )
+    capture.add_argument("--example", required=True)
+    capture.add_argument("--topics", nargs="+", type=Topic, choices=list(Topic))
+    capture.add_argument("--output", type=Path, required=True)
+    capture.add_argument("--authorize-live", action="store_true")
     sc = sub.add_parser("score")
     sc.add_argument("--gold", type=Path)
     sc.add_argument("--runs", type=Path, required=True)
@@ -172,6 +182,17 @@ def main(argv: list[str] | None = None) -> int:
                     },
                     ensure_ascii=False,
                 )
+            )
+            return 0
+        if args.command == "capture-replay":
+            if args.output.exists() or args.output.is_symlink():
+                raise FileExistsError("Capture output already exists")
+            bundle = asyncio.run(
+                capture_replay(args.example, args.topics, args.authorize_live)
+            )
+            _write_json(args.output, bundle)
+            print(
+                f"Captured {args.example} with {len(bundle['topics'])} topics and {len(bundle['direct_baseline']['judgment']['units'])} V0 rows."
             )
             return 0
         if args.command == "score":

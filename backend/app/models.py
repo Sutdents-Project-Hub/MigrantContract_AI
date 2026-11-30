@@ -11,6 +11,7 @@ Language = Literal["en", "zh-TW", "mixed"]
 Scope = Literal["full", "selected_clauses"]
 Role = Literal["advertisement", "contract"]
 Mode = Literal["local", "live", "fixture_replay"]
+BaselineSource = Literal["live", "saved_replay"]
 Reading = Literal["readable", "uncertain", "incomplete", "abstained"]
 Month = Annotated[int, Field(ge=1, le=1201)]
 
@@ -89,6 +90,7 @@ class CompareRequest(StrictModel):
     documents: Annotated[list[DocumentInput], Field(min_length=2, max_length=2)]
     mode: Mode = "local"
     cloud_consent: Annotated[bool, Field(strict=True)] = False
+    direct_baseline: Annotated[bool, Field(strict=True)] = False
 
     @model_validator(mode="after")
     def validate_pair(self) -> "CompareRequest":
@@ -273,6 +275,38 @@ class ComparisonUnit(StrictModel):
     questions_zh: list[str]
 
 
+class BaselineEvidence(StrictModel):
+    document_id: Literal["A", "C"]
+    paragraph_id: str
+    start_char: Annotated[int, Field(ge=0, strict=True)]
+    end_char: Annotated[int, Field(ge=1, strict=True)]
+    quote: str
+    verified: Annotated[bool, Field(strict=True)]
+
+
+class BaselineUnit(StrictModel):
+    topic: Topic
+    subtype: str | None
+    status: Status
+    reason_codes: list[str]
+    evidence: list[BaselineEvidence]
+    in_scope: Annotated[bool, Field(strict=True)]
+    evidence_verified: Annotated[bool, Field(strict=True)]
+
+
+class DirectBaseline(StrictModel):
+    source: BaselineSource
+    provider: str
+    model_id: str | None
+    actual_model: str | None
+    prompt_version: str
+    latency_ms: Annotated[int, Field(ge=0, strict=True)]
+    units: list[BaselineUnit]
+    out_of_scope_count: Annotated[int, Field(ge=0, strict=True)]
+    unverified_evidence_count: Annotated[int, Field(ge=0, strict=True)]
+    error_code: str | None = None
+
+
 class CompareResponse(StrictModel):
     schema_version: str = "1.0"
     run_id: str
@@ -289,6 +323,7 @@ class CompareResponse(StrictModel):
     warnings: list[str] = Field(default_factory=list)
     subtotal: Calculation | None = None
     timing_ms: int = 0
+    direct_baseline: DirectBaseline | None = None
 
 
 class ErrorResponse(StrictModel):

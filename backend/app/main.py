@@ -12,10 +12,11 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import Field, ValidationError, model_validator
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .baseline import build_direct_baseline, failed_baseline
 from .engine import analyze
 from .example import example_request, example_scenarios
 from .ingest import ingest_pair
@@ -24,15 +25,23 @@ from .models import (
     MAX_PAYLOAD_BYTES,
     CompareRequest,
     CompareResponse,
+    DirectBaseline,
     Document,
-    DocumentInput,
     ErrorResponse,
-    Extraction,
     PreviewResponse,
-    StrictModel,
     Topic,
 )
-from .providers import FixtureProvider, OpenAIProvider, ProviderConfig, ProviderError
+from .providers import (
+    FixtureProvider,
+    JudgmentResult,
+    OpenAIProvider,
+    ProviderConfig,
+    ProviderError,
+)
+from .providers.base import DIRECT_PROMPT_VERSION
+from .replay import ReplayBundle
+from .replay import ReplayDirectBaseline as ReplayDirectBaseline
+from .replay import ReplayProvenance as ReplayProvenance
 
 MESSAGES: dict[str, tuple[int, str, bool]] = {
     "invalid_input": (
@@ -156,42 +165,36 @@ class DocumentRequestLimit:
         await self.app(scope, limited_receive, send)
 
 
-class ReplayProvenance(StrictModel):
-    provider: str = Field(pattern=r"^(openai|codex)$")
-    model_id: str | None = Field(default=None, max_length=120)
-    actual_model: str | None = Field(default=None, max_length=120)
-    prompt_version: str = Field(min_length=1, max_length=120)
-    source_kind: str = Field(pattern=r"^(live_run|codex_extraction)$")
-    source_id: str = Field(min_length=1, max_length=240)
-    publishable_demo: bool = False
-
-    @model_validator(mode="after")
-    def coherent_source(self) -> "ReplayProvenance":
-        if (self.provider == "codex") != (self.source_kind == "codex_extraction"):
-            raise ValueError("Replay provider and source kind disagree")
-        return self
-
-
-class ReplayBundle(StrictModel):
-    document_hashes: list[str] = Field(min_length=2, max_length=2)
-    topics: list[Topic]
-    extraction: Extraction
-    documents: list[DocumentInput] | None = Field(
-        default=None, min_length=2, max_length=2
+def live_direct_baseline(
+    direct: JudgmentResult | BaseException,
+    documents: list[Document],
+    topics: list[Topic],
+    config: ProviderConfig,
+) -> DirectBaseline:
+    try:
+        if isinstance(direct, BaseException):
+            raise direct
+        meta = direct.metadata
+        return build_direct_baseline(
+            direct.judgment,
+            documents,
+            topics,
+            source="live",
+            provider=meta.provider,
+            model_id=meta.model_id,
+            actual_model=meta.actual_model,
+            prompt_version=meta.prompt_version,
+            latency_ms=meta.latency_ms,
+        )
+    except ProviderError as exc:
+        code = exc.code if exc.code in MESSAGES else "provider_invalid"
+    except ValidationError:
+        code = "provider_invalid"
+    except Exception:
+        code = "internal_error"
+    return failed_baseline(
+        "live", config.provider, config.model, DIRECT_PROMPT_VERSION, code
     )
-    provenance: ReplayProvenance | None = None
-
-    @model_validator(mode="after")
-    def bound_provenance(self) -> "ReplayBundle":
-        if self.provenance and self.documents is None:
-            raise ValueError("AI replay provenance requires exact source metadata")
-        if self.documents:
-            request = CompareRequest(
-                same_job=True, topics=self.topics, documents=self.documents
-            )
-            if self.document_hashes != [doc.sha256 for doc in ingest_pair(request)]:
-                raise ValueError("Replay document binding mismatch")
-        return self
 
 
 def evaluation_summary() -> dict[str, Any]:
@@ -367,6 +370,7 @@ def create_app(
         return {
             "model_available": available,
             "replay_available": offered,
+            "replay_has_baseline": bool(offered and replay and replay.direct_baseline),
             "replay_warning": replay_warning,
             "replay_metadata": (
                 {
@@ -421,10 +425,13 @@ def create_app(
 
     @app.post("/api/v1/compare", responses=error_responses)
     async def compare(payload: CompareRequest) -> CompareResponse:
+        if payload.mode == "local" and payload.direct_baseline:
+            raise APIError("invalid_input")
         if not payload.same_job:
             raise APIError("scope_not_confirmed")
         started = monotonic()
         documents = ingest_pair(payload)
+        baseline = None
         if payload.mode == "local":
             result = await run_in_threadpool(compare_local, payload, documents)
         else:
@@ -433,9 +440,23 @@ def create_app(
                     raise APIError("cloud_consent_required")
                 if not available:
                     raise APIError("provider_unavailable")
-                quota.reserve(config.format_retries + 1)
+                calls = 2 if payload.direct_baseline else 1
+                quota.reserve(calls * (config.format_retries + 1))
                 try:
-                    extracted = await provider.extract(payload, documents)
+                    if payload.direct_baseline:
+                        extraction_result, direct = await asyncio.gather(
+                            provider.extract(payload, documents),
+                            provider.direct_compare(payload, documents),
+                            return_exceptions=True,
+                        )
+                        if isinstance(extraction_result, BaseException):
+                            raise extraction_result
+                        extracted = extraction_result
+                        baseline = live_direct_baseline(
+                            direct, documents, payload.topics, config
+                        )
+                    else:
+                        extracted = await provider.extract(payload, documents)
                 except ProviderError as exc:
                     raise APIError(
                         exc.code if exc.code in MESSAGES else "provider_invalid"
@@ -456,6 +477,19 @@ def create_app(
                 extracted = await FixtureProvider(replay.extraction).extract(
                     payload, documents
                 )
+                if payload.direct_baseline and replay.direct_baseline:
+                    saved = replay.direct_baseline
+                    baseline = build_direct_baseline(
+                        saved.judgment,
+                        documents,
+                        payload.topics,
+                        source="saved_replay",
+                        provider=saved.provider,
+                        model_id=saved.model_id,
+                        actual_model=saved.actual_model,
+                        prompt_version=saved.prompt_version,
+                        latency_ms=saved.latency_ms,
+                    )
             result = await run_in_threadpool(
                 analyze,
                 payload,
@@ -478,6 +512,7 @@ def create_app(
             result.replay_source_kind = replay.provenance.source_kind
         elif payload.mode == "live":
             result.actual_model = extracted.metadata.actual_model
+        result.direct_baseline = baseline
         result.timing_ms = round((monotonic() - started) * 1000)
         return result
 

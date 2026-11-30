@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
 const MAX_BODY_BYTES = 256 * 1024;
+// Loopback for local runs; "backend" is the internal Compose service name (not published).
+const BACKEND_HOSTS = ["127.0.0.1", "localhost", "[::1]", "backend"];
+// Live mode may run extraction and the optional V0 comparison; the backend enforces its own provider timeout.
+const BACKEND_TIMEOUT_MS = 120_000;
 const baseUrl = () => {
   const value = (
     process.env.BACKEND_BASE_URL || "http://127.0.0.1:8000"
@@ -8,11 +12,11 @@ const baseUrl = () => {
   const url = new URL(value);
   if (
     url.protocol !== "http:" ||
-    !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+    !BACKEND_HOSTS.includes(url.hostname) ||
     url.username ||
     url.password
   ) {
-    throw new Error("Only a local backend URL is supported.");
+    throw new Error("Only a local or Compose-internal backend URL is supported.");
   }
   return value;
 };
@@ -35,7 +39,7 @@ export async function proxyBackend(path: string, init?: RequestInit) {
     const response = await fetch(`${baseUrl()}${path}`, {
       ...init,
       cache: "no-store",
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
       headers: {
         ...(init?.body ? { "content-type": "application/json" } : {}),
         ...init?.headers,

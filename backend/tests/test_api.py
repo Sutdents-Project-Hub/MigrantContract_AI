@@ -3,13 +3,24 @@ import json
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
+from app.baseline import build_direct_baseline
 from app.example import example_request
 from app.ingest import ingest_pair
 from app.local_extract import extract_local
-from app.main import ReplayBundle, create_app
-from app.models import MAX_PAYLOAD_BYTES
-from app.providers import OpenAIProvider, ProviderConfig
+from app.main import ReplayBundle, ReplayDirectBaseline, ReplayProvenance, create_app
+from app.models import MAX_PAYLOAD_BYTES, Document, Evidence, Status, Topic
+from app.providers import (
+    JudgmentResult,
+    OpenAIProvider,
+    ProviderConfig,
+    ProviderError,
+    ProviderMetadata,
+    ProviderResult,
+    ResearchJudgment,
+)
+from app.providers.base import JudgmentUnit
 
 pytestmark = pytest.mark.asyncio
 COMPARE = "/api/v1/compare"
@@ -48,7 +59,21 @@ async def test_example_preview_compare_and_openapi(monkeypatch):
     ("modify", "status", "code"),
     [
         (lambda body: body.update(same_job=False), 422, "scope_not_confirmed"),
+        (lambda body: body.update(direct_baseline=True), 422, "invalid_input"),
+        (lambda body: body.update(direct_baseline="true"), 422, "invalid_input"),
         (lambda body: body.update(mode="live"), 422, "cloud_consent_required"),
+        (
+            lambda body: body.update(mode="live", direct_baseline=True),
+            422,
+            "cloud_consent_required",
+        ),
+        (
+            lambda body: body.update(
+                mode="live", cloud_consent=True, direct_baseline=True
+            ),
+            503,
+            "provider_unavailable",
+        ),
         (
             lambda body: body.update(mode="live", cloud_consent=True),
             503,
@@ -209,8 +234,6 @@ async def test_three_fictional_scenarios_have_independent_defenses(monkeypatch):
 
 
 async def test_trusted_replay_binds_scope_and_exposes_no_private_paths(monkeypatch):
-    from app.main import ReplayProvenance
-
     request = example_request()
     docs = ingest_pair(request)
     replay = ReplayBundle(
@@ -248,6 +271,264 @@ async def test_trusted_replay_binds_scope_and_exposes_no_private_paths(monkeypat
             assert (await http.post(COMPARE, json=changed)).status_code == 503
         body["topics"] = ["income"]
         assert (await http.post(COMPARE, json=body)).status_code == 503
+
+
+def baseline_judgment(documents: list[Document]) -> ResearchJudgment:
+    doc = documents[0]
+    p = doc.paragraphs[0]
+    span = Evidence(
+        document_id=doc.id,
+        paragraph_id=p.id,
+        start_char=0,
+        end_char=len(p.text),
+        quote=p.text,
+        supports=["topic"],
+    )
+    return ResearchJudgment(
+        units=[
+            JudgmentUnit(
+                topic=Topic.INCOME, status=Status.CONSISTENT, evidence_spans=[span]
+            ),
+            JudgmentUnit(
+                topic=Topic.ACCOMMODATION,
+                status=Status.ONE_SIDED,
+                reason_codes=["MODEL_REASON"],
+                evidence_spans=[span, span.model_copy(update={"start_char": 1})],
+            ),
+            JudgmentUnit(topic=Topic.INCOME, status=Status.INSUFFICIENT_OR_UNCERTAIN),
+        ]
+    )
+
+
+async def test_baseline_builder_preserves_rows_and_checks_exact_spans():
+    documents = ingest_pair(example_request())
+    result = build_direct_baseline(
+        baseline_judgment(documents),
+        documents,
+        [Topic.INCOME],
+        source="live",
+        provider="openai",
+        model_id="fake",
+        actual_model="fake-snapshot",
+        prompt_version="fake-v0",
+        latency_ms=12,
+    )
+    assert result.out_of_scope_count == 1
+    assert result.unverified_evidence_count == 2
+    verified, partial, empty = result.units
+    assert verified.in_scope and verified.evidence_verified
+    assert not partial.in_scope and not partial.evidence_verified
+    assert partial.status == Status.ONE_SIDED
+    assert partial.reason_codes == ["MODEL_REASON"]
+    assert [span.verified for span in partial.evidence] == [True, False]
+    assert partial.evidence[1].start_char == 1
+    assert partial.evidence[1].quote == partial.evidence[0].quote
+    assert empty.in_scope and not empty.evidence_verified
+
+
+async def test_baseline_quotes_citing_claim_ids_are_checked_by_location_only():
+    # V0 cites its own claim IDs in supports; only the exact location matters.
+    documents = ingest_pair(example_request())
+    judgment = baseline_judgment(documents)
+    unit = judgment.units[0]
+    unit.evidence_spans = [
+        span.model_copy(update={"supports": ["A01.base_pay"]})
+        for span in unit.evidence_spans
+    ]
+    judgment.units = [unit]
+    result = build_direct_baseline(
+        judgment,
+        documents,
+        [Topic.INCOME],
+        source="live",
+        provider="openai",
+        model_id="fake",
+        actual_model=None,
+        prompt_version="fake-v0",
+        latency_ms=1,
+    )
+    assert result.units[0].evidence_verified
+    unit.evidence_spans[0] = unit.evidence_spans[0].model_copy(
+        update={"quote": "Invented quote"}
+    )
+    result = build_direct_baseline(
+        judgment,
+        documents,
+        [Topic.INCOME],
+        source="live",
+        provider="openai",
+        model_id="fake",
+        actual_model=None,
+        prompt_version="fake-v0",
+        latency_ms=1,
+    )
+    assert not result.units[0].evidence_verified
+
+
+class BaselineTestProvider(OpenAIProvider):
+    def __init__(self):
+        super().__init__(
+            ProviderConfig(provider="openai", model="fake", format_retries=1)
+        )
+        self.calls: list[str] = []
+        self.direct_started = asyncio.Event()
+        self.release_direct = asyncio.Event()
+        self.hold_both = False
+        self.direct_error: Exception | None = None
+        self.extract_error: ProviderError | None = None
+
+    async def extract(self, request, documents):
+        self.calls.append("extract")
+        if self.hold_both:
+            await self.direct_started.wait()
+        if self.extract_error:
+            raise self.extract_error
+        meta = ProviderMetadata(
+            provider="openai",
+            mode="live",
+            model_id="fake",
+            actual_model="fake-snapshot",
+        )
+        return ProviderResult(extract_local(request, documents), meta)
+
+    async def direct_compare(self, request, documents):
+        self.calls.append("direct")
+        self.direct_started.set()
+        if self.hold_both:
+            await self.release_direct.wait()
+        if self.direct_error:
+            raise self.direct_error
+        meta = ProviderMetadata(
+            provider="openai",
+            mode="live",
+            model_id="fake",
+            actual_model="fake-snapshot",
+            prompt_version="fake-v0",
+            latency_ms=24,
+        )
+        return JudgmentResult(baseline_judgment(documents), meta)
+
+
+async def test_live_baseline_runs_concurrently_and_preserves_engine_and_quota(
+    monkeypatch,
+):
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-test-only")
+    provider = BaselineTestProvider()
+    body = example_request().model_dump(mode="json")
+    body.update(mode="live", cloud_consent=True)
+    async with client(create_app(provider, daily_requests=8)) as http:
+        before = (await http.post(COMPARE, json=body)).json()
+        assert before["direct_baseline"] is None
+        provider.hold_both = True
+        pending = asyncio.create_task(
+            http.post(COMPARE, json={**body, "direct_baseline": True})
+        )
+        try:
+            await asyncio.wait_for(provider.direct_started.wait(), timeout=2)
+            concurrent = await http.post(COMPARE, json=body)
+            assert concurrent.status_code == 429
+        finally:
+            provider.release_direct.set()
+            response = await asyncio.wait_for(pending, timeout=2)
+        assert response.status_code == 200
+        after = response.json()
+        for field in ["units", "summary_counts", "subtotal", "claims"]:
+            assert after[field] == before[field]
+        baseline = after["direct_baseline"]
+        assert baseline["source"] == "live" and baseline["error_code"] is None
+        assert baseline["actual_model"] == after["actual_model"] == "fake-snapshot"
+        assert baseline["prompt_version"] == "fake-v0" and baseline["latency_ms"] == 24
+        assert (
+            await http.post(COMPARE, json={**body, "direct_baseline": True})
+        ).status_code == 429
+        assert (await http.post(COMPARE, json=body)).status_code == 200
+        assert provider.calls == ["extract", "extract", "direct", "extract"]
+
+
+@pytest.mark.parametrize(
+    "code", ["timeout", "provider_invalid", "unknown_provider_code"]
+)
+async def test_live_direct_failure_is_isolated(monkeypatch, code):
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-test-only")
+    provider = BaselineTestProvider()
+    if code == "provider_invalid":
+        with pytest.raises(ValidationError) as failure:
+            ResearchJudgment.model_validate({"raw": "PRIVATE TEXT"})
+        provider.direct_error = failure.value
+    else:
+        provider.direct_error = ProviderError(code)
+    body = example_request().model_dump(mode="json")
+    body.update(mode="live", cloud_consent=True, direct_baseline=True)
+    async with client(create_app(provider)) as http:
+        response = await http.post(COMPARE, json=body)
+        assert response.status_code == 200
+        assert len(response.json()["units"]) == 6
+        baseline = response.json()["direct_baseline"]
+        assert baseline["error_code"] == (
+            "timeout" if code == "timeout" else "provider_invalid"
+        )
+        assert baseline["units"] == []
+        assert "PRIVATE TEXT" not in response.text
+        provider.extract_error = ProviderError("provider_incomplete")
+        failed = await http.post(COMPARE, json=body)
+        assert failed.status_code == 502
+        assert failed.json()["code"] == "provider_incomplete"
+
+
+@pytest.mark.parametrize("has_baseline", [False, True])
+async def test_saved_direct_baseline_respects_opt_in_and_replay_binding(has_baseline):
+    request = example_request()
+    documents = ingest_pair(request)
+    saved = (
+        ReplayDirectBaseline(
+            judgment=baseline_judgment(documents),
+            provider="openai",
+            model_id="fake",
+            actual_model="fake-snapshot",
+            prompt_version="saved-v0",
+            latency_ms=43,
+        )
+        if has_baseline
+        else None
+    )
+    replay = ReplayBundle(
+        topics=request.topics,
+        document_hashes=[doc.sha256 for doc in documents],
+        documents=request.documents,
+        extraction=extract_local(request, documents),
+        provenance=ReplayProvenance(
+            provider="openai",
+            prompt_version="saved-extract",
+            source_kind="live_run",
+            source_id="openai-response:fake",
+            publishable_demo=True,
+        ),
+        direct_baseline=saved,
+    )
+    if has_baseline:
+        with pytest.raises(ValidationError, match="exact source metadata"):
+            ReplayBundle.model_validate(
+                {**replay.model_dump(), "provenance": None, "documents": None}
+            )
+    async with client(create_app(replay=replay)) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["replay_has_baseline"] is has_baseline
+        body = (await http.get("/api/v1/replay-example")).json()
+        before = (await http.post(COMPARE, json=body)).json()
+        assert before["direct_baseline"] is None
+        body["direct_baseline"] = True
+        after = (await http.post(COMPARE, json=body)).json()
+        assert after["units"] == before["units"]
+        result = after["direct_baseline"]
+        if has_baseline:
+            assert result["source"] == "saved_replay"
+            assert result["prompt_version"] == "saved-v0" and result["latency_ms"] == 43
+        else:
+            assert result is None
+        body["documents"][0]["language"] = "mixed"
+        mismatch = await http.post(COMPARE, json=body)
+        assert mismatch.status_code == 503
+        assert mismatch.json()["code"] == "fixture_unavailable"
 
 
 async def test_eval_summary_requires_formal_well_formed_counters(monkeypatch, tmp_path):

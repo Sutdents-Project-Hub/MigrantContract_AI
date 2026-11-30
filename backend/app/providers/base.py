@@ -11,6 +11,7 @@ from app.models import CompareRequest, Document, Extraction, Status, Topic
 from app.models import Evidence as EvidenceSpan
 
 PROMPT_VERSION = "migrant-extract-v4"
+DIRECT_PROMPT_VERSION = "migrant-direct-v1"
 
 
 @dataclass

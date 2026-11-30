@@ -14,6 +14,8 @@ from pydantic import BaseModel, ValidationError
 
 from app.models import CompareRequest, Document, Extraction
 from app.providers.base import (
+    DIRECT_PROMPT_VERSION,
+    PROMPT_VERSION,
     JudgmentResult,
     ProviderError,
     ProviderMetadata,
@@ -138,6 +140,9 @@ class OpenAIProvider:
             provider="openai",
             mode="live",
             model_id=self.config.model,
+            prompt_version=DIRECT_PROMPT_VERSION
+            if prompt == DIRECT
+            else PROMPT_VERSION,
             prompt_hash=digest(prompt),
             schema_hash=digest(canonical_json(schema)),
             sdk_version=f"httpx/{httpx.__version__}",
