@@ -1,0 +1,35 @@
+name: migrantcontract_ai
+
+# 只在本機 127.0.0.1:3176 開放工作台；backend 只在 Compose 內部網路，不對外發布。
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # 覆寫 backend/.env 內的主機絕對路徑；改用容器內唯讀掛載的封存檔，留空則不提供回放。
+      MIGRANT_REPLAY_FILE: ${MIGRANT_CONTAINER_REPLAY_FILE:-}
+      MIGRANT_EVAL_SUMMARY_FILE: ${MIGRANT_CONTAINER_EVAL_SUMMARY_FILE:-}
+    volumes:
+      - type: bind
+        source: ./private/eval
+        target: /run/private-eval
+        read_only: true
+        bind:
+          create_host_path: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    environment:
+      BACKEND_BASE_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:3176:3176"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
