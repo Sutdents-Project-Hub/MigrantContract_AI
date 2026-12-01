@@ -233,5 +233,5 @@ export function evaluationMetricLabel(name: string, locale: Locale) {
     important_difference_false_reassurance_rate: ["False reassurance rate", "錯誤安心率"],
     citation_location_presence: ["Citation location presence", "引文位置存在率"],
   };
-  return labels[name]?.[locale === "en" ? 0 : 1] ?? name;
+  return labels[name]?.[locale === "en" ? 0 : 1] ?? (locale === "en" ? "Other metric" : "其他指標");
 }

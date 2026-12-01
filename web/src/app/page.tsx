@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import {
   ExampleScenario,
   EvaluationSummary,
@@ -17,6 +17,7 @@ import {
   Paragraph,
   ReplayOption,
   Status,
+  STATUSES,
   TOPICS,
   Topic,
   Unit,
@@ -24,11 +25,13 @@ import {
   statusLabel,
   topicLabel,
 } from "@/lib/contracts";
+import { formatBasis, formatCalculation, enumLabel, subtypeLabel, baselineSubtypeLabel } from "@/lib/compare-labels";
+import { BrandMark, Icon, type IconName } from "./icons";
+import { TextParagraph, TextPhrases, WrappedText } from "./wrapped-text";
 
 const copy = {
   en: {
-    eyebrow: "A clearer way to check what was promised",
-    hero: "Check the promises\nbefore you sign.",
+    hero: "Check the promises before you sign",
     intro:
       "Compare recruitment messages with your contract, keep the original wording in view, and leave with clear questions to ask.",
     start: "Compare documents",
@@ -44,7 +47,6 @@ const copy = {
     grounded: "Evidence first",
     groundedText: "Each finding links back to the wording it came from.",
     workspace: "Compare documents",
-    step: "01 / INPUT",
     sameJob: "These documents refer to the same job",
     ad: "Recruitment message",
     contract: "Contract",
@@ -70,7 +72,7 @@ const copy = {
     rest: "Regular rest",
     leave: "Annual leave",
     sameJobRequired: "Confirm the same job before continuing.",
-    cloud: "I agree to send these documents to OpenAI for this comparison.",
+    cloud: "I agree to send these documents to OpenAI for this comparison",
     cloudHint:
       "Cloud processing is optional. The local rules path is always available.",
     mode: "Comparison mode",
@@ -82,8 +84,8 @@ const copy = {
       replayOption: "Show the saved direct-model answer (V0)",
       title: "Same model, asked directly (V0) vs this system",
       note: "V0 is shown for comparison only. Five states, amounts and the download come only from this system's verified rules.",
-      live: "LIVE",
-      replay: "SAVED REPLAY",
+      live: "Live",
+      replay: "Saved replay",
       directModel: "V0 requested model",
       actualModel: "V0 response model",
       systemModel: "V2 model",
@@ -100,7 +102,7 @@ const copy = {
       verified: "Quotes verified",
       unknownType: "Unknown",
       noRows: "No rows for this topic.",
-      differs: "Different conclusion",
+      differs: "Conclusions differ",
       differsCount: "Topics with a different conclusion",
       unavailable: "The direct-model answer is unavailable for this comparison.",
     },
@@ -116,8 +118,8 @@ const copy = {
     cancel: "Cancel and clear",
     results: "Your comparison",
     synthetic: "Example documents",
-    live: "CLOUD AI + RULES",
-    localResult: "LOCAL RULES",
+    live: "Cloud AI + rules",
+    localResult: "Local rules",
     resultNote:
       "Findings describe only the text you provided. They do not determine whether a contract is lawful or safe.",
     allFindings: "All findings",
@@ -165,21 +167,16 @@ const copy = {
     sizeError: "The text exceeds the supported size. Nothing was cut off.",
   },
   "zh-TW": {
-    eyebrow: "簽約前，把重要承諾看清楚",
-    hero: "簽約前，\n核對承諾。",
-    intro: "比對招募訊息與契約，保留原文依據，整理出可以進一步確認的問題。",
     start: "開始比對",
     example: "看範例",
-    scope:
-      "適用於臺灣製造業工作的中英文字文件。這是文件比對工具，不提供法律意見。",
+    scope: ["適用於臺灣製造業工作的", "中英文字文件。", "這是文件比對工具，", "不提供法律意見。"],
     local: "預設本機處理",
-    localText: "文字留在此裝置，僅傳送至本機比對服務。",
+    localText: ["文字留在此裝置，", "僅傳送至本機比對服務。"],
     noLogin: "不需帳號",
-    noLoginText: "可貼上文字或選擇 UTF-8 純文字檔；不支援掃描檔與照片。",
+    noLoginText: ["可貼上文字或選擇 ", "UTF-8 純文字檔；", "不支援掃描檔與照片。"],
     grounded: "每項結果有來源",
-    groundedText: "比對結果可回看對應原文。",
+    groundedText: ["比對結果", "可回看對應原文。"],
     workspace: "比對文件",
-    step: "01 / 輸入",
     sameJob: "兩份文件是同一份工作的招募與契約內容",
     ad: "招募訊息",
     contract: "契約",
@@ -205,7 +202,7 @@ const copy = {
     rest: "例假休息",
     leave: "特別休假",
     sameJobRequired: "請先確認兩份文件是同一份工作。",
-    cloud: "我同意將文件傳送至 OpenAI 進行比對。",
+    cloud: "我同意將文件傳送至 OpenAI 進行比對",
     cloudHint: "可選擇雲端處理；本機規則比對隨時可用。",
     mode: "比對方式",
     localMode: "本機規則（建議）",
@@ -242,8 +239,7 @@ const copy = {
     clear: "全部清除",
     back: "返回",
     preview: "確認文件內容",
-    previewIntro:
-      "確認文件範圍和原文無誤。除非選擇雲端模式並同意，系統不會將文字送至雲端服務。",
+    previewIntro: ["確認文件範圍和原文無誤。", "除非選擇雲端模式並同意，", "系統不會將文字送至雲端服務。"],
     run: "開始比對",
     edit: "修改文件",
     working: "正在讀取文字、檢查證據並比對…",
@@ -252,7 +248,7 @@ const copy = {
     synthetic: "範例文件",
     live: "雲端 AI + 規則",
     localResult: "本機規則",
-    resultNote: "結果僅描述本次提供的文字，不判定契約是否合法或是否安全。",
+    resultNote: ["結果僅描述本次提供的文字，", "不判定契約是否合法", "或是否安全。"],
     allFindings: "全部結果",
     filter: "依主題篩選",
     source: "查看來源",
@@ -308,17 +304,22 @@ const topicLabelKey: Record<
   regular_rest: "rest",
   annual_leave: "leave",
 };
-const subtypeLabels = new Map<string, [string, string]>([
-  ["base_salary", ["base pay", "基本薪資"]],
-  ["total_earnings", ["total earnings", "總收入"]],
-  ["overtime", ["overtime pay", "加班費"]],
-  ["bonus", ["bonus", "獎金"]],
-  ["accommodation_fee", ["accommodation fee", "住宿費"]],
-  ["food_fee", ["food fee", "伙食費"]],
-  ["combined_food_lodging", ["combined food and lodging", "餐宿合計"]],
-  ["regular_day_off", ["regular rest day", "例假休息"]],
-  ["paid_annual_leave", ["paid annual leave", "特別休假"]],
-]);
+const statusIcons: Record<Status, IconName> = {
+  CONSISTENT: "circleCheck",
+  COMPARABLE_DIFFERENCE: "arrowLeftRight",
+  NOT_DIRECTLY_COMPARABLE: "scale",
+  ONE_SIDED: "fileMinus",
+  INSUFFICIENT_OR_UNCERTAIN: "circleHelp",
+};
+
+const topicIcons: Record<Topic, IconName> = {
+  income: "wallet",
+  accommodation: "house",
+  food: "utensils",
+  regular_rest: "clock",
+  annual_leave: "calendar",
+};
+
 type DraftDoc = {
   text: string;
   language: InputDocument["language"];
@@ -337,22 +338,6 @@ const blankDoc = (): DraftDoc => ({
 });
 const codepoints = (text: string) => Array.from(text);
 const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
-const formatNumber = (value: string) =>
-  value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-function formatCalculation(
-  calculation: NonNullable<CompareResponse["subtotal"]>,
-) {
-  const isSubtraction =
-    ["subtract", "specified_deductions", "minimum_shortfall"].includes(
-      calculation.operation,
-    ) || calculation.label === "minimum_shortfall";
-  const operator = isSubtraction
-    ? "−"
-    : calculation.operation === "add"
-      ? "+"
-      : calculation.operation;
-  return `${calculation.operands.map(formatNumber).join(` ${operator} `)}${calculation.currency ? ` ${calculation.currency}` : ""}`;
-}
 function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
   const chars = codepoints(original);
   let normalizedOffset = 0;
@@ -376,6 +361,7 @@ function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
 }
 
 type ReplayChoice = ReplayOption | { id: null; has_baseline: boolean };
+type LoadedCase = { kind: "fictional"; id: string } | { kind: "replay"; id: string | null };
 
 export default function Home() {
   const [locale, setLocale] = useState<Locale>("en");
@@ -402,6 +388,7 @@ export default function Home() {
   const [optionsChecked, setOptionsChecked] = useState(false);
   const [serviceReady, setServiceReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [fileErrorIndex, setFileErrorIndex] = useState<0 | 1 | null>(null);
   const [busyStage, setBusyStage] = useState("");
   const [result, setResult] = useState<CompareResponse | null>(null);
   const [previewDocuments, setPreviewDocuments] = useState<Document[] | null>(
@@ -409,7 +396,8 @@ export default function Home() {
   );
   const [filterTopic, setFilterTopic] = useState<Topic | "all">("all");
   const [expandedSources, setExpandedSources] = useState<string[]>([]);
-  const [isSample, setIsSample] = useState(false);
+  const [loadedCase, setLoadedCase] = useState<LoadedCase | null>(null);
+  const isSample = loadedCase?.kind === "fictional";
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -447,7 +435,7 @@ export default function Home() {
     if (screen !== "landing")
       document
         .getElementById("workspace")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        ?.scrollIntoView({ block: "start" });
   }, [screen]);
 
   const replayHasBaseline = (selectedReplay ?? replays[0])?.has_baseline ?? false;
@@ -455,11 +443,12 @@ export default function Home() {
   const maxExceeded =
     byteCount > 256 * 1024 ||
     docs.some((doc) => codepoints(doc.text).length > 12000);
-  const canContinue =
-    sameJob &&
-    docs.every((doc) => doc.text.trim().length > 0) &&
-    topics.length > 0 &&
-    !maxExceeded;
+  const reviewBlocker = !sameJob ? t.sameJobRequired
+    : docs.some((doc) => !doc.text.trim()) ? t.emptyError
+    : topics.length === 0 ? t.topicError
+    : maxExceeded ? t.sizeError
+    : busy ? t.working
+    : null;
 
   function beginOperation() {
     controller.current?.abort();
@@ -493,7 +482,8 @@ export default function Home() {
         }) as [DraftDoc, DraftDoc],
     );
     setPreviewDocuments(null);
-    setIsSample(false);
+    setLoadedCase(null);
+    setFileErrorIndex(null);
     setMessage("");
   }
   function toggleTopic(topic: Topic) {
@@ -528,6 +518,7 @@ export default function Home() {
     if (!file) return;
     const requestGeneration = generation.current;
     if (file.size > 128 * 1024) {
+      setFileErrorIndex(index);
       setMessage(t.sizeError);
       return;
     }
@@ -537,11 +528,13 @@ export default function Home() {
       );
       if (requestGeneration !== generation.current) return;
       if (codepoints(content).length > 12000) {
+        setFileErrorIndex(index);
         setMessage(t.sizeError);
         return;
       }
       updateDoc(index, { text: content });
     } catch {
+      setFileErrorIndex(index);
       setMessage(t.fileError);
     }
   }
@@ -571,6 +564,7 @@ export default function Home() {
   }
   async function loadExample(scenario?: ExampleScenario, saved?: ReplayChoice) {
     const operation = beginOperation();
+    setFileErrorIndex(null);
     setMessage("");
     setBusy(true);
     try {
@@ -608,7 +602,9 @@ export default function Home() {
       setSameJob(true);
       setSelectedReplay(saved ?? null);
       selectMode(saved ? "fixture_replay" : "local", saved?.has_baseline);
-      setIsSample(!saved);
+      setLoadedCase(saved
+        ? { kind: "replay", id: saved.id }
+        : { kind: "fictional", id: scenario?.id ?? "standard" });
       setScreen("preview");
     } catch (error) {
       if (
@@ -629,6 +625,7 @@ export default function Home() {
   }
   async function preview(e: FormEvent) {
     e.preventDefault();
+    setFileErrorIndex(null);
     setMessage("");
     if (!docs.every((doc) => doc.text.trim())) {
       setMessage(t.emptyError);
@@ -739,8 +736,9 @@ export default function Home() {
     setSelectedReplay(null);
     selectMode("local");
     setResult(null);
+    setFileErrorIndex(null);
     setMessage("");
-    setIsSample(false);
+    setLoadedCase(null);
     setExpandedSources([]);
     setScreen("compose");
   }
@@ -751,6 +749,9 @@ export default function Home() {
       ),
     [result, filterTopic, filterStatus],
   );
+  function toggleStatus(status: Status) {
+    setFilterStatus((current) => current === status ? "all" : status);
+  }
   function downloadQuestions() {
     if (!result) return;
     const scope = result.documents.map(
@@ -805,8 +806,8 @@ export default function Home() {
         checked={directBaseline}
         onChange={(event) => setDirectBaseline(event.target.checked)}
       />
-      <span className="check-ui" />
-      <span>{mode === "live" ? t.baseline.liveOption : t.baseline.replayOption}</span>
+      <span className="check-ui"><Icon name="check" /></span>
+      <span><WrappedText>{mode === "live" ? t.baseline.liveOption : t.baseline.replayOption}</WrappedText></span>
     </label>
   );
 
@@ -814,16 +815,14 @@ export default function Home() {
     <main>
       <header className="topbar">
         <a className="brand" href="#top" onClick={() => setScreen("landing")}>
-          <span className="brand-mark" aria-hidden="true">
-            m
-          </span>
+          <BrandMark />
           <span>
             Migrant<span className="brand-light">Contract</span>
           </span>
         </a>
         <div className="top-actions">
           <span className="connection">
-            <i />
+            <span className="service-dot" aria-hidden="true" />
             {serviceReady
               ? t.ready
               : optionsChecked
@@ -847,15 +846,26 @@ export default function Home() {
         <>
           <section className="hero" id="top">
             <div className="hero-copy">
-              <h1>{t.hero}</h1>
-              <p className="hero-intro">{t.intro}</p>
+              {locale === "zh-TW" ? (
+                <>
+                  <h1><TextPhrases phrases={["簽約前，", "核對承諾"]} /></h1>
+                  <TextParagraph className="hero-intro">
+                    {["比對招募訊息與契約，", "保留原文依據，", "整理出可以進一步確認的問題。"]}
+                  </TextParagraph>
+                </>
+              ) : (
+                <>
+                  <h1><WrappedText>{copy.en.hero}</WrappedText></h1>
+                  <TextParagraph className="hero-intro">{copy.en.intro}</TextParagraph>
+                </>
+              )}
               <div className="hero-actions">
                 <button
                   className="button button-primary"
                   onClick={() => setScreen("compose")}
                 >
                   {t.start}
-                  <span aria-hidden="true">↗</span>
+                  <Icon name="arrowUpRight" />
                 </button>
                 <button
                   className="button button-quiet"
@@ -863,110 +873,82 @@ export default function Home() {
                   disabled={busy}
                 >
                   {t.example}
-                  <span aria-hidden="true">→</span>
+                  <Icon name="arrowRight" />
                 </button>
               </div>
-              <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} />
-              <p className="scope-note">
-                <span className="shield-icon" aria-hidden="true">
-                  ◈
-                </span>
-                {t.scope}
-              </p>
             </div>
-            <div
-              className="hero-visual"
-              aria-label="Illustration of two documents being compared"
-            >
-              <div className="visual-topline">
-                <span>{locale === "en" ? "DOCUMENT CHECK" : "文件核對"}</span>
-                <span>EN / 中文</span>
-              </div>
-              <div className="paper-stack">
-                <div className="paper paper-back">
-                  <span className="paper-kicker">{t.contract}</span>
-                  <span className="paper-line wide" />
-                  <span className="paper-line" />
-                  <span className="paper-line shorter" />
-                  <span className="paper-highlight">NTD 33,000</span>
-                  <span className="paper-line wide" />
-                </div>
-                <div className="paper paper-front">
-                  <span className="paper-kicker">{t.ad}</span>
-                  <span className="paper-line wide" />
-                  <span className="paper-highlight muted-highlight">
-                    NTD 34,000
-                  </span>
-                  <span className="paper-line shorter" />
-                  <span className="paper-line wide" />
-                  <span className="paper-line" />
-                </div>
-                <div className="compare-stamp">
-                  <span>↔</span>
-                  <small>{locale === "en" ? "Compare" : "比對"}</small>
-                </div>
-              </div>
-            </div>
+            <HeroPreview locale={locale} />
           </section>
-          <section className="trust-row">
-            <article className="trust-card">
-              <div>
-                <h3>{t.local}</h3>
-                <p>{t.localText}</p>
-              </div>
-            </article>
-            <article className="trust-card">
-              <div>
-                <h3>{t.noLogin}</h3>
-                <p>{t.noLoginText}</p>
-              </div>
-            </article>
-            <article className="trust-card">
-              <div>
-                <h3>{t.grounded}</h3>
-                <p>{t.groundedText}</p>
-              </div>
-            </article>
+          <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} landing />
+          {message && <TextParagraph className="form-error" role="alert">{message}</TextParagraph>}
+          <section className="trust-section">
+            <p className="scope-note">
+              <Icon name="shield" />
+              <span>{locale === "en" ? <WrappedText>{copy.en.scope}</WrappedText> : <TextPhrases phrases={copy["zh-TW"].scope} />}</span>
+            </p>
+            <div className="trust-row">
+              <article className="trust-card">
+                <Icon name="lock" />
+                <div>
+                  <h3>{t.local}</h3>
+                  <TextParagraph>{t.localText}</TextParagraph>
+                </div>
+              </article>
+              <article className="trust-card">
+                <Icon name="fileText" />
+                <div>
+                  <h3>{t.noLogin}</h3>
+                  <TextParagraph>{t.noLoginText}</TextParagraph>
+                </div>
+              </article>
+              <article className="trust-card">
+                <Icon name="circleCheck" />
+                <div>
+                  <h3>{t.grounded}</h3>
+                  <TextParagraph>{t.groundedText}</TextParagraph>
+                </div>
+              </article>
+            </div>
           </section>
           <section className="how-row">
             <div>
               <h2>{locale === "en" ? "How it works" : "操作方式"}</h2>
             </div>
             <div className="how-step">
-              <span>1</span>
+              <Icon name="fileText" size={18} />
               <div>
                 <b>{locale === "en" ? "Add both documents" : "加入兩份文件"}</b>
-                <p>
+                <TextParagraph>
                   {locale === "en"
                     ? "Paste the full text or selected clauses."
-                    : "貼上全文或要核對的條文。"}
-                </p>
+                    : ["貼上全文", "或要核對的條文。"]}
+                </TextParagraph>
               </div>
             </div>
             <div className="how-step">
-              <span>2</span>
+              <Icon name="scale" size={18} />
               <div>
                 <b>
                   {locale === "en" ? "Review the findings" : "查看比對結果"}
                 </b>
-                <p>
+                <TextParagraph>
                   {locale === "en"
                     ? "Open the original passages from both sides."
-                    : "逐項查看招募與契約的原文。"}
-                </p>
+                    : ["逐項查看", "招募與契約的原文。"]}
+                </TextParagraph>
               </div>
             </div>
             <div className="how-step">
-              <span>3</span>
+              <Icon name="download" size={18} />
               <div>
                 <b>
                   {locale === "en" ? "Download your questions" : "下載核對問題"}
                 </b>
-                <p>
+                <TextParagraph>
                   {locale === "en"
                     ? "Take the checklist to your next conversation."
-                    : "帶著具體問題向文件提供者確認。"}
-                </p>
+                    : ["帶著具體問題", "向文件提供者確認。"]}
+                </TextParagraph>
               </div>
             </div>
           </section>
@@ -984,17 +966,20 @@ export default function Home() {
                     ? t.preview
                     : t.workspace}
               </h1>
-              <p>{screen === "preview" ? t.previewIntro : t.scope}</p>
+              {screen === "results" && result ? (
+                <div className="result-scope">
+                  {result.documents.map((doc) => (
+                    <span key={doc.id}>
+                      {doc.role === "advertisement" ? t.ad : t.contract} · {doc.scope === "full" ? t.full : t.selectedOnly}
+                      {doc.document_date ? ` · ${doc.document_date}` : ""}
+                    </span>
+                  ))}
+                </div>
+              ) : <TextParagraph>{screen === "preview" ? t.previewIntro : t.scope}</TextParagraph>}
             </div>
-            <span className="scope-chip">
-              <span />{" "}
-              {locale === "en"
-                ? "Taiwan manufacturing · EN / 中文"
-                : "臺灣製造業 · 中英文件"}
-            </span>
           </div>
 
-          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} />}
+          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} selected={loadedCase} onLoad={loadExample} />}
           {screen === "compose" && (
             <form onSubmit={preview}>
               <div className="same-job-row">
@@ -1002,15 +987,14 @@ export default function Home() {
                   <input
                     type="checkbox"
                     checked={sameJob}
+                    aria-describedby="same-job-help"
                     onChange={(e) => setSameJob(e.target.checked)}
                   />
-                  <span className="check-ui" />
-                  <span>{t.sameJob}</span>
+                  <span className="check-ui"><Icon name="check" /></span>
+                  <span><WrappedText>{t.sameJob}</WrappedText></span>
                 </label>
-                <span className="same-job-note">
-                  {locale === "en"
-                    ? "Required to compare fairly"
-                    : "比對前請確認"}
+                <span className="same-job-note" id="same-job-help">
+                  <WrappedText>{locale === "en" ? "Confirm this before reviewing the documents." : "檢查文件前，請先完成這項確認。"}</WrappedText>
                 </span>
               </div>
               <div className="document-grid">
@@ -1018,11 +1002,7 @@ export default function Home() {
                   <article className="doc-panel" key={index}>
                     <div className="doc-head">
                       <div>
-                        <span
-                          className={`doc-icon ${index === 0 ? "doc-icon-ad" : "doc-icon-contract"}`}
-                        >
-                          {index === 0 ? "A" : "C"}
-                        </span>
+                        <Icon name="fileText" size={18} />
                         <div>
                           <h2>{index === 0 ? t.ad : t.contract}</h2>
                         </div>
@@ -1033,7 +1013,8 @@ export default function Home() {
                           accept=".txt,text/plain"
                           onChange={(e) => loadFile(index, e)}
                         />
-                        ＋ {t.choose}
+                        <Icon name="upload" />
+                        <span>{t.choose}</span>
                       </label>
                     </div>
                     <textarea
@@ -1045,7 +1026,11 @@ export default function Home() {
                       }
                       placeholder={index === 0 ? t.adHint : t.contractHint}
                       spellCheck={false}
+                      aria-describedby={message && fileErrorIndex === index ? `file-error-${index}` : undefined}
                     />
+                    {message && fileErrorIndex === index && (
+                      <TextParagraph className="form-error field-error" id={`file-error-${index}`} role="alert">{message}</TextParagraph>
+                    )}
                     <div className="field-meta">
                       <span>
                         {codepoints(docs[index].text).length.toLocaleString()}{" "}
@@ -1103,11 +1088,11 @@ export default function Home() {
                             updateDoc(index, { missing: e.target.checked })
                           }
                         />
-                        <span className="check-ui" />
+                        <span className="check-ui"><Icon name="check" /></span>
                         {t.attachments}
                       </label>
                       <div className="unclear-row">
-                        <span>{t.unclearHelp}</span>
+                        <span><WrappedText>{t.unclearHelp}</WrappedText></span>
                         <button
                           type="button"
                           className="text-button"
@@ -1159,9 +1144,7 @@ export default function Home() {
                         checked={topics.includes(topic)}
                         onChange={() => toggleTopic(topic)}
                       />
-                      <span className="topic-check">
-                        {topics.includes(topic) ? "✓" : ""}
-                      </span>
+                      <span className="check-ui"><Icon name="check" /></span>
                       {copy[locale][topicLabelKey[topic]]}
                     </label>
                   ))}
@@ -1187,7 +1170,7 @@ export default function Home() {
                     <span className="radio-ui" />
                     <div>
                       <b>{t.localMode}</b>
-                      <p>{t.localText}</p>
+                      <TextParagraph>{t.localText}</TextParagraph>
                     </div>
                   </label>
                   <label
@@ -1204,14 +1187,18 @@ export default function Home() {
                     <span className="radio-ui" />
                     <div>
                       <b>{t.liveMode}</b>
-                      <p>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</p>
+                      <TextParagraph>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</TextParagraph>
                     </div>
                   </label>
                   {replays.length > 0 && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
                     <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
                       onChange={() => selectMode("fixture_replay")} />
                     <span className="radio-ui" /><div><b>{locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）"}</b>
-                    <p>{locale === "en" ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above." : "僅能回放完全相同的封存文字、主題與範圍，請先載入上方封存案例。"}</p></div>
+                    <TextParagraph>
+                      {locale === "en"
+                        ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above."
+                        : ["僅能回放完全相同的封存文字、", "主題與範圍，", "請先載入上方封存案例。"]}
+                    </TextParagraph></div>
                   </label>}
                 </div>
                 {mode === "live" && (
@@ -1221,19 +1208,19 @@ export default function Home() {
                       checked={cloudConsent}
                       onChange={(e) => setCloudConsent(e.target.checked)}
                     />
-                    <span className="check-ui" />
+                    <span className="check-ui"><Icon name="check" /></span>
                     <span>
-                      {t.cloud}
-                      <small>{t.cloudHint}</small>
+                      <WrappedText>{t.cloud}</WrappedText>
+                      <small><WrappedText>{t.cloudHint}</WrappedText></small>
                     </span>
                   </label>
                 )}
                 {baselineOption}
               </section>
-              {message && (
-                <p className="form-error" role="alert">
+              {message && fileErrorIndex === null && (
+                <TextParagraph className="form-error" role="alert">
                   {message}
-                </p>
+                </TextParagraph>
               )}
               <div className="form-footer">
                 <div className="limit-note">
@@ -1241,27 +1228,27 @@ export default function Home() {
                     <span className="form-error">{t.sizeError}</span>
                   ) : (
                     <>
-                      {t.wordsLimit}
-                      <span>{byteCount.toLocaleString()} / 262,144 bytes</span>
+                      <WrappedText>{t.wordsLimit}</WrappedText>
+                      <span className="byte-count">{byteCount.toLocaleString()} / 262,144 bytes</span>
                     </>
                   )}
                 </div>
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    className="button button-quiet"
-                    onClick={reset}
-                  >
-                    {t.clear}
-                  </button>
-                  <button
-                    type="submit"
-                    className="button button-primary"
-                    disabled={!canContinue || busy}
-                  >
-                    {t.continue}
-                    <span aria-hidden="true">→</span>
-                  </button>
+                <div className="review-controls">
+                  <div className="form-actions">
+                    <button type="button" className="button button-quiet" onClick={reset}>
+                      {t.clear}
+                    </button>
+                    <button
+                      type="submit"
+                      className="button button-primary"
+                      disabled={reviewBlocker !== null}
+                      aria-describedby={reviewBlocker ? "review-blocker" : undefined}
+                    >
+                      {t.continue}
+                      <Icon name="arrowRight" />
+                    </button>
+                  </div>
+                  {reviewBlocker && <TextParagraph className="review-blocker" id="review-blocker">{reviewBlocker}</TextParagraph>}
                 </div>
               </div>
             </form>
@@ -1269,33 +1256,31 @@ export default function Home() {
 
           {screen === "preview" && (
             <>
-              <div className="preview-note">
-                <span className="preview-lock">◈</span>
-                <div>
-                  <b>
-                    {isSample
-                      ? t.sampleLabel
-                      : locale === "en"
-                        ? "Review before comparing"
-                        : "比對前請確認"}
-                  </b>
-                  <p>{t.previewIntro}</p>
+              {isSample && (
+                <div className="preview-note">
+                  <Icon name="fileText" />
+                  <span>{t.sampleLabel}</span>
                 </div>
-              </div>
+              )}
+              {message && <TextParagraph className="form-error" role="alert">{message}</TextParagraph>}
               <div className="preview-docs">
                 {docs.map((doc, index) => {
                   const docId = index === 0 ? "A" : "C";
+                  const docLabel = index === 0 ? t.ad : t.contract;
+                  const previewRegionLabel = locale === "en" ? `${docLabel} preview` : `${docLabel}預覽`;
                   const previewDoc = previewDocuments?.find(
                     (item) => item.id === docId,
                   );
                   return (
                     <article className="preview-document" key={index}>
                       <header>
-                        <span className="doc-icon">{docId}</span>
                         <div>
-                          <b>{index === 0 ? t.ad : t.contract}</b>
+                          <b className="preview-title">
+                            <Icon name="fileText" size={18} />
+                            <span>{docLabel}</span>
+                          </b>
                           <small>
-                            {doc.scope === "full" ? t.full : t.selectedOnly}
+                            {docId} · {doc.scope === "full" ? t.full : t.selectedOnly}
                             {doc.date ? ` · ${doc.date}` : ""}
                           </small>
                         </div>
@@ -1307,7 +1292,7 @@ export default function Home() {
                         </button>
                       </header>
                       {previewDoc ? (
-                        <div className="preview-lines">
+                        <div className="preview-lines" tabIndex={0} role="region" aria-label={previewRegionLabel}>
                           {previewDoc.paragraphs.map((paragraph) => (
                             <PreviewParagraph
                               key={paragraph.id}
@@ -1317,7 +1302,7 @@ export default function Home() {
                           ))}
                         </div>
                       ) : (
-                        <pre>{doc.text}</pre>
+                        <pre className="document-text" lang={doc.language === "mixed" ? undefined : doc.language} tabIndex={0} role="region" aria-label={previewRegionLabel}><WrappedText>{doc.text}</WrappedText></pre>
                       )}
                       <footer>
                         {doc.missing && (
@@ -1361,7 +1346,7 @@ export default function Home() {
                     onClick={runComparison}
                   >
                     {t.run}
-                    <span aria-hidden="true">→</span>
+                    <Icon name="arrowRight" />
                   </button>
                 </div>
               </div>
@@ -1370,17 +1355,13 @@ export default function Home() {
 
           {screen === "processing" && (
             <div className="processing-card" role="status">
-              <div className="processing-orbit">
-                <span />
-                <span />
-                <span />
-              </div>
+              <Icon name="arrowLeftRight" size={18} />
               <h2>{busyStage}</h2>
-              <p>
+              <TextParagraph>
                 {locale === "en"
                   ? "No percentage estimate. The comparison uses the selected text and topics."
                   : "不顯示估算進度；比對僅使用你選定的文字與主題。"}
-              </p>
+              </TextParagraph>
               <button className="button button-quiet" onClick={cancelAndClear}>
                 {t.cancel}
               </button>
@@ -1389,9 +1370,9 @@ export default function Home() {
 
           {screen === "error" && (
             <div className="error-panel" role="alert">
-              <span className="error-icon">!</span>
+              <Icon name="circleAlert" size={18} />
               <h2>{t.errorTitle}</h2>
-              <p>{message}</p>
+              <TextParagraph>{message}</TextParagraph>
               <div className="form-actions">
                 <button
                   className="button button-quiet"
@@ -1419,114 +1400,47 @@ export default function Home() {
 
           {screen === "results" && result && (
             <section className="results">
-              <div className="result-summary">
-                <div>
-                  <span className="mode-label">
-                    <i className="footer-dot" />
-                    {result.mode === "fixture_replay"
-                      ? (result.replay_source_kind ? (locale === "en" ? "SAVED AI REPLAY · OFFLINE" : "已封存 AI 回放 · 離線") : (locale === "en" ? "SAVED FIXTURE REPLAY · TEST" : "封存測試資料回放"))
-                      : result.mode === "live"
-                        ? t.live
-                        : t.localResult}
-                  </span>
-                  <p>{t.resultNote}</p>
-                  <p>
-                    {result.documents
-                      .map((doc) => {
-                        const label =
-                          doc.role === "advertisement" ? t.ad : t.contract;
-                        const scope =
-                          doc.scope === "full" ? t.full : t.selectedOnly;
-                        return [label, scope, doc.document_date]
-                          .filter(Boolean)
-                          .join(" · ");
-                      })
-                      .join(" / ")}
-                  </p>
-                </div>
-                <div className="summary-totals">
-                  {Object.entries(result.summary_counts).map(
-                    ([status, count]) => (
-                      <button type="button" key={status} aria-pressed={filterStatus === status}
-                        onClick={() => setFilterStatus(filterStatus === status ? "all" : status as Status)}>
-                        <b>{count}</b>
-                        <span>{statusLabel(status as Status, locale)}</span>
-                      </button>
-                    ),
-                  )}
-                </div>
-              </div>
+              <ResultsSummary result={result} locale={locale} filterStatus={filterStatus} onToggleStatus={toggleStatus} />
               {result.subtotal && (
                 <div className="subtotal-card">
-                  <span className="calc-icon">∑</span>
+                  <Icon name="calculator" size={18} />
                   <div>
-                    <b>
-                      {locale === "en"
-                        ? "Subtotal after listed payroll deductions"
-                        : "明列扣款後小計"}
-                    </b>
-                    <span>
-                      {formatCalculation(result.subtotal)} ={" "}
-                      <strong>
-                        {formatNumber(result.subtotal.result)}{" "}
-                        {result.subtotal.currency || result.subtotal.unit}
-                      </strong>
-                    </span>
-                    <small>
+                    <h2>{locale === "en" ? "Subtotal after listed payroll deductions" : "明列扣款後小計"}</h2>
+                    <TextParagraph className="calculation-expression">{formatCalculation(result.subtotal, locale)}</TextParagraph>
+                    <TextParagraph>
                       {locale === "en"
                         ? "Only listed payroll deductions are included. This is not take-home pay."
                         : "僅扣除已列明的薪資扣款，不代表實領金額。"}
-                    </small>
+                    </TextParagraph>
                   </div>
                 </div>
               )}
-              <div className="run-meta">
-                {result.mode === "fixture_replay" && result.replay_source_kind && <span>{locale === "en" ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || (locale === "en" ? "Unknown / not recorded" : "未知／未記錄")}</b></span>}
-                {result.prompt_version && <span>Prompt: <b>{result.prompt_version}</b></span>}
-                {result.model_id && (
-                  <span>
-                    {result.mode === "fixture_replay" ? (locale === "en" ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b>
-                  </span>
-                )}
-                <span>
-                  {t.ruleVersion}: <b>{result.rules_version}</b>
-                </span>
-                <span>
-                  {t.duration}: <b>{result.timing_ms} ms</b>
-                </span>
-              </div>
-              {result.direct_baseline && (
-                <DirectBaselinePanel baseline={result.direct_baseline} result={result} locale={locale} />
-              )}
               <div className="results-toolbar">
-                <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
-                  {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
-                </button>
-                <div>
-                  <span className="section-kicker">
-                    {result.units.length} {t.count}
-                  </span>
-                  <h2>{t.allFindings}</h2>
+                <h2>{t.allFindings} <span>{result.units.length} {t.count}</span></h2>
+                <div className="results-filters">
+                  <label>
+                    <span>{t.filter}</span>
+                    <select
+                      value={filterTopic}
+                      onChange={(e) =>
+                        setFilterTopic(e.target.value as Topic | "all")
+                      }
+                    >
+                      <option value="all">{t.allFindings}</option>
+                      {TOPICS.map((topic) => (
+                        <option key={topic} value={topic}>
+                          {copy[locale][topicLabelKey[topic]]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
+                    {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
+                  </button>
                 </div>
-                <label>
-                  {t.filter}
-                  <select
-                    value={filterTopic}
-                    onChange={(e) =>
-                      setFilterTopic(e.target.value as Topic | "all")
-                    }
-                  >
-                    <option value="all">{t.allFindings}</option>
-                    {TOPICS.map((topic) => (
-                      <option key={topic} value={topic}>
-                        {copy[locale][topicLabelKey[topic]]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
               {visibleUnits.length === 0 ? (
-                <div className="empty-results">{t.noFindings}</div>
+                <div className="empty-results"><WrappedText>{t.noFindings}</WrappedText></div>
               ) : (
                 <div className="finding-list">
                   {visibleUnits.map((unit) => (
@@ -1552,7 +1466,7 @@ export default function Home() {
                   <b>{t.warnings}</b>
                   <ul>
                     {result.warnings.map((warning, i) => (
-                      <li key={i}>{warningLabel(warning, locale)}</li>
+                      <li key={i}><WrappedText>{warningLabel(warning, locale)}</WrappedText></li>
                     ))}
                   </ul>
                 </div>
@@ -1562,7 +1476,7 @@ export default function Home() {
                   className="button button-primary"
                   onClick={downloadQuestions}
                 >
-                  <span aria-hidden="true">↓</span>
+                  <Icon name="download" />
                   {t.download}
                 </button>
                 <button
@@ -1577,76 +1491,266 @@ export default function Home() {
                 >
                   {t.newRun}
                 </button>
-                <button className="button button-quiet" onClick={reset}>
-                  {t.clearResult}
+                <button className="button button-quiet" aria-label={t.clearResult} onClick={reset}>
+                  {locale === "en" ? (
+                    <>
+                      <span className="result-reset-full">{t.clearResult}</span>
+                      <span className="result-reset-compact">Start over</span>
+                    </>
+                  ) : t.clearResult}
                 </button>
               </div>
+              {result.direct_baseline && (
+                <DirectBaselinePanel baseline={result.direct_baseline} result={result} locale={locale} />
+              )}
             </section>
           )}
         </section>
       )}
 
-      {replayWarning && <p className="evaluation-panel" role="status">{locale === "en" ? "One or more saved replays could not be loaded. Check the backend replay configuration. Local comparison remains available." : "有封存回放無法載入。請檢查後端回放設定，仍可進行本機比對。"}</p>}
+      {replayWarning && <TextParagraph className="evaluation-panel" role="status">{locale === "en" ? "One or more saved replays could not be loaded. Check the backend replay configuration. Local comparison remains available." : "有封存回放無法載入。請檢查後端回放設定，仍可進行本機比對。"}</TextParagraph>}
       <details className="evaluation-panel">
-        <summary>{locale === "en" ? "Why not ask a general AI? Architecture and evidence" : "為什麼不直接問一般 AI？架構與實證"}</summary>
-        <p>{locale === "en" ? "V0 asks the model directly. V2 extracts claims, verifies exact source quotes, then applies deterministic five-state rules and Decimal arithmetic." : "V0 直接請模型判斷。V2 先抽取主張、驗證逐字原文，再以確定性五態規則及 Decimal 運算核對。"}</p>
-        {!evaluation?.available ? <p>{locale === "en" ? "Formal human-adjudicated test results are unavailable. Exploratory runs are not formal research scores." : "尚無正式人核測試成績。探索性試跑不代表正式研究分數。"}</p> : <>
-          <p>{locale === "en" ? "Formal human-adjudicated frozen test" : "正式人核凍結測試"}</p>
+        <summary><span><WrappedText>{locale === "en" ? "Why not ask a general AI? Architecture and evidence" : "為什麼不直接問一般 AI？架構與實證"}</WrappedText></span><Icon name="chevronDown" /></summary>
+        <TextParagraph>{locale === "en" ? "V0 asks the model directly. V2 extracts claims, verifies exact source quotes, then applies deterministic five-state rules and Decimal arithmetic." : "V0 直接請模型判斷。V2 先抽取主張、驗證逐字原文，再以確定性五態規則及 Decimal 運算核對。"}</TextParagraph>
+        {!evaluation?.available ? <TextParagraph>{locale === "en" ? "Formal human-adjudicated test results are unavailable. Exploratory runs are not formal research scores." : "尚無正式人核測試成績。探索性試跑不代表正式研究分數。"}</TextParagraph> : <>
+          <TextParagraph>{locale === "en" ? "Formal human-adjudicated frozen test" : "正式人核凍結測試"}</TextParagraph>
           {Object.entries(evaluation.variants).map(([variant, metrics]) => <div key={variant}><b>{variant}</b><ul>
-            {Object.entries(metrics).map(([name, metric]) => <li key={name}>{evaluationMetricLabel(name, locale)}: {metric.numerator}/{metric.denominator} · {metric.value === null ? "N/A" : `${(metric.value * 100).toFixed(1)}%`}</li>)}
+            {Object.entries(metrics).map(([name, metric]) => <li key={name}>{evaluationMetricLabel(name, locale)}: {metric.numerator}/{metric.denominator} · {metric.value === null ? (locale === "en" ? "N/A" : "無資料") : `${(metric.value * 100).toFixed(1)}%`}</li>)}
           </ul></div>)}
         </>}
       </details>
       <footer className="site-footer">
         <a className="brand" href="#top">
-          <span className="brand-mark">m</span>
+          <BrandMark />
           <span>
             Migrant<span className="brand-light">Contract</span>
           </span>
         </a>
-        <span>
-          {locale === "en"
-            ? "A document comparison aid. Not legal advice."
-            : "文件比對工具，不提供法律意見。"}
-        </span>
+        <span><WrappedText>{locale === "en"
+          ? "A document comparison aid. Not legal advice."
+          : "文件比對工具，不提供法律意見。"}</WrappedText></span>
         <a
           href="https://fw.wda.gov.tw/wda-employer/home/file/2c95efb3a0fa9fe101a0fb88a4780619"
           target="_blank"
           rel="noreferrer"
         >
-          {locale === "en"
-            ? "Official information ↗"
-            : "勞動部勞動力發展署資訊 ↗"}
+          <span>{locale === "en" ? "Official information" : "勞動部勞動力發展署資訊"}</span>
+          <Icon name="arrowUpRight" />
         </a>
       </footer>
     </main>
   );
 }
 
-function ExampleSelector({examples, locale, busy, replays, onLoad}: {
-  examples: ExampleScenario[]; locale: Locale; busy: boolean; replays: ReplayChoice[];
-  onLoad: (example?: ExampleScenario, saved?: ReplayChoice) => Promise<void>;
-}) {
-  return <div className="example-selector" aria-label={copy[locale].sampleLabel}>
-    <span>{copy[locale].sampleLabel}</span>
-    {examples.map((example) => <button className="button button-quiet" type="button" key={example.id}
-      disabled={busy} onClick={() => onLoad(example)}>{locale === "en" ? example.name_en : example.name_zh}</button>)}
-    {replays.map((replay) => {
-      const label = replay.id === null || replays.length === 1
-        ? (locale === "en" ? "Load saved AI replay (offline)" : "載入已封存 AI 回放（離線）")
-        : (locale === "en" ? `Saved AI replay · ${replay.name_en}` : `已封存 AI 回放・${replay.name_zh}`);
-      return <button className="button button-quiet" type="button" key={`replay-${replay.id ?? "default"}`}
-        disabled={busy} onClick={() => onLoad(undefined, replay)}>{label}</button>;
-    })}
-  </div>;
+function HeroPreview({ locale }: { locale: Locale }) {
+  const en = locale === "en";
+  return (
+    <figure className="hero-visual">
+      <figcaption>
+        <span>{en ? "Fictional accommodation case" : "虛構住宿案例"}</span>
+        <span>EN / 中文</span>
+      </figcaption>
+      <div className="hero-papers">
+        <div className="hero-paper">
+          <h2><Icon name="fileText" /><span>{en ? "Recruitment" : "招募訊息"}</span></h2>
+          <ClauseQuote id="A02" lang="en">Free accommodation throughout the contract.</ClauseQuote>
+        </div>
+        <div className="hero-paper">
+          <h2><Icon name="fileText" /><span>{copy[locale].contract}</span></h2>
+          <ClauseQuote id="C02" lang="zh-TW">前三個月住宿免費。</ClauseQuote>
+          <ClauseQuote id="C03" lang="zh-TW">第四個月起住宿費每月自薪資扣除新臺幣2,000元。</ClauseQuote>
+        </div>
+      </div>
+      <div className="hero-phases">
+        <div className="hero-phase consistent">
+          <span>{en ? "Month 1–3" : "第 1–3 月"}</span>
+          <StatusPill status="CONSISTENT" locale={locale} label={en ? "Match" : undefined} />
+        </div>
+        <div className="hero-phase comparable_difference">
+          <span>{en ? "Month 4 onward" : "第 4 月起"}</span>
+          <div className="hero-phase-result">
+            <StatusPill status="COMPARABLE_DIFFERENCE" locale={locale} />
+            <span className="hero-phase-amount">
+              <strong>{en ? "−2,000 TWD" : "−2,000 元"}</strong>
+              <small>{en ? "Monthly deduction" : "每月扣款"}</small>
+            </span>
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
 }
 
-function StatusPill({ status, locale }: { status: Status; locale: Locale }) {
+const exampleDescriptions: Record<string, [string, string]> = {
+  standard: ["Base pay and possible total earnings", "基本薪資與可能的總收入"],
+  phased: ["Accommodation fees by month and pay after probation", "分期住宿費與試用期後的薪資"],
+  defensive: ["Unclear text and instructions inside a document", "文字缺漏與文件中的干擾指示"],
+};
+
+function ExampleSelector({ examples, locale, busy, replays, selected, onLoad, landing = false }: {
+  examples: ExampleScenario[]; locale: Locale; busy: boolean; replays: ReplayChoice[];
+  onLoad: (example?: ExampleScenario, saved?: ReplayChoice) => Promise<void>;
+  landing?: boolean;
+  selected?: LoadedCase | null;
+}) {
+  const en = locale === "en";
+  const heading = en ? "Fictional cases" : "虛構案例";
+  if (examples.length === 0 && replays.length === 0) return null;
+  const cases = examples.map((example) => {
+    const title = en ? example.name_en : example.name_zh;
+    const description = exampleDescriptions[example.id]?.[en ? 0 : 1];
+    if (landing) {
+      // The whole card is clickable through the button's overlay; the description stays outside
+      // the button so its accessible name equals the visible title (WCAG 2.5.3).
+      return (
+        <div className="case-card" key={example.id}>
+          <button className="case-card-button" type="button"
+            aria-describedby={description ? `case-description-${example.id}` : undefined}
+            disabled={busy} onClick={() => onLoad(example)}>
+            <span className="case-title">
+              <span>{title}</span>
+              <Icon name="arrowUpRight" />
+            </span>
+          </button>
+          {description && <span className="case-description" id={`case-description-${example.id}`}><WrappedText>{description}</WrappedText></span>}
+        </div>
+      );
+    }
+    return (
+      <button className="example-chip" type="button" key={example.id}
+        aria-pressed={selected?.kind === "fictional" && selected.id === example.id}
+        disabled={busy} onClick={() => onLoad(example)}>
+        <span>{title}</span>
+      </button>
+    );
+  });
+  const replayButtons = replays.map((replay) => {
+    const title = replay.id === null ? null : en ? replay.name_en : replay.name_zh;
+    const label = title && replays.length > 1
+      ? (en ? `Saved AI replay · ${title}` : `已封存 AI 回放・${title}`)
+      : (en ? "Load saved AI replay (offline)" : "載入已封存 AI 回放（離線）");
+    return (
+      <button className="example-chip replay-chip" type="button" key={`replay-${replay.id ?? "default"}`}
+        aria-label={label}
+        aria-pressed={landing ? undefined : selected?.kind === "replay" && selected.id === replay.id}
+        disabled={busy} onClick={() => onLoad(undefined, replay)}>
+        <Icon name="clock" />
+        <span>{title && replays.length > 1 ? title : label}</span>
+      </button>
+    );
+  });
+  const replayModels = [...new Set(replays.flatMap((replay) => {
+    const model = replay.id !== null ? replay.actual_model || replay.model_id : null;
+    return model ? [model] : [];
+  }))];
+  if (!landing) {
+    const replayHeading = en ? "Saved AI replays (offline)" : "AI 回放（離線）";
+    return (
+      <div className="example-selector workspace-examples">
+        {cases.length > 0 && (
+          <div className="example-group" role="group" aria-label={heading}>
+            <span className="example-group-label">{heading}</span>
+            <div className="example-group-chips">{cases}</div>
+          </div>
+        )}
+        {replayButtons.length > 0 && (
+          <div className="example-group" role="group" aria-label={replayHeading}>
+            <span className="example-group-label">{replayHeading}</span>
+            <div className="example-group-chips">{replayButtons}</div>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <section className="example-selector home-examples" aria-labelledby="examples-title">
+      <h2 id="examples-title">{heading}</h2>
+      <div className="case-grid">{cases}</div>
+      {replays.length > 0 && (
+        <div className="replay-row">
+          <h3>
+            {en ? "Saved AI replays · offline" : "已封存 AI 回放・離線"}
+            {replayModels.length > 0 && <small className="replay-models">{replayModels.join(" · ")}</small>}
+          </h3>
+          <div>{replayButtons}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StatusPill({ status, locale, label }: { status: Status; locale: Locale; label?: string }) {
   return (
     <span className={`status-pill ${status.toLowerCase()}`}>
-      <i aria-hidden="true" />
-      {statusLabel(status, locale)}
+      <Icon name={statusIcons[status]} />
+      <span>{label ?? statusLabel(status, locale)}</span>
     </span>
+  );
+}
+
+function ResultsSummary({ result, locale, filterStatus, onToggleStatus }: {
+  result: CompareResponse;
+  locale: Locale;
+  filterStatus: Status | "all";
+  onToggleStatus: (status: Status) => void;
+}) {
+  const t = copy[locale];
+  const en = locale === "en";
+  const mode = result.mode === "fixture_replay"
+    ? result.replay_source_kind
+      ? (en ? "Saved AI replay · offline" : "已封存 AI 回放 · 離線")
+      : (en ? "Saved fixture replay · test" : "封存測試資料回放")
+    : result.mode === "live" ? t.live : t.localResult;
+  return (
+    <div className="result-summary">
+      <div className="summary-bar" aria-hidden="true">
+        {STATUSES.map((status) => (
+          result.summary_counts[status] > 0 &&
+          <span key={status} className={status.toLowerCase()} style={{ flexGrow: result.summary_counts[status] }} />
+        ))}
+      </div>
+      <div className="summary-totals">
+        {STATUSES.map((status) => (
+          <button type="button" key={status} aria-pressed={filterStatus === status}
+            onClick={() => onToggleStatus(status)}>
+            <StatusPill status={status} locale={locale} />
+            <b>{result.summary_counts[status]}</b>
+          </button>
+        ))}
+      </div>
+      <div className="run-meta">
+        <span className="mode-label">{mode}</span>
+        {result.mode === "fixture_replay" && result.replay_source_kind && (
+          <span>{en ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || t.baseline.unknownModel}</b></span>
+        )}
+        {result.prompt_version && <span>{en ? "Prompt" : "提示版本"}: <b>{result.prompt_version}</b></span>}
+        {result.model_id && (
+          <span>{result.mode === "fixture_replay" ? (en ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b></span>
+        )}
+        <span>{t.ruleVersion}: <b>{result.rules_version}</b></span>
+        <span>{t.duration}: <b>{result.timing_ms} ms</b></span>
+      </div>
+      <TextParagraph>{en
+        ? `${copy.en.resultNote} ${copy.en.scope}`
+        : [...copy["zh-TW"].resultNote, ...copy["zh-TW"].scope]}</TextParagraph>
+    </div>
+  );
+}
+
+function InlineFacts({ items }: { items: string[] }) {
+  return (
+    <span className="inline-facts" role="list">
+      {items.map((item, index) => <span role="listitem" key={index}><WrappedText>{item}</WrappedText></span>)}
+    </span>
+  );
+}
+
+function ClauseQuote({ id, lang, children }: { id: string; lang?: string; children: string }) {
+  return (
+    <blockquote className="clause-quote">
+      <span className="paragraph-id">{id}</span>
+      <p className="document-text" lang={lang}><mark><WrappedText>{children}</WrappedText></mark></p>
+    </blockquote>
   );
 }
 
@@ -1672,16 +1776,12 @@ function DirectBaselinePanel({ baseline, result, locale }: {
     [t.unverifiedRows, baseline.unverified_evidence_count],
     [t.systemRows, result.units.length],
   ] as const;
-  function subtypeText(subtype: string) {
-    return subtypeLabels.get(subtype)?.[locale === "en" ? 0 : 1]
-      ?? (subtype === "unknown" ? t.unknownType : subtype.replaceAll("_", " "));
-  }
   return (
     <section className="baseline-panel" aria-labelledby="baseline-title">
       <header>
         <span className="baseline-source">{baseline.source === "live" ? t.live : t.replay}</span>
         <h2 id="baseline-title">{t.title}</h2>
-        <p>{t.note}</p>
+        <TextParagraph>{t.note}</TextParagraph>
       </header>
       <div className="baseline-meta">
         <span>{t.directModel} · <b>{baseline.model_id || t.unknownModel}</b></span>
@@ -1690,12 +1790,12 @@ function DirectBaselinePanel({ baseline, result, locale }: {
         {!baseline.error_code && <span>{t.latency} · <b>{baseline.latency_ms} ms</b></span>}
       </div>
       {baseline.error_code ? (
-        <p role="status">{t.unavailable}</p>
+        <TextParagraph role="status">{t.unavailable}</TextParagraph>
       ) : (
         <>
           <dl className="baseline-counts">
             {counts.map(([label, count]) => (
-              <div key={label}><dt>{label}</dt><dd>{count}</dd></div>
+              <div key={label}><dt><WrappedText>{label}</WrappedText></dt><dd>{count}</dd></div>
             ))}
           </dl>
           {TOPICS.map((topic) => {
@@ -1716,7 +1816,7 @@ function DirectBaselinePanel({ baseline, result, locale }: {
                         {directRows.map((unit, index) => (
                           <li key={index}>
                             <StatusPill status={unit.status} locale={locale} />
-                            {unit.subtype && <span>{subtypeText(unit.subtype)}</span>}
+                            {unit.subtype && <span className="baseline-model-label"><WrappedText>{baselineSubtypeLabel(unit.subtype, locale)}</WrappedText></span>}
                             <div className="baseline-flags">
                               {!unit.in_scope && <span>{t.outside}</span>}
                               <span>{unit.evidence_verified ? t.verified : t.unverified}</span>
@@ -1724,7 +1824,7 @@ function DirectBaselinePanel({ baseline, result, locale }: {
                           </li>
                         ))}
                       </ul>
-                    ) : <p>{t.noRows}</p>}
+                    ) : <TextParagraph>{t.noRows}</TextParagraph>}
                   </div>
                   <div>
                     <h4>{t.system}</h4>
@@ -1733,11 +1833,11 @@ function DirectBaselinePanel({ baseline, result, locale }: {
                         {systemRows.map((unit) => (
                           <li key={unit.unit_id}>
                             <StatusPill status={unit.status} locale={locale} />
-                            <span>{subtypeText(unit.subtype)}</span>
+                            <span>{subtypeLabel(unit.subtype, locale)}</span>
                           </li>
                         ))}
                       </ul>
-                    ) : <p>{t.noRows}</p>}
+                    ) : <TextParagraph>{t.noRows}</TextParagraph>}
                   </div>
                 </div>
               </div>
@@ -1773,44 +1873,34 @@ function FindingCard({
     <article className={`finding-card status-${statusClass}`}>
       <header className="finding-head">
         <div className="finding-topic">
-          <span className="topic-symbol">
-            {unit.topic === "income"
-              ? "¤"
-              : unit.topic === "accommodation"
-                ? "⌂"
-                : unit.topic === "food"
-                  ? "◒"
-                  : unit.topic === "regular_rest"
-                    ? "◷"
-                    : "▦"}
-          </span>
+          <Icon name={topicIcons[unit.topic]} size={18} />
           <span>{topicLabel(unit.topic, locale)}</span>
         </div>
         <StatusPill status={unit.status} locale={locale} />
       </header>
-      <h3>{explanation || unit.subtype.replaceAll("_", " ")}</h3>
+      <h3><WrappedText>{explanation ? explanation.replace(/[.。]$/u, "") : subtypeLabel(unit.subtype, locale)}</WrappedText></h3>
       <div className="evidence-grid">
         {["A", "C"].map((docId) => {
           const evidence = spans.filter((span) => span.document_id === docId);
+          const language = docs.find((doc) => doc.id === docId)?.language;
           return (
             <div className="evidence-quote" key={docId}>
               <span className="evidence-label">
                 {docId === "A"
                   ? locale === "en"
-                    ? "RECRUITMENT"
+                    ? "Recruitment"
                     : "招募文字"
                   : locale === "en"
-                    ? "CONTRACT"
+                    ? "Contract"
                     : "契約"}
               </span>
               {evidence.length ? (
                 evidence.map((span, i) => (
-                  <blockquote key={`${span.paragraph_id}-${i}`}>
-                    “{span.quote}”<small>{span.paragraph_id}</small>
-                  </blockquote>
+                  <ClauseQuote key={`${span.paragraph_id}-${i}`} id={span.paragraph_id}
+                    lang={language === "mixed" ? undefined : language}>{span.quote}</ClauseQuote>
                 ))
               ) : (
-                <p className="missing-evidence">
+                <TextParagraph className="missing-evidence">
                   {unit.status === "INSUFFICIENT_OR_UNCERTAIN"
                     ? locale === "en"
                       ? "No verified quote is available for this side."
@@ -1818,15 +1908,15 @@ function FindingCard({
                     : locale === "en"
                       ? "No matching statement found in the text provided."
                       : "本次提供文字中未找到對應主張。"}
-                </p>
+                </TextParagraph>
               )}
               {docId === "C" && result.claims.filter((claim) =>
                 unit.contract_claim_ids.includes(claim.claim_id) && claim.translation?.status === "machine_unreviewed"
               ).map((claim) => <div className="reference-translation" key={claim.claim_id}>
                 <small>{locale === "en" ? "Machine translation · unreviewed" : "機器翻譯（未經人核）"}</small>
-                <p>{claim.translation!.en}</p>
+                <TextParagraph>{claim.translation!.en}</TextParagraph>
               </div>)}
-              <button className="source-toggle" onClick={toggle}>
+              <button className="source-toggle" aria-expanded={expanded} onClick={toggle}>
                 {expanded
                   ? locale === "en"
                     ? "Hide source"
@@ -1834,7 +1924,7 @@ function FindingCard({
                   : locale === "en"
                     ? `View source${evidence.length ? ` · ${evidence.length}` : ""}`
                     : `查看原文${evidence.length ? ` · ${evidence.length}` : ""}`}
-                <span>↗</span>
+                <Icon name={expanded ? "chevronUp" : "arrowUpRight"} />
               </button>
             </div>
           );
@@ -1842,88 +1932,65 @@ function FindingCard({
       </div>
       {basisEntries.length > 0 && (
         <div className="basis-row">
-          <b>{locale === "en" ? "Comparison basis" : "比較基礎"}</b>
-          {basisEntries.map((entry, i) => (
-            <span key={`${entry.label}-${i}`}>
-              <b>{entry.label}:</b> {entry.value}
-            </span>
-          ))}
+          <h4>{copy[locale].basis}</h4>
+          <dl>
+            {basisEntries.map(({ label, values }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                {values.length ? values.map((items, i) => <dd key={i}><InlineFacts items={items} /></dd>) : <dd>—</dd>}
+              </div>
+            ))}
+          </dl>
         </div>
       )}
       {unit.segments?.length > 0 && (
         <div className="segment-list">
-          <b>{locale === "en" ? "Applicable periods" : "適用期間"}</b>
-          {unit.segments.map((segment, i) => (
-            <div className="segment-item" key={`${segment.start_month}-${i}`}>
-              <span>
-                {segment.start_month == null
-                  ? "—"
-                  : `${locale === "en" ? "Month " : "第"}${segment.start_month}${locale === "en" ? "" : "月"}`}{" "}
-                –{" "}
-                {segment.end_month == null
-                  ? locale === "en"
-                    ? "ongoing"
-                    : "持續"
-                  : `${locale === "en" ? "Month " : "第"}${segment.end_month - 1}${locale === "en" ? "" : "月"}`}
-              </span>
-              <em className={`status-dot ${segment.status.toLowerCase()}`}>
-                {statusLabel(segment.status, locale)}
-              </em>
-              {segment.calculation && (
-                <span>
-                  {formatCalculation(segment.calculation)} ={" "}
-                  {formatNumber(segment.calculation.result)}{" "}
-                  {segment.calculation.currency || segment.calculation.unit}
+          <h4>{locale === "en" ? "Applicable periods" : "適用期間"}</h4>
+          <ol>
+            {unit.segments.map((segment, i) => (
+              <li className="segment-item" key={`${segment.start_month}-${i}`}>
+                <span className="segment-range">
+                  {segment.start_month == null
+                    ? "—"
+                    : locale === "en" ? `Month ${segment.start_month}` : `第 ${segment.start_month} 月`}{" "}
+                  –{" "}
+                  {segment.end_month == null
+                    ? locale === "en" ? "ongoing" : "持續"
+                    : locale === "en" ? `Month ${segment.end_month - 1}` : `第 ${segment.end_month - 1} 月`}
                 </span>
-              )}
-            </div>
-          ))}
+                <StatusPill status={segment.status} locale={locale} />
+                {segment.calculation && (
+                  <span className="calculation-expression">{formatCalculation(segment.calculation, locale)}</span>
+                )}
+              </li>
+            ))}
+          </ol>
         </div>
       )}
       {unit.calculation && (
         <div className="calculation-box">
-          <span className="calc-icon">∑</span>
+          <Icon name="calculator" size={18} />
           <div>
-            <b>
+            <h4>
               {unit.calculation.operation === "minimum_shortfall"
-                ? locale === "en"
-                  ? "Shortfall against the stated minimum"
-                  : "低於明示下限"
-                : locale === "en"
-                  ? "Contract minus recruitment"
-                  : "契約金額減招募金額"}
-            </b>
-            <span>
-              {formatCalculation(unit.calculation)} ={" "}
-              {formatNumber(unit.calculation.result)}{" "}
-              {unit.calculation.currency || unit.calculation.unit}
-            </span>
+                ? locale === "en" ? "Shortfall against the stated minimum" : "低於明示下限"
+                : locale === "en" ? "Contract amount minus recruitment amount" : "契約金額減招募金額"}
+            </h4>
+            <TextParagraph className="calculation-expression">{formatCalculation(unit.calculation, locale)}</TextParagraph>
             {unit.calculation.assumptions.length > 0 && (
-              <small>
-                {unit.calculation.assumptions
-                  .map((item) =>
-                    item === "gross"
-                      ? locale === "en"
-                        ? "before tax"
-                        : "稅前"
-                      : item === "base"
-                        ? locale === "en"
-                          ? "base pay"
-                          : "基本薪資"
-                        : item,
-                  )
-                  .join(" · ")}
-              </small>
+              <p className="calculation-meta">
+                <InlineFacts items={unit.calculation.assumptions.map((item) => enumLabel(item, locale))} />
+              </p>
             )}
           </div>
         </div>
       )}
       {questions.length > 0 && (
         <div className="questions-box">
-          <b>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</b>
+          <h4><Icon name="message" /><span>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</span></h4>
           <ul>
             {questions.map((question, i) => (
-              <li key={i}>{question}</li>
+              <li key={i}><WrappedText>{question}</WrappedText></li>
             ))}
           </ul>
         </div>
@@ -1933,7 +2000,7 @@ function FindingCard({
           <div className="source-view-title">
             <span className="section-kicker">
               {locale === "en"
-                ? "ORIGINAL TEXT · EXACT SOURCE LOCATION"
+                ? "Original text · Exact source location"
                 : "文件原文 · 精確來源位置"}
             </span>
             <span>
@@ -1954,95 +2021,6 @@ function FindingCard({
       )}
     </article>
   );
-}
-
-function formatBasis(basis: Record<string, unknown>, locale: Locale) {
-  const out: { label: string; value: string }[] = [];
-  const sideNames: [string, string][] = [
-    ["advertisement", locale === "en" ? "Recruitment" : "招募"],
-    ["contract", locale === "en" ? "Contract" : "契約"],
-  ];
-  const sideLabels: Record<string, string> = {
-    gross: locale === "en" ? "before tax" : "稅前",
-    net: locale === "en" ? "after tax" : "稅後",
-    base: locale === "en" ? "base pay" : "基本薪資",
-    total: locale === "en" ? "total earnings" : "總收入",
-    fixed: locale === "en" ? "fixed" : "固定",
-    guaranteed_min: locale === "en" ? "guaranteed minimum" : "保證下限",
-    possible_max: locale === "en" ? "possible maximum" : "可能上限",
-    estimate: locale === "en" ? "estimate" : "估算",
-  };
-  for (const [key, label] of sideNames) {
-    const claims = basis[key];
-    if (!Array.isArray(claims)) continue;
-    for (const item of claims) {
-      if (!item || typeof item !== "object") continue;
-      const claim = item as Record<string, unknown>;
-      const quantity =
-        claim.quantity && typeof claim.quantity === "object"
-          ? (claim.quantity as Record<string, unknown>)
-          : {};
-      const value = typeof quantity.value === "string" ? quantity.value : null;
-      const currency =
-        typeof claim.currency === "string" && claim.currency !== ""
-          ? claim.currency
-          : null;
-      const parts: string[] = [];
-      if (value !== null)
-        parts.push(`${formatNumber(value)}${currency ? ` ${currency}` : ""}`);
-      else if (typeof quantity.text === "string" && quantity.text)
-        parts.push(quantity.text);
-      const period =
-        claim.period && typeof claim.period === "object"
-          ? (claim.period as Record<string, unknown>)
-          : {};
-      if (typeof period.unit === "string" && period.unit !== "contract") {
-        const periodNames: Record<string, string> = {
-          month: locale === "en" ? "month" : "月",
-          year: locale === "en" ? "year" : "年",
-          week: locale === "en" ? "week" : "週",
-          day: locale === "en" ? "day" : "日",
-        };
-        const pName = periodNames[period.unit] || period.unit;
-        const count = typeof period.count === "string" ? period.count : "1";
-        parts.push(
-          locale === "en"
-            ? count === "1"
-              ? `per ${pName}`
-              : `every ${count} ${pName}s`
-            : `每${count === "1" ? "" : count}${pName}`,
-        );
-      }
-      if (typeof claim.tax_basis === "string" && sideLabels[claim.tax_basis])
-        parts.push(sideLabels[claim.tax_basis]);
-      const subtype =
-        typeof claim.subtype === "string" ? subtypeLabels.get(claim.subtype)?.[locale === "en" ? 0 : 1] : null;
-      if (subtype) parts.push(subtype);
-      if (claim.includes_overtime === false)
-        parts.push(locale === "en" ? "excluding overtime" : "不含加班");
-      if (parts.length) out.push({ label, value: parts.join(" · ") });
-    }
-  }
-  if (out.length) return out;
-  const labels: Record<string, string> = {
-    currency: locale === "en" ? "Currency" : "幣別",
-    period: locale === "en" ? "Period" : "期間",
-    modality: locale === "en" ? "Pay type" : "金額性質",
-    tax_basis: locale === "en" ? "Tax basis" : "稅基",
-    conditions: locale === "en" ? "Conditions" : "條件",
-  };
-  for (const [key, value] of Object.entries(basis)) {
-    if (!labels[key] || value === null || value === undefined || value === "")
-      continue;
-    const display =
-      typeof value === "string" && sideLabels[value]
-        ? sideLabels[value]
-        : typeof value === "string"
-          ? value
-          : null;
-    if (display) out.push({ label: labels[key], value: display });
-  }
-  return out;
 }
 
 function SourceDocument({
@@ -2070,10 +2048,7 @@ function SourceDocument({
         : "契約";
   return (
     <div className="source-document">
-      <h4>
-        <span className="doc-icon">{doc.id}</span>
-        {label}
-      </h4>
+      <h4><Icon name="fileText" /><span>{label}</span></h4>
       <div className="source-scope">
         {doc.scope === "full"
           ? locale === "en"
@@ -2102,11 +2077,11 @@ function SourceDocument({
           />
         ))}
       {selected.size === 0 && (
-        <p className="source-empty">
+        <TextParagraph className="source-empty">
           {locale === "en"
             ? "No verified citation was returned for this document."
             : "此文件沒有可驗證的引用位置。"}
-        </p>
+        </TextParagraph>
       )}
     </div>
   );
@@ -2119,7 +2094,7 @@ function PreviewParagraph({
   paragraph: Paragraph;
   document: Document;
 }) {
-  const chars = codepoints(paragraph.text);
+  const length = codepoints(paragraph.text).length;
   const ranges = document.unclear_ranges
     .filter(
       (range) =>
@@ -2128,34 +2103,15 @@ function PreviewParagraph({
     )
     .map((range) => ({
       start_char: Math.max(0, range.start_char - paragraph.start_char),
-      end_char: Math.min(chars.length, range.end_char - paragraph.start_char),
+      end_char: Math.min(length, range.end_char - paragraph.start_char),
     }))
     .sort((a, b) => a.start_char - b.start_char);
-  const pieces: ReactNode[] = [];
-  let cursor = 0;
-  for (const range of ranges) {
-    if (range.start_char < cursor) continue;
-    if (cursor < range.start_char)
-      pieces.push(
-        <span key={`text-${cursor}`}>
-          {chars.slice(cursor, range.start_char).join("")}
-        </span>,
-      );
-    pieces.push(
-      <mark key={`unclear-${range.start_char}`}>
-        {chars.slice(range.start_char, range.end_char).join("")}
-      </mark>,
-    );
-    cursor = range.end_char;
-  }
-  if (cursor < chars.length)
-    pieces.push(
-      <span key={`text-${cursor}`}>{chars.slice(cursor).join("")}</span>,
-    );
   return (
     <div className="preview-line">
       <span className="paragraph-id">{paragraph.id}</span>
-      <p>{pieces}</p>
+      <p className="document-text" lang={document.language === "mixed" ? undefined : document.language}>
+        <WrappedText ranges={ranges}>{paragraph.text}</WrappedText>
+      </p>
     </div>
   );
 }
@@ -2163,42 +2119,25 @@ function PreviewParagraph({
 function HighlightedParagraph({
   paragraph,
   spans,
+  lang,
 }: {
   paragraph: Paragraph;
+  lang?: string;
   spans: Unit["evidence_spans"];
 }) {
-  const chars = codepoints(paragraph.text);
+  const length = codepoints(paragraph.text).length;
   const marks = spans
     .filter(
       (span) =>
         span.start_char >= 0 &&
-        span.end_char <= chars.length &&
+        span.end_char <= length &&
         span.end_char > span.start_char,
     )
     .sort((a, b) => a.start_char - b.start_char);
-  const pieces: ReactNode[] = [];
-  let cursor = 0;
-  for (const mark of marks) {
-    if (mark.start_char < cursor) continue;
-    if (cursor < mark.start_char)
-      pieces.push(
-        <span key={`t${cursor}`}>
-          {chars.slice(cursor, mark.start_char).join("")}
-        </span>,
-      );
-    pieces.push(
-      <mark key={`m${mark.start_char}`}>
-        {chars.slice(mark.start_char, mark.end_char).join("")}
-      </mark>,
-    );
-    cursor = mark.end_char;
-  }
-  if (cursor < chars.length)
-    pieces.push(<span key={`t${cursor}`}>{chars.slice(cursor).join("")}</span>);
   return (
-    <p className={`source-paragraph ${marks.length ? "is-cited" : ""}`}>
+    <div className={`source-paragraph ${marks.length ? "is-cited" : ""}`}>
       <span className="paragraph-id">{paragraph.id}</span>
-      <span>{pieces}</span>
-    </p>
+      <p className="document-text" lang={lang}><WrappedText ranges={marks}>{paragraph.text}</WrappedText></p>
+    </div>
   );
 }

@@ -16,6 +16,10 @@ test("home, preview and results pass automated WCAG A/AA rules in both languages
   await scan(page, "home");
   await page.getByRole("button", { name: "Try an example", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review your text", exact: true })).toBeVisible();
+  const contractPreview = page.getByRole("region", { name: "Contract preview", exact: true });
+  await expect(contractPreview).toHaveAttribute("tabindex", "0");
+  await contractPreview.focus();
+  await expect(contractPreview).toBeFocused();
   await scan(page, "preview");
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your comparison", exact: true })).toBeVisible();
@@ -28,7 +32,7 @@ test("saved replay with the V0 comparison passes automated WCAG A/AA rules", asy
   const options = await (await request.get("/api/options")).json();
   test.skip(!options.replay_has_baseline, "No saved replay with a V0 comparison configured");
   await page.goto("/");
-  await page.locator(".example-selector button, button").filter({ hasText: /Saved AI replay|Load saved AI replay/ }).first().click();
+  await page.getByRole("button", { name: /^(Saved AI replay · |Load saved AI replay)/ }).first().click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" })).toBeVisible();
   await scan(page, "replay results with V0");

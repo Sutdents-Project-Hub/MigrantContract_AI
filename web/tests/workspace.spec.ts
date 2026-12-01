@@ -352,7 +352,7 @@ test("offline replay rejects unavailable input without external requests and con
   await page.route("**/api/compare", (route) => route.fulfill({json: real}));
   await page.getByRole("button", {name: "Load saved AI replay (offline)", exact: true}).click();
   await page.getByRole("button", {name: "Run comparison", exact: true}).click();
-  await expect(page.locator(".mode-label")).toHaveText("SAVED AI REPLAY · OFFLINE");
+  await expect(page.locator(".mode-label")).toHaveText("Saved AI replay · offline");
   await expect(page.locator(".run-meta")).toContainText("Unknown / not recorded");
   await expect(page.locator(".run-meta")).toContainText("Recorded model label: recorded-label");
   await expect(page.locator(".reference-translation").first()).toContainText("Machine translation · unreviewed");
@@ -439,11 +439,12 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
 
   await expect(panel).toBeVisible();
-  for (const label of ["LIVE", "Outside selected topics", "Quote not found at stated position", "Quotes verified", "Matches", "Comparable difference"]) {
+  for (const label of ["Live", "Outside selected topics", "Quote not found at stated position", "Quotes verified", "Matches", "Comparable difference"]) {
     await expect(panel.getByText(label, { exact: true })).toBeVisible();
   }
   await expect(panel.locator(".baseline-counts dd")).toHaveText(["1", "2", "1", "1", "1"]);
-  await expect(panel.locator(".baseline-topic.differs h3")).toHaveText(["PayDifferent conclusion"]);
+  await expect(panel.locator(".baseline-topic.differs h3")).toHaveText(["PayConclusions differ"]);
+  await expect(panel.locator(".baseline-model-label")).toHaveText(["base pay", "long-model-subtype".repeat(10)]);
   await expect(summaryCounts).toHaveText(["0", "1", "0", "0", "0"]);
   expect(runs.map(({ mode, cloud_consent, direct_baseline }) => [mode, cloud_consent, direct_baseline])).toEqual([
     ["live", true, false], ["live", true, true],
@@ -502,8 +503,11 @@ test("multiple saved replays load the selected ID and its V0 availability", asyn
   await expect(second).toBeVisible();
   await first.click();
   await expect(baseline).toBeChecked();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
   await second.click();
   await expect(baseline).toHaveCount(0);
+  await expect(first).toHaveAttribute("aria-pressed", "false");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
   expect(ids).toEqual(["standard", "phased"]);
   await page.getByRole("button", { name: "切換為繁體中文" }).click();
@@ -525,13 +529,13 @@ test("configured archived AI demo replays through the actual local engine withou
   await expect(page.locator(".preview-runbar")).not.toContainText("Cloud AI");
   await page.getByRole("button", {name: "Run comparison", exact: true}).click();
   await expect(page.getByRole("heading", {name: "Your comparison", exact: true})).toBeVisible();
-  await expect(page.locator(".mode-label")).toHaveText("SAVED AI REPLAY · OFFLINE");
+  await expect(page.locator(".mode-label")).toHaveText("Saved AI replay · offline");
   await expect(page.locator(".finding-card").first()).toBeVisible();
   await expect(page.locator(".run-meta")).toContainText(options.replay_metadata?.actual_model || "Unknown / not recorded");
   if (options.replay_has_baseline) {
     const panel = page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" });
     await expect(panel).toBeVisible();
-    await expect(panel.locator(".baseline-source")).toHaveText("SAVED REPLAY");
+    await expect(panel.locator(".baseline-source")).toHaveText("Saved replay");
   }
   expect(remote).toEqual([]);
 });
