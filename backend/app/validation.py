@@ -2,36 +2,60 @@ import re
 from collections import Counter
 from decimal import Decimal
 
-from .ingest import ATTACHMENT_PRESENT, OMITTED_ATTACHMENT, incomplete_document
+from .ingest import OMITTED_ATTACHMENT, incomplete_document
 from .local_extract import (
     AFTER_PROBATION,
+    CLAUSE_BREAK,
     DEDUCTION,
+    DURATION,
     ESTIMATE,
     EXCL_OVERTIME,
+    FEE_ALLOWANCE,
+    FEE_CONTEXT,
+    FULL_TERM,
     GROSS,
+    GUARANTEED_MIN,
     INCL_OVERTIME,
+    NEGATED_APPLICABILITY,
+    NEGATED_DEDUCTION,
     NET,
-    OVERTIME_AVAILABILITY,
-    PROBATION_LENGTH,
+    NO_STATEMENT,
+    POSSIBLE_MAX,
+    PROBATION,
     SEPARATE,
+    TERM_EXPIRY,
+    TERM_START,
     TOPIC_PATTERNS,
     classification,
-    collection_in,
     conditions_in,
-    first_group,
     month_value,
-    payer_in,
+    overtime_availability,
     payer_signals,
     periods_in,
+    probation_months,
     quantity_in,
     without_negated_deduction,
 )
-from .models import Claim, Document, Evidence, Extraction, Quantity, Subtype, Topic
+from .models import (
+    Claim,
+    Condition,
+    Document,
+    Evidence,
+    Extraction,
+    Quantity,
+    Subtype,
+    Topic,
+)
 from .text_rules import (
-    CURRENCY,
+    CURRENCY_MENTION,
+    NEGATED_FREE,
+    RANGE_AMOUNT,
     currency_code,
     free_in,
     normalized,
+    numeric_mentions,
+    parse_numeric_token,
+    without_directives,
 )
 
 EVIDENCE_FIELDS = set(Claim.model_fields) - {
@@ -52,16 +76,65 @@ PAY_BASES = {
     Subtype.COMBINED: "fee",
 }
 QUANTITY_KEY = {"exact": "value", "min": "lower", "max": "upper"}
+SUBTYPE_TOPICS = {
+    subtype: topic for topic, subtype, _ in TOPIC_PATTERNS if subtype != Subtype.UNKNOWN
+}
 # 模型可引用段落佐證閱讀或條件檢查狀態；這些欄位不承載數值，只需原文逐字存在。
 REVIEW_FIELDS = {"condition_review_status", "reading_status"}
+FEES = {Topic.FOOD, Topic.ACCOMMODATION}
+PERIOD_WORDS = {
+    "day": r"日(?!期)|天(?!候)|\bdays?\b|\bdaily\b",
+    "week": r"週|周|星期|\bweeks?\b|\bweekly\b",
+    "month": r"月|\bmonths?\b|\bmonthly\b",
+    "year": r"年|\byears?\b|\byearly\b|\bannual(?:ly)?\b",
+    "contract": rf"{FULL_TERM.pattern}|\b(?:contract|employment) (?:term|period)\b|(?:聘僱|僱[用傭])全期|(?:合約|契約)期間",
+}
+NEGATED_PERIOD = re.compile(
+    r"(?:並非|不是|未指定|未保證)(?:為|以|按)?\s*(?:每|逐)[^,，。;；]*"
+    r"|\bnot (?:specified |guaranteed |paid )?(?:(?:on an? |on a |on the )?(?:daily|weekly|monthly|annual|yearly)\b|(?:per|every|each)\s+[^,;.]+)"
+)
+TERM_LENGTH = re.compile(
+    rf"\bterm (?:of|spanning)\s+({RANGE_AMOUNT})\s+(months?\b|years?\b)"
+)
+RECURRING_MONTHLY = re.compile(
+    r"每(?:個|一個)?(?:曆)?月|按(?:曆)?月|逐月|\bmonthly\b|"
+    r"\b(?:each|per|every|a) (?:calendar )?month\b"
+)
+LIMITING_PERIOD = re.compile(
+    rf"\b(?:only|until|during|before|after|while|through|starting|first|initial|last|next|one[- ]time|non[- ]recurring)\b"
+    rf"|\bfor\s+(?:{RANGE_AMOUNT}|an?)\s+(?:days?|weeks?|months?|years?)\b"
+    r"|\bnot (?:a |billed |charged |due |paid )?(?:recurring |on a )?monthly\b"
+    r"|僅|只限|限於|截至|起算|起至|以前|以後|之後|期間內|期滿|屆滿"
+    r"|一次性|不(?:按|逐)月|非按月"
+    r"|(?:自|從)[^。；;\n]{0,18}(?:月|日|週|年|入職|入住|報到)(?:起|開始)"
+    rf"|(?:前|後|首|最後|接下來)\s*{RANGE_AMOUNT}\s*(?:天|日|週|周|個?月|年)"
+)
+SINGLE_DAY = re.compile(
+    r"\ban?\s+(?:(?:fixed|regular|paid)\s+)?(?:rest day|day(?: off)?)\b"
+)
+OPTIONAL_CURRENCY = rf"(?:(?:{CURRENCY_MENTION.pattern})\s*)?"
+RANGE_END = rf"{OPTIONAL_CURRENCY}({RANGE_AMOUNT})(?!\d|[.,/−-]\d)"
+RANGE_START = (
+    rf"(?<![\d.,+/−-]){OPTIONAL_CURRENCY}({RANGE_AMOUNT})(?!\d|[.,/]\d)"
+    rf"\s*{OPTIONAL_CURRENCY}"
+)
+RANGE_EVIDENCE = (
+    re.compile(rf"{RANGE_START}(?:[–—~至到-]|\bto\b)\s*{RANGE_END}"),
+    re.compile(rf"\bbetween\s+{RANGE_START}and\s+{RANGE_END}"),
+)
+MINIMUM_VALUE = re.compile(rf"(?:{GUARANTEED_MIN.pattern})\s*{RANGE_END}")
+MAXIMUM_VALUE = re.compile(rf"(?:{POSSIBLE_MAX.pattern})\s*{RANGE_END}")
+NEGATED_PAYER = re.compile(
+    r"(?P<worker>勞工|受僱人|乙方|\bworker\b|\bemployee\b)"
+    r"|(?P<employer>雇主|甲方|\bemployer\b|\bcompany\b)"
+)
+NO_PAYMENT = re.compile(
+    r"^\s*(?:(?:不|無需|無須|不必)(?:支付|負擔|承擔)|(?:shall not|does not|need not|is not required to) pay\b)"
+)
 
 
 def semantic_text(text: str, model_evidence: bool) -> str:
-    """Bounded evidence vocabulary, not permission to trust a model assertion.
-
-    Rewriting is only for checking the cited field; original source spans remain
-    untouched. Unsupported paraphrases still require review rather than guessing.
-    """
+    """Recognize explicit signals in equivalent wording without changing spans."""
     if not model_evidence:
         return text
     aliases = (
@@ -75,6 +148,99 @@ def semantic_text(text: str, model_evidence: bool) -> str:
     for pattern, replacement in aliases:
         text = re.sub(pattern, replacement, text, flags=re.I)
     return text
+
+
+def topic_supported(claim: Claim, quotes: list[str], *, model_evidence: bool) -> bool:
+    if (
+        claim.subtype != Subtype.UNKNOWN
+        and SUBTYPE_TOPICS[claim.subtype] != claim.topic
+        and not (claim.subtype == Subtype.COMBINED and claim.topic in FEES)
+    ):
+        return False
+    classified = [
+        (clause, category)
+        for quote in quotes
+        for clause in CLAUSE_BREAK.split(quote)
+        if (category := classification(clause)) is not None
+    ]
+    recognized = {category for _, category in classified}
+    if not model_evidence:
+        return any(
+            topic == claim.topic
+            and (subtype == claim.subtype or claim.subtype == Subtype.UNKNOWN)
+            for topic, subtype in recognized
+        )
+    if claim.topic in FEES and claim.subtype != Subtype.UNKNOWN:
+        if any(FEE_ALLOWANCE.search(quote) for quote in quotes):
+            fee_clauses = [clause for clause, (topic, _) in classified if topic in FEES]
+            if fee_clauses and all(
+                FEE_ALLOWANCE.search(clause) for clause in fee_clauses
+            ):
+                return False
+    # A single quote may name two topics. Do not let incidental references to
+    # wages in a fee clause override the fee or split an explicit combined fee.
+    recognized.update(
+        (topic, subtype)
+        for clause, (primary_topic, primary_subtype) in classified
+        for topic, subtype, pattern in TOPIC_PATTERNS
+        if topic == claim.topic
+        and topic != primary_topic
+        and subtype != Subtype.UNKNOWN
+        and primary_subtype != Subtype.COMBINED
+        and re.search(pattern, clause, re.I)
+    )
+    matching = {
+        subtype
+        for topic, subtype in recognized
+        if topic == claim.topic or claim.topic in FEES and subtype == Subtype.COMBINED
+    }
+    return (
+        not recognized
+        or claim.subtype in matching
+        or claim.subtype == Subtype.UNKNOWN
+        and bool(matching)
+        or matching == {Subtype.UNKNOWN}
+    )
+
+
+def phase_fragments(quote: str, topic: Topic) -> list[tuple[str, Condition]]:
+    if not TERM_START.search(quote):
+        return []
+    parts = [
+        part
+        for part in re.split(r"\s*(?:[。;；]|[、，,](?!\d)|\.(?=\s))\s*", quote)
+        if part
+    ]
+    if len(parts) != 2:
+        return []
+    windows = [
+        (part, phase)
+        for part in parts
+        for phase in conditions_in(part, topic)
+        if phase.kind in {"service_month_start", "service_month_end"}
+        and (phase.kind, phase.value) != ("service_month_start", "1")
+    ]
+    if len(windows) != 2:
+        return []
+    (early, end), (late, start) = windows
+    if not (
+        end.kind == "service_month_end"
+        and start.kind == "service_month_start"
+        and int(end.value) < int(start.value)
+        and early != late
+    ):
+        return []
+    return windows
+
+
+def phase_quote(quote: str, claim: Claim) -> str:
+    """Separate an explicitly phased clause without re-deriving its amounts."""
+    matching = [
+        part
+        for part, phase in phase_fragments(quote, claim.topic)
+        if phase in claim.conditions
+    ]
+    return matching[0] if len(matching) == 1 else quote
 
 
 def source_span_valid(span: Evidence, document: Document) -> bool:
@@ -111,14 +277,6 @@ def validation_issues(
     ]
     if not evidence or len(evidence) != len(claim.evidence_spans):
         return ["EVIDENCE_INVALID"], evidence
-    source_map = {
-        field: [
-            semantic_text(normalized(span.quote), model_evidence)
-            for span in evidence
-            if field in span.supports
-        ]
-        for field in EVIDENCE_FIELDS
-    }
     source_ids = {span.paragraph_id for span in evidence}
     if claim.reading_status == "uncertain" or any(
         paragraph.reading_status == "uncertain" and paragraph.id in source_ids
@@ -132,15 +290,38 @@ def validation_issues(
     if claim.condition_review_status != "reviewed_document_context":
         return ["CONTEXT_UNVERIFIED"], evidence
 
-    topic_quotes = source_map["topic"] + source_map["subtype"]
-    recognized = {classification(quote) for quote in topic_quotes}
-    if not any(
-        item
-        and item[0] == claim.topic
-        and (item[1] == claim.subtype or claim.subtype == Subtype.UNKNOWN)
-        for item in recognized
+    paragraphs = {
+        paragraph.id: without_directives(paragraph.text)
+        for paragraph in document.paragraphs
+        if paragraph.id in source_ids
+    }
+    cited = [
+        (quote, span.supports)
+        for span in evidence
+        if (
+            quote := semantic_text(
+                normalized(
+                    paragraphs[span.paragraph_id][span.start_char : span.end_char]
+                ),
+                model_evidence,
+            ).strip()
+        )
+    ]
+    quotes = list(dict.fromkeys(quote for quote, _ in cited))
+    topic_quotes = [
+        quote for quote, fields in cited if {"topic", "subtype"} & set(fields)
+    ]
+    if not quotes or not topic_supported(
+        claim, quotes if model_evidence else topic_quotes, model_evidence=model_evidence
     ):
         return ["EVIDENCE_INVALID"], evidence
+    if model_evidence:
+        cited = [(phase_quote(quote, claim), supports) for quote, supports in cited]
+    source_map = {
+        field: [quote for quote, supports in cited if field in supports]
+        for field in EVIDENCE_FIELDS
+    }
+    all_quotes = list(dict.fromkeys(quote for quote, _ in cited))
     if claim.pay_basis != "unknown" and PAY_BASES.get(claim.subtype) != claim.pay_basis:
         return ["EVIDENCE_INVALID"], evidence
     if claim.unit is not None and claim.unit != (
@@ -149,24 +330,34 @@ def validation_issues(
         return ["EVIDENCE_INVALID"], evidence
 
     quantity_values = values(claim.quantity)
+    fields = [
+        value
+        for value in (claim.quantity.value, claim.quantity.lower, claim.quantity.upper)
+        if value is not None
+    ]
     if claim.quantity.kind in {"exact", "min", "max", "range"} and not quantity_values:
         return ["VALUE_UNSPECIFIED"], evidence
-    if not quantity_grounded(claim, source_map["quantity"], quantity_values):
-        return ["EVIDENCE_INVALID"], evidence
-
-    if claim.period.unit is not None and not (
-        any(claim.period in periods_in(quote) for quote in source_map["period"])
-        or annual_leave_year(claim, source_map["period"])
+    if fields != quantity_values or not quantity_grounded(
+        claim, source_map["quantity"], quantity_values, model_evidence=model_evidence
     ):
         return ["EVIDENCE_INVALID"], evidence
-    if claim.currency is not None:
-        currencies = {
-            currency_code(match.group())
-            for quote in source_map["currency"] + source_map["quantity"]
-            for match in re.finditer(CURRENCY, quote, re.I)
-        }
-        if currencies != {claim.currency}:
-            return ["EVIDENCE_INVALID"], evidence
+
+    if not period_grounded(claim, source_map["period"], model_evidence=model_evidence):
+        return ["EVIDENCE_INVALID"], evidence
+    currencies = {
+        currency_code(match.group())
+        for quote in source_map["currency"] + source_map["quantity"]
+        for match in CURRENCY_MENTION.finditer(quote)
+    }
+    mentioned_currencies = {
+        currency_code(match.group())
+        for quote in all_quotes
+        for match in CURRENCY_MENTION.finditer(quote)
+    }
+    if len(mentioned_currencies) > 1 or (
+        claim.currency is not None and currencies != {claim.currency}
+    ):
+        return ["EVIDENCE_INVALID"], evidence
 
     # 「第 1 個月起」是預設起點，不構成額外條件。
     conditions: set[tuple[str, str]] = {
@@ -174,9 +365,6 @@ def validation_issues(
         for condition in claim.conditions
         if (condition.kind, condition.value) != ("service_month_start", "1")
     }
-    all_quotes = source_map["conditions"] + [
-        semantic_text(normalized(span.quote), model_evidence) for span in evidence
-    ]
     observed = probation_phases(
         {
             (condition.kind, condition.value)
@@ -185,96 +373,37 @@ def validation_issues(
         },
         all_quotes,
     )
+    if (
+        model_evidence
+        and claim.subtype in {Subtype.TOTAL_EARNINGS, Subtype.OVERTIME}
+        and overtime_availability("\n".join(all_quotes))
+    ):
+        observed.add(("overtime_guarantee", "not_guaranteed"))
     conditions = probation_equivalents(conditions, all_quotes)
-    # 全期措辭可被同側具體且有引文的期間例外限制。
-    stated = {
-        (kind, value) for kind, value in observed if kind != "throughout_contract"
-    }
-    missing = stated - conditions
-    if missing:
-        return ["CONTEXT_UNVERIFIED"], evidence
-    if conditions - observed:
-        return ["EVIDENCE_INVALID"], evidence
-    cited_conditions = probation_phases(
-        {
-            (condition.kind, condition.value)
-            for quote in source_map["conditions"]
-            for condition in conditions_in(quote, claim.topic)
-        },
-        source_map["conditions"],
+    require_throughout = (
+        model_evidence
+        and claim.period.unit != "contract"
+        and not any(
+            kind in {"service_month_start", "service_month_end"}
+            for kind, _ in conditions
+        )
     )
-    if conditions - cited_conditions:
+    if missing_conditions(observed, conditions, require_throughout=require_throughout):
+        return ["CONTEXT_UNVERIFIED"], evidence
+    if model_evidence:
+        grounded = all(
+            condition_supported(item, observed, all_quotes, topic=claim.topic)
+            for item in conditions
+        )
+    else:
+        grounded = conditions <= observed
+    if not grounded:
         return ["EVIDENCE_INVALID"], evidence
 
-    text = " ".join(
-        semantic_text(normalized(span.quote), model_evidence) for span in evidence
-    )
-    tax_text = " ".join(source_map["tax_basis"])
-    negated_tax = re.search(
-        r"\bnot\s+(?:gross|net|before (?:tax|deductions)|after tax)|非稅[前後]|不是稅[前後]",
-        text,
-    )
-    if claim.tax_basis != "unspecified" and (
-        negated_tax or GROSS.search(text) and NET.search(text)
-    ):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.tax_basis == "gross" and (NET.search(text) or not GROSS.search(tax_text)):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.tax_basis == "net" and (GROSS.search(text) or not NET.search(tax_text)):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.tax_basis == "unspecified" and (GROSS.search(text) or NET.search(text)):
-        return ["CONTEXT_UNVERIFIED"], evidence
-    if claim.includes_overtime is True and (
-        EXCL_OVERTIME.search(text)
-        or not (
-            INCL_OVERTIME.search(" ".join(source_map["includes_overtime"]))
-            or OVERTIME_AVAILABILITY.search(" ".join(source_map["includes_overtime"]))
-        )
-    ):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.includes_overtime is False and not EXCL_OVERTIME.search(
-        " ".join(source_map["includes_overtime"])
-    ):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.includes_overtime is False and INCL_OVERTIME.search(
-        EXCL_OVERTIME.sub("", text)
-    ):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.includes_overtime is None and (
-        EXCL_OVERTIME.search(text) or INCL_OVERTIME.search(text)
-    ):
-        return ["CONTEXT_UNVERIFIED"], evidence
-    observed_collection = collection_in(text)
-    if (
-        claim.topic in {Topic.FOOD, Topic.ACCOMMODATION}
-        and claim.collection_method != observed_collection
-    ):
-        return ["EVIDENCE_INVALID"], evidence
-    if claim.topic in {Topic.FOOD, Topic.ACCOMMODATION}:
-        if all(payer_signals(text)):
-            return ["EVIDENCE_INVALID"], evidence
-        if DEDUCTION.search(without_negated_deduction(text)) and SEPARATE.search(text):
-            return ["EVIDENCE_INVALID"], evidence
-        if (
-            claim.collection_method != "unspecified"
-            and collection_in(" ".join(source_map["collection_method"]))
-            != claim.collection_method
-        ):
-            return ["EVIDENCE_INVALID"], evidence
-        payer = payer_in(text)
-        if claim.payer != payer and not worker_pays_separately(claim, text):
-            return [
-                "CONTEXT_UNVERIFIED"
-                if claim.payer == "unspecified" and payer != "unspecified"
-                else "EVIDENCE_INVALID"
-            ], evidence
-        payer_text = " ".join(source_map["payer"])
-        if (
-            claim.payer != "unspecified"
-            and payer_in(payer_text) != claim.payer
-            and not worker_pays_separately(claim, payer_text)
-        ):
-            return ["EVIDENCE_INVALID"], evidence
+    text = "\n".join(all_quotes)
+    issues = explicit_basis_issues(claim, text)
+    if issues:
+        return issues, evidence
     if (
         claim.quantity.kind == "exact"
         and ESTIMATE.search(text)
@@ -294,12 +423,7 @@ def probation_phases(
     """
     if not any(AFTER_PROBATION.search(quote) for quote in quotes):
         return observed
-    lengths = {
-        value
-        for quote in quotes
-        if (match := PROBATION_LENGTH.search(quote))
-        and (value := month_value(first_group(match))) is not None
-    }
+    lengths = {months for quote in quotes for months in probation_months(quote)}
     result = set(observed)
     for months in lengths:
         result.discard(("service_month_end", str(months)))
@@ -313,12 +437,7 @@ def probation_equivalents(
 ) -> set[tuple[str, str]]:
     """With a cited N-month probation, "after probation" and "month N+1 onward"
     are the same boundary; a claim may use either form."""
-    lengths = {
-        value
-        for quote in quotes
-        if (match := PROBATION_LENGTH.search(quote))
-        and (value := month_value(first_group(match))) is not None
-    }
+    lengths = {months for quote in quotes for months in probation_months(quote)}
     result = set(conditions)
     for months in lengths:
         start = ("service_month_start", str(months + 1))
@@ -327,14 +446,175 @@ def probation_equivalents(
     return result
 
 
-def worker_pays_separately(claim: Claim, text: str) -> bool:
-    """A fee the cited text says is paid separately, with no employer payer named."""
-    return (
-        claim.payer == "worker"
-        and payer_in(text) == "unspecified"
-        and collection_in(text) == "separate_payment"
-        and not payer_signals(text)[1]
+def missing_conditions(
+    observed: set[tuple[str, str]],
+    claimed: set[tuple[str, str]],
+    *,
+    require_throughout: bool = False,
+) -> bool:
+    # The stated applicability of a concrete phase can limit whole-term wording.
+    return any(
+        (kind, value) not in claimed
+        and (kind != "throughout_contract" or require_throughout)
+        and (kind, value) != ("service_month_start", "1")
+        and not (
+            kind == "attendance"
+            and value == "unspecified"
+            and (kind, "required") in claimed
+        )
+        for kind, value in observed
     )
+
+
+def condition_supported(
+    condition: tuple[str, str],
+    observed: set[tuple[str, str]],
+    quotes: list[str],
+    *,
+    topic: Topic,
+) -> bool:
+    kind, value = condition
+    if not quotes:
+        return False
+    if kind in {"full_month", "throughout_contract"} and any(
+        NEGATED_APPLICABILITY.search(quote) for quote in quotes
+    ):
+        return False
+    # These values cannot make a claim comparable, even if both sides use them.
+    if condition in observed or (
+        value == "unspecified" and kind in {"other", "attendance"}
+    ):
+        return True
+    if kind == "contract_duration":
+        return bool(re.fullmatch(r"[1-9][0-9]{0,3}", value)) and any(
+            month_value(token, unit) == int(value)
+            for quote in quotes
+            for pattern in (DURATION, TERM_LENGTH)
+            for match in pattern.finditer(quote)
+            for token, unit in [
+                [group for group in match.groups() if group is not None]
+            ]
+        )
+    if kind == "probation":
+        if value not in {"after", "during"}:
+            return False
+        if ("probation", "after" if value == "during" else "during") in observed:
+            return False
+        if value == "after":
+            return any(AFTER_PROBATION.search(quote) for quote in quotes)
+        return any(PROBATION.search(quote) for quote in quotes) and not any(
+            AFTER_PROBATION.search(quote) for quote in quotes
+        )
+    if condition != ("throughout_contract", "true"):
+        return False
+    # Monthly billing can support a claimed whole-term fee only in the
+    # absence of a stated boundary, including limits outside service months.
+    return (
+        (
+            ("service_month_start", "1") in observed
+            and any(TERM_EXPIRY.search(quote) for quote in quotes)
+            or topic in FEES
+            and any(
+                RECURRING_MONTHLY.search(quote) and FEE_CONTEXT.search(quote)
+                for quote in quotes
+            )
+        )
+        and not any(
+            kind
+            in {
+                "service_month_start",
+                "service_month_end",
+                "service_threshold",
+                "probation",
+            }
+            and (kind, value) != ("service_month_start", "1")
+            for kind, value in observed
+        )
+        and not any(has_limiting_period(quote) for quote in quotes)
+    )
+
+
+def has_limiting_period(text: str) -> bool:
+    # An end-of-contract reference is not an earlier cutoff. Ignore a start
+    # marker only if it resolves to the default first service month.
+    default_start = Condition(kind="service_month_start", value="1")
+    return any(
+        conditions_in(marker.group(), Topic.ACCOMMODATION) != [default_start]
+        for marker in TERM_START.finditer(text)
+    ) or bool(LIMITING_PERIOD.search(TERM_START.sub("", TERM_EXPIRY.sub("", text))))
+
+
+def explicit_basis_issues(claim: Claim, text: str) -> list[str]:
+    gross, net = bool(GROSS.search(text)), bool(NET.search(text))
+    negated_tax = re.search(
+        r"\bnot\s+(?:gross|net|before (?:tax|deductions)|after tax)|非稅[前後]|不是稅[前後]",
+        text,
+    )
+    excludes = bool(EXCL_OVERTIME.search(text))
+    includes = bool(INCL_OVERTIME.search(EXCL_OVERTIME.sub("", text)))
+    if (
+        gross
+        and net
+        or negated_tax
+        and claim.tax_basis != "unspecified"
+        or gross
+        and claim.tax_basis == "net"
+        or net
+        and claim.tax_basis == "gross"
+        or excludes
+        and includes
+        or excludes
+        and claim.includes_overtime is True
+        or includes
+        and claim.includes_overtime is False
+    ):
+        return ["EVIDENCE_INVALID"]
+    if (
+        (gross or net)
+        and claim.tax_basis == "unspecified"
+        or (excludes or includes)
+        and claim.includes_overtime is None
+    ):
+        return ["CONTEXT_UNVERIFIED"]
+    if claim.topic not in FEES:
+        return []
+    negated_payers = {
+        match.lastgroup
+        for match in NEGATED_PAYER.finditer(text)
+        if NO_PAYMENT.match(text[match.end() :])
+    }
+    fee_text = re.sub(
+        r"\b(?:not|never) (?:paid|billed|collected) separately\b", "", text
+    )
+    worker, employer = payer_signals(fee_text)
+    deduction = bool(DEDUCTION.search(without_negated_deduction(text)))
+    separate = bool(SEPARATE.search(fee_text))
+    if (
+        worker
+        and employer
+        or claim.payer in negated_payers
+        or worker
+        and claim.payer not in {"worker", "unspecified"}
+        or employer
+        and claim.payer not in {"employer", "unspecified"}
+        or deduction
+        and separate
+        or deduction
+        and claim.collection_method == "separate_payment"
+        or (separate or NEGATED_DEDUCTION.search(text))
+        and claim.collection_method == "salary_deduction"
+        or fee_text != text
+        and claim.collection_method == "separate_payment"
+    ):
+        return ["EVIDENCE_INVALID"]
+    if (
+        (worker or employer)
+        and claim.payer == "unspecified"
+        or (deduction or separate)
+        and claim.collection_method == "unspecified"
+    ):
+        return ["CONTEXT_UNVERIFIED"]
+    return []
 
 
 def annual_leave_year(claim: Claim, quotes: list[str]) -> bool:
@@ -351,7 +631,45 @@ def annual_leave_year(claim: Claim, quotes: list[str]) -> bool:
     )
 
 
-def quantity_grounded(claim: Claim, quotes: list[str], expected: list[str]) -> bool:
+def period_grounded(claim: Claim, quotes: list[str], *, model_evidence: bool) -> bool:
+    unit, count = claim.period.unit, claim.period.count
+    if unit is None:
+        return count is None
+    if not model_evidence:
+        return any(claim.period in periods_in(quote) for quote in quotes) or (
+            annual_leave_year(claim, quotes)
+        )
+    quotes = [NEGATED_PERIOD.sub("", quote) for quote in quotes]
+    supporting = [quote for quote in quotes if re.search(PERIOD_WORDS[unit], quote)]
+    if unit == "year" and annual_leave_year(claim, quotes):
+        return True
+    if not supporting:
+        return False
+    explicit = [period for quote in quotes for period in periods_in(quote)]
+    if explicit and not any(period.unit == unit for period in explicit):
+        # Contract-wide applicability can coexist with its recurring interval.
+        if unit != "contract" and any(period.unit != "contract" for period in explicit):
+            return False
+    if count is None:
+        return True
+    amount = Decimal(count)
+    denominators = {
+        Decimal(period.count)
+        for period in explicit
+        if period.unit == unit and period.count is not None
+    }
+    return (
+        amount > 0
+        and (not denominators or amount in denominators)
+        and (
+            amount == 1 or amount in {Decimal(n) for n in numeric_mentions(supporting)}
+        )
+    )
+
+
+def quantity_grounded(
+    claim: Claim, quotes: list[str], expected: list[str], *, model_evidence: bool
+) -> bool:
     if not expected:
         return True
     decimals = [Decimal(value) for value in expected]
@@ -359,6 +677,55 @@ def quantity_grounded(claim: Claim, quotes: list[str], expected: list[str]) -> b
         len(decimals) == 2 and decimals[0] > decimals[1]
     ):
         return False
+    if model_evidence:
+        mentions = {Decimal(value) for value in numeric_mentions(quotes)}
+        ranges = {
+            (Decimal(start), Decimal(end))
+            for quote in quotes
+            for pattern in RANGE_EVIDENCE
+            for match in pattern.finditer(quote)
+            if (start := parse_numeric_token(match.group(1))) is not None
+            and (end := parse_numeric_token(match.group(2))) is not None
+        }
+        mentions.update(value for endpoints in ranges for value in endpoints)
+        if claim.topic in {Topic.REGULAR_REST, Topic.ANNUAL_LEAVE} and any(
+            SINGLE_DAY.search(quote) for quote in quotes
+        ):
+            mentions.add(Decimal(1))
+        if Decimal(0) in decimals:
+            if any(NEGATED_FREE.search(quote) for quote in quotes) or not any(
+                free_in(quote, explicit_only=True) and not NO_STATEMENT.search(quote)
+                for quote in quotes
+            ):
+                return False
+            mentions.add(Decimal(0))
+        if not set(decimals) <= mentions:
+            return False
+        lower = any(GUARANTEED_MIN.search(quote) for quote in quotes)
+        upper = any(POSSIBLE_MAX.search(quote) for quote in quotes)
+        if claim.quantity.kind == "range":
+            return (decimals[0], decimals[1]) in ranges or all(
+                any(
+                    (value := parse_numeric_token(match.group(1))) is not None
+                    and Decimal(value) == amount
+                    for quote in quotes
+                    for match in pattern.finditer(quote)
+                )
+                for amount, pattern in zip(
+                    decimals, (MINIMUM_VALUE, MAXIMUM_VALUE), strict=True
+                )
+            )
+        if any(decimals[0] in bounds for bounds in ranges):
+            return False
+        return (
+            not (lower or upper)
+            or claim.quantity.kind == "min"
+            and lower
+            and not upper
+            or claim.quantity.kind == "max"
+            and upper
+            and not lower
+        )
     candidates = [quantity_in(quote, claim.topic)[0] for quote in quotes]
     if claim.quantity.kind == "range":
         return any(
@@ -411,15 +778,17 @@ def missing_reference_affects(document: Document, topic: Topic) -> bool:
         return False
     if document.missing_attachment:
         return True
-    if any(ATTACHMENT_PRESENT.match(p.text) for p in document.paragraphs):
-        return False
-    references = [p for p in document.paragraphs if OMITTED_ATTACHMENT.search(p.text)]
+    references = [
+        (p, text)
+        for p in document.paragraphs
+        if OMITTED_ATTACHMENT.search(text := without_directives(p.text))
+    ]
     affected: set[Topic] = set()
-    for paragraph in references:
+    for paragraph, text in references:
         topics = {
             candidate
             for candidate, _, pattern in TOPIC_PATTERNS
-            if re.search(pattern, paragraph.text, re.I)
+            if re.search(pattern, text, re.I)
         }
         # Generic references, multi-topic paragraphs and unclear text cannot be
         # safely localized without reading the missing material.

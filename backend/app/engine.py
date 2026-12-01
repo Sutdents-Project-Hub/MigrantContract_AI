@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from .local_extract import (
     CONDITIONAL_FORMULA,
-    classification,
+    conditions_in,
     contract_duration,
     extract_local,
     probation_definition,
@@ -29,9 +29,19 @@ from .models import (
     Topic,
 )
 from .render import explain
-from .validation import review_issues, semantic_text, validate_extraction
+from .text_rules import normalized, without_directives
+from .validation import (
+    explicit_basis_issues,
+    has_limiting_period,
+    missing_conditions,
+    phase_fragments,
+    probation_equivalents,
+    probation_phases,
+    review_issues,
+    validate_extraction,
+)
 
-RULES_VERSION = "p0.4"
+RULES_VERSION = "p0.6"
 UNCERTAIN = Status.INSUFFICIENT_OR_UNCERTAIN
 INCOMPARABLE = Status.NOT_DIRECTLY_COMPARABLE
 DIFFERENCE = Status.COMPARABLE_DIFFERENCE
@@ -92,6 +102,7 @@ def basis_fields(claim: Claim) -> Basis:
 def comparable(
     ad: Claim,
     contract: Claim,
+    formula_claims: set[str],
 ) -> tuple[Status, list[str], Calculation | None]:
     if Subtype.UNKNOWN in {ad.subtype, contract.subtype}:
         return UNCERTAIN, ["VALUE_UNSPECIFIED"], None
@@ -113,9 +124,7 @@ def comparable(
         or (
             claim.subtype == Subtype.TOTAL_EARNINGS
             and claim.quantity.kind == "unknown"
-            and any(
-                CONDITIONAL_FORMULA.search(span.quote) for span in claim.evidence_spans
-            )
+            and claim.claim_id in formula_claims
         )
         for claim in (ad, contract)
     ):
@@ -294,6 +303,7 @@ def segment_compare(
     duration: int | None,
     checked: dict[str, tuple[list[str], list[Evidence]]],
     common_issues: list[str],
+    formula_claims: set[str],
 ) -> list[Segment]:
     ad_start, ad_end = interval(ad, duration)
     boundaries = {ad_start}
@@ -356,7 +366,7 @@ def segment_compare(
         ):
             status, reasons = INCOMPARABLE, ["COVERAGE_GAP"]
         else:
-            status, reasons, calculation = comparable(ad, candidates[0])
+            status, reasons, calculation = comparable(ad, candidates[0], formula_claims)
         segments.append(
             Segment(
                 start_month=start,
@@ -416,6 +426,30 @@ def related(ad: Claim, candidates: list[Claim]) -> list[Claim]:
     return [claim for claim in candidates if claim.topic == ad.topic]
 
 
+def same_clause(left: Evidence, right: Evidence) -> bool:
+    if left.document_id != right.document_id or left.paragraph_id != right.paragraph_id:
+        return False
+    start = max(left.start_char, right.start_char)
+    end = min(left.end_char, right.end_char)
+    return start < end and (
+        left.quote[start - left.start_char : end - left.start_char]
+        == right.quote[start - right.start_char : end - right.start_char]
+    )
+
+
+def uncited_text(source: Evidence, citations: list[Evidence]) -> Iterable[str]:
+    cursor = source.start_char
+    for citation in sorted(citations, key=lambda span: span.start_char):
+        if same_clause(source, citation):
+            if cursor < citation.start_char:
+                yield source.quote[
+                    cursor - source.start_char : citation.start_char - source.start_char
+                ]
+            cursor = max(cursor, citation.end_char)
+    if cursor < source.end_char:
+        yield source.quote[cursor - source.start_char :]
+
+
 def context_issues(
     claims: list[Claim],
     local_checks: list[Claim],
@@ -428,18 +462,18 @@ def context_issues(
     for local in local_checks:
         if local.subtype == Subtype.UNKNOWN or local.topic not in topics:
             continue
-        paragraphs = {span.paragraph_id for span in local.evidence_spans}
-        semantic_category = classification(
-            semantic_text(local.evidence_spans[0].quote, True)
-        )
-        expected_subtype = semantic_category[1] if semantic_category else local.subtype
         matches = [
             claim
             for claim in claims
             if claim.document_id == local.document_id
-            and claim.subtype == expected_subtype
-            and paragraphs.intersection(
-                span.paragraph_id for span in claim.evidence_spans
+            and (
+                claim.topic == local.topic
+                or claim.subtype == local.subtype == Subtype.COMBINED
+            )
+            and any(
+                {"topic", "subtype", "quantity"}.intersection(span.supports)
+                and same_clause(local.evidence_spans[0], span)
+                for span in claim.evidence_spans
             )
         ]
         if not matches:
@@ -447,27 +481,46 @@ def context_issues(
             if local.quantity.kind != "unknown" or local.conditions:
                 uncovered_topics.add(local.topic)
             continue
-        recognized = {
-            (condition.kind, condition.value)
-            for condition in local.conditions
-            if condition.kind != "throughout_contract"
-        }
+
+        phases = [
+            phase
+            for _, phase in phase_fragments(
+                normalized(local.evidence_spans[0].quote), local.topic
+            )
+        ]
+        if any(
+            not any(phase in candidate.conditions for candidate in matches)
+            for phase in phases
+        ):
+            uncovered_topics.add(local.topic)
 
         def covers(candidate: Claim) -> bool:
-            extracted = {
-                (condition.kind, condition.value) for condition in candidate.conditions
-            }
+            quotes = [normalized(span.quote) for span in candidate.evidence_spans]
+            omitted = [
+                normalized(text)
+                for source in local.evidence_spans
+                for text in uncited_text(source, candidate.evidence_spans)
+            ]
+            recognized = probation_phases(
+                {
+                    (condition.kind, condition.value)
+                    for text in omitted
+                    for condition in conditions_in(text, local.topic)
+                },
+                quotes,
+            )
+            extracted = probation_equivalents(
+                {
+                    (condition.kind, condition.value)
+                    for condition in candidate.conditions
+                },
+                quotes,
+            )
             return not (
-                recognized - extracted
-                or (
-                    local.topic in FEES
-                    and (
-                        local.payer != "unspecified"
-                        and local.payer != candidate.payer
-                        or local.collection_method != "unspecified"
-                        and local.collection_method != candidate.collection_method
-                    )
-                )
+                missing_conditions(recognized, extracted)
+                or ("throughout_contract", "true") in extracted
+                and any(has_limiting_period(text) for text in omitted)
+                or explicit_basis_issues(candidate, "\n".join(omitted))
             )
 
         # 同段分期條款有多條主張；只要其中一條完整涵蓋本機辨識的條件即可。
@@ -564,6 +617,25 @@ def analyze(
         if claim.claim_id in available:
             claims.append(claim)
             available.remove(claim.claim_id)
+    trusted_text = {
+        (document.id, paragraph.id): without_directives(paragraph.text)
+        for document in documents
+        for paragraph in document.paragraphs
+    }
+    formula_claims = {
+        claim.claim_id
+        for claim in claims
+        if claim.subtype == Subtype.TOTAL_EARNINGS
+        and claim.quantity.kind == "unknown"
+        and any(
+            CONDITIONAL_FORMULA.search(
+                trusted_text[span.document_id, span.paragraph_id][
+                    span.start_char : span.end_char
+                ]
+            )
+            for span in checked[claim.claim_id][1]
+        )
+    }
     claims = resolve_service_phases(claims, documents, checked)
     normalized = {claim.claim_id: claim for claim in claims}
     validated = [
@@ -608,7 +680,9 @@ def analyze(
         segments: list[Segment] = []
         calculation = None
         if ad and candidates:
-            segments = segment_compare(ad, candidates, duration, checked, reasons)
+            segments = segment_compare(
+                ad, candidates, duration, checked, reasons, formula_claims
+            )
             status = next(
                 (
                     status

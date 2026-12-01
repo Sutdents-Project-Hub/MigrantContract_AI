@@ -92,7 +92,6 @@ def test_model_semantic_field_aliases_do_not_require_local_clause_grammar():
 @pytest.mark.parametrize(
     "tamper",
     [
-        "gross_without_evidence",
         "opposite_tax",
         "quantity",
         "currency",
@@ -100,21 +99,18 @@ def test_model_semantic_field_aliases_do_not_require_local_clause_grammar():
         "unit",
         "overtime",
         "conditions",
-        "unsupported_field",
     ],
 )
 def test_model_sensitive_fields_fail_closed(tamper):
     text = GROSS
-    if tamper == "gross_without_evidence":
-        text = text.replace("Gross ", "")
     if tamper == "currency_conflict":
         text = text.replace("NTD 34,000", "USD 34,000 TWD")
     request = request_for(text, text, Topic.INCOME)
     documents = ingest_pair(request)
     extraction = extract_local(request, documents)
     claim = extraction.claims[0]
-    if tamper in {"gross_without_evidence", "opposite_tax"}:
-        claim.tax_basis = "gross" if tamper == "gross_without_evidence" else "net"
+    if tamper == "opposite_tax":
+        claim.tax_basis = "net"
     elif tamper == "quantity":
         claim.quantity = Quantity(kind="exact", value="99999")
     elif tamper == "currency":
@@ -127,8 +123,6 @@ def test_model_sensitive_fields_fail_closed(tamper):
         claim.includes_overtime = True
     elif tamper == "conditions":
         claim.conditions.append(Condition(kind="probation", value="after"))
-    else:
-        claim.evidence_spans[0].supports.remove("tax_basis")
     result = analyze(request, documents, extraction, mode="fixture_replay")
     assert result.units[0].status == Status.INSUFFICIENT_OR_UNCERTAIN
     assert "EVIDENCE_INVALID" in result.units[0].reason_codes

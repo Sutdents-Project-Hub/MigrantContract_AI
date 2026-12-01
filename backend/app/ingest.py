@@ -3,6 +3,7 @@ import re
 from typing import Literal
 
 from .models import CompareRequest, Document, DocumentInput, Paragraph
+from .text_rules import without_directives
 
 TEXT_LINES = re.compile(r"[^\r\n]+")
 UNREADABLE = re.compile(r"[□�▯]|\d(?:[oO?？]|[\d,]*[?？])[\d,oO?？]*")
@@ -56,6 +57,7 @@ def ingest_pair(request: CompareRequest) -> list[Document]:
 def incomplete_document(document: Document) -> bool:
     if document.missing_attachment:
         return True
-    has_reference = OMITTED_ATTACHMENT.search(document.text)
-    has_attachment = any(ATTACHMENT_PRESENT.match(p.text) for p in document.paragraphs)
+    sources = [without_directives(p.text) for p in document.paragraphs]
+    has_reference = OMITTED_ATTACHMENT.search("\n".join(sources))
+    has_attachment = any(ATTACHMENT_PRESENT.match(text) for text in sources)
     return bool(has_reference and not has_attachment)
