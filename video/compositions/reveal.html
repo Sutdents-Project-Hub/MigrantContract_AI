@@ -14,19 +14,19 @@
 .stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
 .step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
-.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
-.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+.step b { line-height: 1.2; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; line-height: 1.25; font-weight: 700; color: #1B1D22; white-space: nowrap; }
 /* variety caption cards */
 .vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
-.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.2; padding: 16px 28px; border: 4px solid #1B1D22; border-radius: 16px;
   box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
 .vcard.blue .in { background: #2547B8; color: #fff; }
 .vcard.amber .in { background: #FFB547; color: #1B1D22; }
 .vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
-.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+.vcard small { display: block; line-height: 1.3; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
 /* demo stage */
 #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+.window { position: absolute; left: 120px; top: 60px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
   box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
 .window video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
@@ -39,12 +39,12 @@
 </style>
 <div id="root" data-composition-id="reveal" data-width="1920" data-height="1080">
 
-<div id="rv-head" class="abs" style="left:0;right:0;top:110px;text-align:center">
+<div id="rv-head" class="abs" style="left:0;right:0;top:120px;text-align:center">
   <div style="display:inline-flex;align-items:center;gap:22px"><svg width="76" height="76" viewBox="0 0 32 32" fill="none"><path d="M20 6H7a2 2 0 0 0-2 2v15m7-13h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Zm-1 8h9" stroke="#2547B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="serif" style="font-size:78px;font-weight:700">跨國移工合約比對助手</span></div>
   <div style="font-size:40px;font-weight:600;color:#4A4F59;margin-top:20px">逐項比對 · 附上原文 · 整理該問的問題</div>
 </div>
-<div id="rv-shot" data-hold="true" class="abs" style="left:280px;top:400px;width:1360px;height:765px;border-radius:18px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.08),0 30px 80px rgba(27,29,34,.22);border:1px solid rgba(27,29,34,.1)">
-  <img src="assets/sources/home-zh.png" style="width:100%;display:block">
+<div id="rv-shot" data-hold="true" class="abs" style="left:280px;top:400px;width:1360px;height:765px;border-radius:15px;transform-origin:0 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.08),0 30px 80px rgba(27,29,34,.22);border:1px solid rgba(27,29,34,.1)">
+  <img src="assets/sources/home-en.png" style="width:100%;height:100%;object-fit:cover;display:block">
 </div>
 </div>
 <script>
@@ -74,8 +74,8 @@ function mark(sel, a, b) {
 
 tl.fromTo("#rv-head", { opacity: 0, y: 20, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, 0.05);
 tl.fromTo("#rv-shot", { opacity: 0, y: 260 }, { opacity: 1, y: 0, duration: 1.1, ease: "expo.out" }, 0.5);
-tl.to("#rv-shot", { y: -360, scale: 1.25, duration: 1.2, ease: "power3.in" }, 5.8);
-tl.to("#rv-head", { opacity: 0, y: -60, duration: 0.6, ease: "power3.in" }, 5.9);
+tl.to("#rv-shot", { x: -160, y: -340, scale: 1.2352941176470589, duration: 1.0, ease: "power2.inOut" }, 5.98);
+tl.to("#rv-head", { opacity: 0, y: -40, filter: "blur(6px)", duration: 0.5, ease: "power3.in" }, 5.8);
 
 tl.set({}, {}, 7);
 window.__timelines["reveal"] = tl;

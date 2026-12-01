@@ -23,19 +23,19 @@ const CSS = `
 .stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
 .step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
-.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
-.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+.step b { line-height: 1.2; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; line-height: 1.25; font-weight: 700; color: #1B1D22; white-space: nowrap; }
 /* variety caption cards */
 .vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
-.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.2; padding: 16px 28px; border: 4px solid #1B1D22; border-radius: 16px;
   box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
 .vcard.blue .in { background: #2547B8; color: #fff; }
 .vcard.amber .in { background: #FFB547; color: #1B1D22; }
 .vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
-.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+.vcard small { display: block; line-height: 1.3; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
 /* demo stage */
 #cam { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; transform-origin: 0 0; }
-.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+.window { position: absolute; left: 120px; top: 60px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
   box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
 .window video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .marks { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; pointer-events: none; }
@@ -108,7 +108,7 @@ const vcardHtml = (id, x, y, text, cls = "", small = "") =>
   `<div id="${id}" class="vcard ${cls}" style="left:${x}px;top:${y}px"><div class="in">${text}${small ? `<small>${small}</small>` : ""}</div></div>`;
 
 // ---------- demo scene builder ----------
-const STAGE = { x: 120, y: 36, k: 1680 / 1920 };
+const STAGE = { x: 120, y: 60, k: 1680 / 1920 };
 const toStage = (px, py) => [STAGE.x + px * STAGE.k, STAGE.y + py * STAGE.k];
 function camState(cx, cy, s) {
   const [sx, sy] = toStage(cx, cy);
@@ -133,14 +133,19 @@ function demoScene(id, name, rate, spec) {
       prev = st;
     }
     // marks (stage coords from page rects)
+    const stillUntil = (t0) => { const e = r.events.find((e) => (e.type === "scroll-start" || e.type === "click") && e.t > t0 + 0.15); return e ? e.t - 0.08 : r.duration; };
     const marks = (spec.marks || []).map((m, i) => {
+      m.end = Math.min(m.end, stillUntil(m.t));
       const [x, y] = toStage(m.rect[0], m.rect[1]);
       const color = m.color || "#2547B8";
       tw.push(`mark("#${id}-mk${i}", ${T(m.t)}, ${T(m.end)});`);
       return `<path id="${id}-mk${i}" d="${markerPath(x, y, m.rect[2] * STAGE.k, m.rect[3] * STAGE.k, i + 3)}" stroke="${color}" stroke-width="${m.w || 6}" opacity="0"/>`;
     });
+    if (!spec.matchIn) tw.push(`tl.fromTo("#${id}-win", { opacity: 0, y: 40, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "expo.out" }, 0);`);
+    tw.push(`tl.to("#${id}-win", { opacity: 0, y: -30, scale: 0.96, filter: "blur(6px)", duration: 0.4, ease: "power3.in" }, ${fmt(dur - 0.42)});`);
+    if (!spec.matchIn) addSfx(abs, "whoosh-short.mp3", 0.32);
     const steps = spec.steps.map((s, i) => { tw.push(`step("#${id}-st${i}", ${T(s[0])}, ${T(s[1])});`); return s[3] === "plain" ? plainStepHtml(`${id}-st${i}`, s[2]) : stepHtml(`${id}-st${i}`, s[3], s[2]); });
-    const cards = (spec.cards || []).map((c, i) => { tw.push(`vcard("#${id}-vc${i}", ${T(c.t)}, ${T(c.end)}, ${c.rot ?? -2});`); addSfx(abs + T(c.t) + 0.05, "pop.mp3", 0.45); return vcardHtml(`${id}-vc${i}`, c.x, c.y, c.text, c.cls, c.small); });
+    const cards = (spec.cards || []).map((c, i) => { c.end = Math.min(c.end, Math.max(stillUntil(c.t), c.t + 1.6)); tw.push(`vcard("#${id}-vc${i}", ${T(c.t)}, ${T(c.end)}, ${c.rot ?? -2});`); addSfx(abs + T(c.t) + 0.05, "pop.mp3", 0.45); return vcardHtml(`${id}-vc${i}`, c.x, c.y, c.text, c.cls, c.small); });
     // sounds from the recording
     for (const e of r.events) {
       const at = abs + T(e.t);
@@ -156,7 +161,7 @@ function demoScene(id, name, rate, spec) {
 <style>${CSS}</style>
 <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
   <div id="${id}-cam" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;transform-origin:0 0">
-    <div class="window">
+    <div id="${id}-win" class="window">
       <video id="${id}-video" class="clip" data-start="0" data-duration="${dur}" data-playback-rate="${rate}" data-track-index="0" muted playsinline src="assets/recordings/${name}.mp4"></video>
     </div>
     <svg class="marks" viewBox="0 0 ${W} ${H}">${marks.join("")}</svg>
@@ -228,17 +233,18 @@ tl.to("#in-title", { opacity: 0, filter: "blur(8px)", duration: 0.3, ease: "powe
 
 // 2. Context: official number with its source page
 staticScene("context", 9, `
-<div id="cx-num" data-hold="true" class="abs" style="left:150px;top:250px;width:760px">
+<div id="cx-num" data-hold="true" class="abs" style="left:150px;top:230px;width:760px">
   <div style="font-size:34px;font-weight:700;color:#4A4F59">臺灣移工總人數</div>
   <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span id="cx-n" class="serif" style="font-size:230px;font-weight:700;line-height:1;color:#2547B8">87</span><span class="serif" style="font-size:96px;font-weight:700">萬+</span></div>
   <div style="font-size:34px;font-weight:600;margin-top:18px;color:#1B1D22">截至 2026 年 1 月，創歷史新高</div>
   <div style="font-size:28px;color:#646A75;margin-top:26px;line-height:1.5">資料來源：政府資料開放平臺<br>〈移工人數創新高！115年產業與社福移工統計資料公開〉2026-03-25</div>
 </div>
-<div id="cx-shot" class="abs paper-card" style="left:990px;top:150px;width:800px;height:640px;overflow:hidden;padding:0">
+<div id="cx-shot" class="abs paper-card" style="left:990px;top:170px;width:800px;height:600px;overflow:hidden;padding:0">
   <img src="assets/sources/datagov-32041.png" style="position:absolute;left:-240px;top:-170px;width:1280px">
-  <svg class="marks" viewBox="0 0 800 640" style="width:800px;height:640px"><path id="cx-mk" d="${markerPath(176, 285, 600, 110, 5)}" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(rgba(255,255,255,0),#fff 85%)"></div>
+  <svg class="marks" viewBox="0 0 800 640" style="position:absolute;left:0;top:0;width:800px;height:640px"><path id="cx-mk" d="${markerPath(176, 285, 600, 110, 5)}" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
 </div>
-<div id="cx-line" class="abs" style="left:0;right:0;top:860px;text-align:center;opacity:0">
+<div id="cx-line" class="abs" style="left:0;right:0;top:850px;text-align:center;opacity:0">
   <span style="font-size:46px;font-weight:800">應徵看英文訊息，簽約拿中文契約</span>
 </div>`,
 `
@@ -252,18 +258,18 @@ tl.to(["#cx-num", "#cx-shot", "#cx-line"], { opacity: 0, filter: "blur(6px)", du
 
 // 3. Problem: the worked example
 staticScene("problem", 15, `
-<div id="pb-a" class="abs paper-card" style="left:130px;top:190px;width:800px;height:420px;padding:44px">
+<div id="pb-a" class="abs paper-card" style="left:130px;top:250px;width:800px;height:420px;padding:44px">
   <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">招募訊息（英文）</div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A01</span><div>Base pay: NTD 35,000 / month.</div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A02</span><div><span id="pb-ha" class="hl-run">Free accommodation<br><span class="key"><b>throughout the contract</b><i id="pb-r1" class="ring"></i></span>.</span></div></div>
 </div>
-<div id="pb-c" class="abs paper-card" style="left:990px;top:190px;width:800px;height:420px;padding:44px">
+<div id="pb-c" class="abs paper-card" style="left:990px;top:250px;width:800px;height:420px;padding:44px">
   <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">契約（中文）</div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C01</span><div>每月基本工資新臺幣35,000元。</div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C02</span><div><span id="pb-hc1" class="hl-run">前三個月住宿免費。</span></div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C03</span><div><span id="pb-hc2" class="hl-run"><span class="key"><b>第四個月起</b><i id="pb-r2" class="ring"></i></span>住宿費每月扣2,000元。</span></div></div>
 </div>
-<div id="pb-neq" class="abs serif" style="left:910px;top:330px;width:100px;text-align:center;font-size:110px;font-weight:700;color:#924500;opacity:0">≠</div>
+<div id="pb-neq" class="abs serif" style="left:910px;top:390px;width:100px;text-align:center;font-size:110px;font-weight:700;color:#924500;opacity:0">≠</div>
 ${plainStepHtml("pb-s0", "英文寫：住宿「全期免費」")}
 ${plainStepHtml("pb-s1", "中文契約：第 4 個月起每月扣 2,000 元")}
 ${plainStepHtml("pb-s2", "每一句都看得懂，差異卻藏在條件裡")}
@@ -287,22 +293,23 @@ tl.to("#pb-q", { opacity: 0, filter: "blur(8px)", duration: 0.3, ease: "power2.i
 
 // 4. Reveal: the product
 staticScene("reveal", 7, `
-<div id="rv-head" class="abs" style="left:0;right:0;top:110px;text-align:center">
+<div id="rv-head" class="abs" style="left:0;right:0;top:120px;text-align:center">
   <div style="display:inline-flex;align-items:center;gap:22px">${LOGO(76)}<span class="serif" style="font-size:78px;font-weight:700">跨國移工合約比對助手</span></div>
   <div style="font-size:40px;font-weight:600;color:#4A4F59;margin-top:20px">逐項比對 · 附上原文 · 整理該問的問題</div>
 </div>
-<div id="rv-shot" data-hold="true" class="abs" style="left:280px;top:400px;width:1360px;height:765px;border-radius:18px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.08),0 30px 80px rgba(27,29,34,.22);border:1px solid rgba(27,29,34,.1)">
-  <img src="assets/sources/home-zh.png" style="width:100%;display:block">
+<div id="rv-shot" data-hold="true" class="abs" style="left:280px;top:400px;width:1360px;height:765px;border-radius:15px;transform-origin:0 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.08),0 30px 80px rgba(27,29,34,.22);border:1px solid rgba(27,29,34,.1)">
+  <img src="assets/sources/home-en.png" style="width:100%;height:100%;object-fit:cover;display:block">
 </div>`,
 `
 tl.fromTo("#rv-head", { opacity: 0, y: 20, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, 0.05);
 tl.fromTo("#rv-shot", { opacity: 0, y: 260 }, { opacity: 1, y: 0, duration: 1.1, ease: "expo.out" }, 0.5);
-tl.to("#rv-shot", { y: -360, scale: 1.25, duration: 1.2, ease: "power3.in" }, 5.8);
-tl.to("#rv-head", { opacity: 0, y: -60, duration: 0.6, ease: "power3.in" }, 5.9);
-`, [[0.0, "impact-bass-1.mp3", 0.55], [0.5, "whoosh.mp3", 0.4], [5.8, "whoosh-cinematic.mp3", 0.35]]);
+tl.to("#rv-shot", { x: -160, y: -340, scale: ${1680 / 1360}, duration: 1.0, ease: "power2.inOut" }, 5.98);
+tl.to("#rv-head", { opacity: 0, y: -40, filter: "blur(6px)", duration: 0.5, ease: "power3.in" }, 5.8);
+`, [[0.0, "impact-bass-1.mp3", 0.55], [0.5, "whoosh.mp3", 0.4], [5.9, "whoosh.mp3", 0.35]]);
 
 // 5. Demo: phased case
 demoScene("phased", "phased", 1.0, {
+  matchIn: true,
   cam: [
     { t: 1.7, cx: 1700, cy: 120, s: 1.7, d: 0.7 },
     { t: 2.7, s: 1, d: 0.6 },
@@ -336,7 +343,7 @@ demoScene("phased", "phased", 1.0, {
   ],
   cards: [
     { t: 1.9, end: 4.0, x: 1180, y: 300, text: "中／英介面一鍵切換", cls: "blue", rot: 2 },
-    { t: 16.9, end: 20.6, x: 1130, y: 600, text: "第 4 個月起", small: "每月扣 2,000 元，和招募說的不一樣", cls: "amber", rot: -2 },
+    { t: 16.9, end: 20.6, x: 1130, y: 600, text: "第 4 個月起", small: "每月扣 2,000 元", cls: "amber", rot: -2 },
     { t: 22.4, end: 24.4, x: 150, y: 720, text: "原文螢光標記，一眼對照", rot: -2 },
     { t: 26.6, end: 28.2, x: 980, y: 420, text: "雙語清單帶著走", cls: "blue", rot: 2 },
   ],
@@ -344,9 +351,9 @@ demoScene("phased", "phased", 1.0, {
 
 // 6. The five states: one bar that grows
 staticScene("states", 10, `
-<div id="ss-title" data-hold="true" class="abs serif" style="left:150px;top:150px;font-size:72px;font-weight:700">每一項，都落在<span class="hl">五種結果</span>之一</div>
-<div id="ss-sub" class="abs" style="left:150px;top:262px;font-size:34px;color:#4A4F59;font-weight:600">顏色＋圖示＋文字，不只靠顏色辨識</div>
-<div class="abs" style="left:150px;top:400px;width:1620px;height:44px;display:flex;gap:6px">
+<div id="ss-title" data-hold="true" class="abs serif" style="left:150px;top:290px;font-size:72px;font-weight:700">每一項，都落在<span class="hl">五種結果</span>之一</div>
+<div id="ss-sub" class="abs" style="left:150px;top:402px;font-size:34px;color:#4A4F59;font-weight:600">顏色＋圖示＋文字，不只靠顏色辨識</div>
+<div class="abs" style="left:150px;top:530px;width:1620px;height:44px;display:flex;gap:6px">
   <div id="ss-b0" style="flex:1;background:#1E5A8A;border-radius:22px 0 0 22px;transform-origin:0 50%"></div>
   <div id="ss-b1" style="flex:1;background:#924500;transform-origin:0 50%"></div>
   <div id="ss-b2" style="flex:1;background:#6A3F96;transform-origin:0 50%"></div>
@@ -354,7 +361,7 @@ staticScene("states", 10, `
   <div id="ss-b4" style="flex:1;background:#A12A2A;border-radius:0 22px 22px 0;transform-origin:0 50%"></div>
 </div>
 ${[["一致", "同一基礎下<br>數值與條件相符", "#1E5A8A", "#E6F0F8"], ["可比差異", "可以直接相比<br>算出差多少", "#924500", "#FDF0E1"], ["不可直接比較", "比較基礎不同<br>例如底薪 vs 總收入", "#6A3F96", "#F1EAF8"], ["僅單邊載明", "只有一份文件<br>提到這一項", "#454A54", "#ECECEF"], ["資訊不足", "缺附件或看不清<br>請再確認", "#A12A2A", "#FBEAEA"]]
-  .map(([n, d, c, bg], i) => `<div id="ss-l${i}" class="abs" style="left:${150 + i * 328}px;top:480px;width:300px;opacity:0">
+  .map(([n, d, c, bg], i) => `<div id="ss-l${i}" class="abs" style="left:${150 + i * 328}px;top:610px;width:300px;opacity:0">
   <div style="width:2px;height:40px;background:${c};margin-left:24px"></div>
   <div style="display:inline-block;font-size:34px;font-weight:800;color:${c};background:${bg};border-radius:12px;padding:8px 18px;margin-top:8px">${n}</div>
   <div style="font-size:30px;line-height:1.55;color:#1B1D22;margin-top:16px;font-weight:600;white-space:nowrap">${d}</div></div>`).join("\n")}`,
@@ -406,14 +413,14 @@ demoScene("safety", "defensive", 1.1, {
   cam: [
     { t: 2.9, cx: 1500, cy: 830, s: 1.5, d: 0.8 },
     { t: 3.6, s: 1, d: 0.5 },
-    { t: 4.6, cx: 560, cy: 480, s: 1.8, d: 0.9 },
+    { t: 4.0, cx: 560, cy: 480, s: 1.8, d: 0.8 },
     { t: 6.9, s: 1, d: 0.5 },
     { t: 7.6, cx: 1600, cy: 790, s: 1.6, d: 0.7 },
     { t: 8.6, s: 1, d: 0.5 },
     { t: 12.6, cx: 960, cy: 300, s: 1.35, d: 0.9 },
   ],
   marks: [
-    { t: 4.8, end: 6.9, rect: [160, 455, 760, 50], color: "#A12A2A" },
+    { t: 4.05, end: 6.9, rect: [160, 455, 760, 50], color: "#A12A2A" },
     { t: 12.9, end: 14.1, rect: [1690, 176, 130, 38], color: "#924500", w: 5 },
   ],
   steps: [
@@ -422,7 +429,7 @@ demoScene("safety", "defensive", 1.1, {
     [8.5, 14.1, "結果照常依證據判斷，不受影響", "plain"],
   ],
   cards: [
-    { t: 4.6, end: 7.2, x: 1080, y: 250, text: "藏在文件裡的指令", cls: "red", rot: 2 },
+    { t: 3.9, end: 7.2, x: 1080, y: 250, text: "藏在文件裡的指令", cls: "red", rot: 2 },
     { t: 12.0, end: 14.1, x: 1120, y: 560, text: "沒有被騙成「一致」", cls: "blue", rot: -2 },
   ],
 });
@@ -436,15 +443,18 @@ const NODES = [
   ["五種結果", "附上原文引文<br>與該問的問題", "#FFE58A", "#1B1D22"],
 ];
 staticScene("arch", 14, `
-<div id="ar-title" class="abs serif" style="left:150px;top:120px;font-size:70px;font-weight:700"><span class="hl">AI 負責讀懂</span>，規則負責把關</div>
-${NODES.map(([t, d, bg, c], i) => `<div id="ar-n${i}" class="abs" style="left:${110 + i * 348}px;top:330px;width:300px;height:330px;border-radius:20px;background:${bg};border:2px solid ${i === 1 ? "#2547B8" : "rgba(27,29,34,.14)"};padding:30px 26px;opacity:0;box-shadow:0 12px 32px rgba(27,29,34,.08)">
-  <div class="mono" style="font-size:28px;color:#646A75">0${i + 1}</div>
-  <div style="font-size:42px;font-weight:800;color:${c};margin-top:10px">${t}</div>
-  <div style="font-size:28px;line-height:1.5;margin-top:16px;color:#1B1D22;font-weight:600">${d}</div></div>`).join("\n")}
-${[0, 1, 2, 3].map((i) => `<div id="ar-a${i}" class="abs" style="left:${410 + i * 348}px;top:470px;width:48px;text-align:center;font-size:44px;color:#646A75;opacity:0">→</div>`).join("")}
-<div id="ar-branch" data-hold="true" class="abs" style="left:806px;top:700px;opacity:0;display:flex;align-items:center;gap:18px">
-  <div style="width:2px;height:70px;background:#A12A2A;margin-left:110px"></div>
-  <div style="font-size:34px;font-weight:800;color:#A12A2A;background:#FBEAEA;border-radius:14px;padding:14px 24px">驗證不過，就回答「資訊不足」，不硬下結論</div>
+<div id="ar-title" class="abs serif" style="left:110px;top:170px;font-size:70px;font-weight:700"><span class="hl">AI 負責讀懂</span>，規則負責把關</div>
+<div class="abs" style="left:110px;top:330px;width:1700px">
+  <div style="display:flex;align-items:stretch">
+  ${NODES.map(([t, d, bg, c], i) => `<div id="ar-n${i}" style="width:300px;flex:none;border-radius:20px;background:${bg};border:2px solid ${i === 1 ? "#2547B8" : "rgba(27,29,34,.14)"};padding:32px 26px 36px;opacity:0;box-shadow:0 12px 32px rgba(27,29,34,.08)">
+    <div class="mono" style="font-size:28px;line-height:1.2;color:#646A75">0${i + 1}</div>
+    <div style="font-size:42px;line-height:1.3;font-weight:800;color:${c};margin-top:10px">${t}</div>
+    <div style="font-size:28px;line-height:1.5;margin-top:16px;color:#1B1D22;font-weight:600">${d}</div></div>${i < 4 ? `<div id="ar-a${i}" style="width:48px;flex:none;display:flex;align-items:center;justify-content:center;font-size:44px;color:#646A75;opacity:0">→</div>` : ""}`).join("")}
+  </div>
+  <div id="ar-branch" data-hold="true" style="margin-left:846px;opacity:0;display:flex;align-items:center;gap:18px">
+    <div style="width:2px;height:64px;background:#A12A2A"></div>
+    <div style="font-size:34px;line-height:1.3;font-weight:800;color:#A12A2A;background:#FBEAEA;border-radius:14px;padding:14px 24px;margin-top:18px">驗證不過，就回答「資訊不足」，不硬下結論</div>
+  </div>
 </div>`,
 `
 tl.fromTo("#ar-title", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 0.1);
@@ -468,7 +478,7 @@ demoScene("replay", "replay", 1.0, {
     { t: 14.2, cx: 960, cy: 560, s: 1.2, d: 0.9 },
   ],
   marks: [
-    { t: 8.3, end: 9.4, rect: [98, 482, 520, 30], color: "#2547B8", w: 5 },
+    { t: 7.75, end: 9.4, rect: [98, 482, 520, 30], color: "#2547B8", w: 5 },
     { t: 14.5, end: 16.8, rect: [150, 418, 110, 44], color: "#924500" },
   ],
   steps: [
@@ -489,8 +499,8 @@ const BAR = (id, x, y, w, v, max, color, label) => `<div class="abs" style="left
 </div>`;
 const sets = [["v2 保留題", 5, [1, 1, 0]], ["v3 保留題", 8, [2, 2, 0]], ["v4 最終保留題", 8, [0, 0, 0]]];
 staticScene("results", 15, `
-<div id="rs-t1" class="abs serif" style="left:150px;top:110px;font-size:62px;font-weight:700">用沒看過的題目實測：<span class="hl">重大差異</span>被說成「一致」</div>
-<div id="rs-c1" data-hold="true" class="abs" style="left:150px;top:270px;width:1620px">
+<div id="rs-t1" class="abs serif" style="left:150px;top:200px;font-size:62px;font-weight:700">用沒看過的題目實測：<span class="hl">重大差異</span>被說成「一致」</div>
+<div id="rs-c1" data-hold="true" class="abs" style="left:150px;top:350px;width:1620px">
 ${sets.map(([n, tot, v], gi) => `<div class="abs" style="left:${gi * 560}px;top:0;width:500px">
   <div style="font-size:32px;font-weight:800;color:#1B1D22;margin-bottom:28px">${n}<span style="font-weight:600;color:#4A4F59;font-size:28px">（${tot} 個重大差異）</span></div>
   ${["V0 直接問", "V1 抽取後判斷", "本系統"].map((lab, i) => `<div style="height:84px;display:flex;align-items:center;gap:14px">
@@ -499,16 +509,16 @@ ${sets.map(([n, tot, v], gi) => `<div class="abs" style="left:${gi * 560}px;top:
     <div class="mono" style="width:90px;text-align:right;font-size:34px;font-weight:700;color:${v[i] ? "#1B1D22" : "#646A75"}">${v[i]}/${tot}</div></div>`).join("")}
 </div>`).join("")}
 </div>
-<div id="rs-k1" class="abs" style="left:150px;top:700px;font-size:40px;font-weight:800">本系統三組都是 0：每個「一致」都有逐字原文依據</div>
-<div id="rs-t2" class="abs serif" style="left:150px;top:110px;font-size:62px;font-weight:700;opacity:0">也看見代價：遇到新寫法常回答「<span class="hl">資訊不足</span>」</div>
-<div id="rs-c2" data-hold="true" class="abs" style="left:150px;top:260px;width:1620px;opacity:0">
+<div id="rs-k1" class="abs" style="left:150px;top:770px;font-size:40px;font-weight:800">本系統三組都是 0：每個「一致」都有逐字原文依據</div>
+<div id="rs-t2" class="abs serif" style="left:150px;top:200px;font-size:62px;font-weight:700;opacity:0">也看見代價：遇到新寫法常回答「<span class="hl">資訊不足</span>」</div>
+<div id="rs-c2" data-hold="true" class="abs" style="left:150px;top:340px;width:1620px;opacity:0">
   ${[["V0 直接問", 31], ["V1 抽取後判斷", 31], ["本系統", 17]].map(([lab, v], i) => `<div style="height:96px;display:flex;align-items:center;gap:20px">
     <div style="width:230px;font-size:32px;font-weight:${i === 2 ? 800 : 600};color:${i === 2 ? "#2547B8" : "#1B1D22"}">${lab}</div>
     <div style="width:1100px;height:32px;position:relative;border-left:2px solid #B9BCC4"><div class="rs-bar2" style="position:absolute;left:0;top:0;height:32px;width:${(v / 33) * 100}%;background:${i === 2 ? "#2547B8" : "#7D8B8F"};border-radius:0 6px 6px 0;transform-origin:0 50%"></div></div>
     <div class="mono" style="font-size:32px;font-weight:700">${v}/33</div></div>`).join("")}
   <div style="font-size:30px;color:#4A4F59;margin-top:10px;font-weight:600">v4 最終保留題：與參考答案相符的項目數（本系統另有 16 項回答「資訊不足」）</div>
 </div>
-<div id="rs-k2" class="abs" style="left:150px;top:700px;font-size:40px;font-weight:800">下一步：讓規則跟上更多寫法，並用人工核對的答案再驗證</div>
+<div id="rs-k2" class="abs" style="left:150px;top:780px;font-size:40px;font-weight:800">下一步：讓規則跟上更多寫法，並用人工核對的答案再驗證</div>
 <div class="abs" style="left:150px;top:960px;font-size:28px;color:#646A75">測試使用合成的虛構文件，參考答案尚未經人工核對，屬探索性結果</div>`,
 `
 tl.fromTo("#rs-t1", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 0.1);
@@ -541,7 +551,7 @@ tl.to("#ou-scope", { opacity: 0, filter: "blur(8px)", duration: 0.3, ease: "powe
 tl.fromTo("#ou-end", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 4.7);
 tl.fromTo("#ou-logo", { scale: 0.2, rotation: -20, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.7, ease: "back.out(1.8)" }, 4.7);
 tl.fromTo("#ou-end > div:not(#ou-logo)", { opacity: 0, y: 16, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.5, ease: "expo.out", stagger: 0.18 }, 5.1);
-`, [[4.7, "whoosh.mp3", 0.4], [5.1, "impact-bass-1.mp3", 0.4]]);
+`, [[4.7, "whoosh.mp3", 0.4]]);
 
 // ---------- write files ----------
 fs.mkdirSync("compositions", { recursive: true });
@@ -552,6 +562,9 @@ for (const s of scenes) {
   hosts.push(`<div id="${s.id}" data-composition-id="${s.id}" data-composition-src="compositions/${s.id}.html" data-start="${s.start}" data-duration="${s.duration}" data-track-index="1" data-track-kind="graphics" data-width="${W}" data-height="${H}"></div>`);
 }
 const total = fmt(clock);
+// the music ends on a downbeat ("button"); its hit lands with an impact
+const bedMeta = fs.existsSync("assets/audio/bed.json") ? JSON.parse(fs.readFileSync("assets/audio/bed.json", "utf8")) : null;
+if (bedMeta) addSfx(bedMeta.button, "impact-bass-1.mp3", 0.32);
 // sfx lanes: avoid overlaps per lane
 const lanes = [];
 const audioTags = sfx.sort((a, b) => a.t - b.t).map((s, i) => {
@@ -572,7 +585,7 @@ const index = `<!doctype html>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${W}" data-height="${H}">
 ${hosts.join("\n")}
-<audio id="bgm" class="clip" data-start="0" data-duration="${total}" data-track-index="3" data-volume="0.6" data-fade-in="0.6" data-fade-out="2.5" src="assets/audio/bed.mp3"></audio>
+<audio id="bgm" class="clip" data-start="0" data-duration="${total}" data-track-index="3" data-volume="0.6" src="assets/audio/bed.mp3"></audio>
 ${audioTags.join("\n")}
 </div>
 <script>

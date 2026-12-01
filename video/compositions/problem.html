@@ -14,19 +14,19 @@
 .stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
 .step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
-.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
-.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+.step b { line-height: 1.2; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; line-height: 1.25; font-weight: 700; color: #1B1D22; white-space: nowrap; }
 /* variety caption cards */
 .vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
-.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.2; padding: 16px 28px; border: 4px solid #1B1D22; border-radius: 16px;
   box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
 .vcard.blue .in { background: #2547B8; color: #fff; }
 .vcard.amber .in { background: #FFB547; color: #1B1D22; }
 .vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
-.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+.vcard small { display: block; line-height: 1.3; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
 /* demo stage */
 #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+.window { position: absolute; left: 120px; top: 60px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
   box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
 .window video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
@@ -39,18 +39,18 @@
 </style>
 <div id="root" data-composition-id="problem" data-width="1920" data-height="1080">
 
-<div id="pb-a" class="abs paper-card" style="left:130px;top:190px;width:800px;height:420px;padding:44px">
+<div id="pb-a" class="abs paper-card" style="left:130px;top:250px;width:800px;height:420px;padding:44px">
   <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">招募訊息（英文）</div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A01</span><div>Base pay: NTD 35,000 / month.</div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A02</span><div><span id="pb-ha" class="hl-run">Free accommodation<br><span class="key"><b>throughout the contract</b><i id="pb-r1" class="ring"></i></span>.</span></div></div>
 </div>
-<div id="pb-c" class="abs paper-card" style="left:990px;top:190px;width:800px;height:420px;padding:44px">
+<div id="pb-c" class="abs paper-card" style="left:990px;top:250px;width:800px;height:420px;padding:44px">
   <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">契約（中文）</div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C01</span><div>每月基本工資新臺幣35,000元。</div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C02</span><div><span id="pb-hc1" class="hl-run">前三個月住宿免費。</span></div></div>
   <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C03</span><div><span id="pb-hc2" class="hl-run"><span class="key"><b>第四個月起</b><i id="pb-r2" class="ring"></i></span>住宿費每月扣2,000元。</span></div></div>
 </div>
-<div id="pb-neq" class="abs serif" style="left:910px;top:330px;width:100px;text-align:center;font-size:110px;font-weight:700;color:#924500;opacity:0">≠</div>
+<div id="pb-neq" class="abs serif" style="left:910px;top:390px;width:100px;text-align:center;font-size:110px;font-weight:700;color:#924500;opacity:0">≠</div>
 <div class="stepwrap"><div id="pb-s0" class="step" style="padding-left:30px"><span>英文寫：住宿「全期免費」</span></div></div>
 <div class="stepwrap"><div id="pb-s1" class="step" style="padding-left:30px"><span>中文契約：第 4 個月起每月扣 2,000 元</span></div></div>
 <div class="stepwrap"><div id="pb-s2" class="step" style="padding-left:30px"><span>每一句都看得懂，差異卻藏在條件裡</span></div></div>

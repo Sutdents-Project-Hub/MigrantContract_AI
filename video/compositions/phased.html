@@ -14,19 +14,19 @@
 .stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
 .step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
-.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
-.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+.step b { line-height: 1.2; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; line-height: 1.25; font-weight: 700; color: #1B1D22; white-space: nowrap; }
 /* variety caption cards */
 .vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
-.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.2; padding: 16px 28px; border: 4px solid #1B1D22; border-radius: 16px;
   box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
 .vcard.blue .in { background: #2547B8; color: #fff; }
 .vcard.amber .in { background: #FFB547; color: #1B1D22; }
 .vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
-.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+.vcard small { display: block; line-height: 1.3; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
 /* demo stage */
 #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+.window { position: absolute; left: 120px; top: 60px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
   box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
 .window video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
@@ -39,10 +39,10 @@
 </style>
 <div id="root" data-composition-id="phased" data-width="1920" data-height="1080">
   <div id="phased-cam" style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
-    <div class="window">
+    <div id="phased-win" class="window">
       <video id="phased-video" class="clip" data-start="0" data-duration="28.386" data-playback-rate="1" data-track-index="0" muted playsinline src="assets/recordings/phased.mp4"></video>
     </div>
-    <svg class="marks" viewBox="0 0 1920 1080"><path id="phased-mk0" d="M581.0,741.1 C591.3,740.8 622.7,739.5 643.2,739.8 C663.6,740.2 684.7,741.4 703.7,743.3 C722.6,745.2 742.1,748.0 756.7,751.5 C771.4,755.0 784.3,759.7 791.4,764.3 C798.5,769.0 800.5,774.5 799.1,779.4 C797.7,784.3 791.3,789.3 782.8,793.8 C774.3,798.3 762.7,802.8 748.2,806.4 C733.8,810.0 715.6,813.5 696.2,815.5 C676.8,817.6 653.2,818.8 631.9,818.7 C610.5,818.6 587.7,817.2 568.2,815.1 C548.7,813.1 530.4,810.0 514.9,806.5 C499.5,803.1 485.1,798.9 475.4,794.4 C465.7,789.9 458.0,784.5 456.6,779.4 C455.2,774.3 459.1,768.6 466.9,763.8 C474.8,759.1 488.8,754.5 503.7,750.8 C518.7,747.1 537.4,744.0 556.7,741.7 C576.0,739.3 597.9,737.4 619.7,736.8 C641.4,736.2 675.9,737.7 687.2,737.9" stroke="#924500" stroke-width="6" opacity="0"/><path id="phased-mk1" d="M1199.6,463.9 C1215.0,463.7 1261.2,462.2 1292.1,462.3 C1323.0,462.5 1356.2,463.2 1385.0,464.9 C1413.7,466.5 1443.2,469.2 1464.4,472.3 C1485.6,475.4 1502.3,479.6 1512.1,483.7 C1521.9,487.7 1524.6,492.3 1523.2,496.5 C1521.7,500.8 1515.1,505.2 1503.5,509.1 C1491.8,513.1 1475.1,517.2 1453.2,520.4 C1431.4,523.5 1402.0,526.3 1372.3,528.0 C1342.6,529.6 1307.0,530.2 1275.0,530.1 C1243.0,529.9 1209.9,528.7 1180.3,527.1 C1150.7,525.5 1121.6,523.1 1097.4,520.3 C1073.3,517.4 1049.8,513.8 1035.4,509.8 C1021.0,505.9 1011.8,501.0 1011.0,496.6 C1010.2,492.2 1018.5,487.4 1030.7,483.3 C1042.8,479.2 1062.2,475.4 1083.8,472.1 C1105.5,468.8 1131.7,465.7 1160.4,463.6 C1189.2,461.4 1223.4,459.7 1256.3,459.2 C1289.2,458.8 1341.0,460.5 1358.0,460.8" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
+    <svg class="marks" viewBox="0 0 1920 1080"><path id="phased-mk0" d="M581.0,765.1 C591.3,764.8 622.7,763.5 643.2,763.8 C663.6,764.2 684.7,765.4 703.7,767.3 C722.6,769.2 742.1,772.0 756.7,775.5 C771.4,779.0 784.3,783.7 791.4,788.3 C798.5,793.0 800.5,798.5 799.1,803.4 C797.7,808.3 791.3,813.3 782.8,817.8 C774.3,822.3 762.7,826.8 748.2,830.4 C733.8,834.0 715.6,837.5 696.2,839.5 C676.8,841.6 653.2,842.8 631.9,842.7 C610.5,842.6 587.7,841.2 568.2,839.1 C548.7,837.1 530.4,834.0 514.9,830.5 C499.5,827.1 485.1,822.9 475.4,818.4 C465.7,813.9 458.0,808.5 456.6,803.4 C455.2,798.3 459.1,792.6 466.9,787.8 C474.8,783.1 488.8,778.5 503.7,774.8 C518.7,771.1 537.4,768.0 556.7,765.7 C576.0,763.3 597.9,761.4 619.7,760.8 C641.4,760.2 675.9,761.7 687.2,761.9" stroke="#924500" stroke-width="6" opacity="0"/><path id="phased-mk1" d="M1199.6,487.9 C1215.0,487.7 1261.2,486.2 1292.1,486.3 C1323.0,486.5 1356.2,487.2 1385.0,488.9 C1413.7,490.5 1443.2,493.2 1464.4,496.3 C1485.6,499.4 1502.3,503.6 1512.1,507.7 C1521.9,511.7 1524.6,516.3 1523.2,520.5 C1521.7,524.8 1515.1,529.2 1503.5,533.1 C1491.8,537.1 1475.1,541.2 1453.2,544.4 C1431.4,547.5 1402.0,550.3 1372.3,552.0 C1342.6,553.6 1307.0,554.2 1275.0,554.1 C1243.0,553.9 1209.9,552.7 1180.3,551.1 C1150.7,549.5 1121.6,547.1 1097.4,544.3 C1073.3,541.4 1049.8,537.8 1035.4,533.8 C1021.0,529.9 1011.8,525.0 1011.0,520.6 C1010.2,516.2 1018.5,511.4 1030.7,507.3 C1042.8,503.2 1062.2,499.4 1083.8,496.1 C1105.5,492.8 1131.7,489.7 1160.4,487.6 C1189.2,485.4 1223.4,483.7 1256.3,483.2 C1289.2,482.8 1341.0,484.5 1358.0,484.8" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
   </div>
   <div class="stepwrap"><div id="phased-st0" class="step"><b>STEP 1</b><span>選一個虛構案例，或貼上自己的文件</span></div></div>
   <div class="stepwrap"><div id="phased-st1" class="step"><b>STEP 2</b><span>先確認兩份原文與比對範圍</span></div></div>
@@ -51,7 +51,7 @@
   <div class="stepwrap"><div id="phased-st4" class="step"><b>STEP 5</b><span>每個結論都能回到原文</span></div></div>
   <div class="stepwrap"><div id="phased-st5" class="step"><b>STEP 6</b><span>下載雙語核對問題，簽約前帶著問</span></div></div>
   <div id="phased-vc0" class="vcard blue" style="left:1180px;top:300px"><div class="in">中／英介面一鍵切換</div></div>
-  <div id="phased-vc1" class="vcard amber" style="left:1130px;top:600px"><div class="in">第 4 個月起<small>每月扣 2,000 元，和招募說的不一樣</small></div></div>
+  <div id="phased-vc1" class="vcard amber" style="left:1130px;top:600px"><div class="in">第 4 個月起<small>每月扣 2,000 元</small></div></div>
   <div id="phased-vc2" class="vcard " style="left:150px;top:720px"><div class="in">原文螢光標記，一眼對照</div></div>
   <div id="phased-vc3" class="vcard blue" style="left:980px;top:420px"><div class="in">雙語清單帶著走</div></div>
 </div>
@@ -82,23 +82,24 @@ function mark(sel, a, b) {
 tl.set("#phased-cam", { x: 0, y: 0, scale: 1 }, 0);
 tl.to("#phased-cam", { x: -1344, y: 0, scale: 1.7, duration: 0.7, ease: "power2.inOut" }, 1);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.6, ease: "power2.inOut" }, 2.1);
-tl.to("#phased-cam", { x: -1056, y: -108.481, scale: 1.55, duration: 0.9, ease: "power2.inOut" }, 2.9);
-tl.to("#phased-cam", { x: -480, y: -511.5, scale: 1.5, duration: 0.9, ease: "power2.inOut" }, 4.2);
+tl.to("#phased-cam", { x: -1056, y: -145.681, scale: 1.55, duration: 0.9, ease: "power2.inOut" }, 2.9);
+tl.to("#phased-cam", { x: -480, y: -540, scale: 1.5, duration: 0.9, ease: "power2.inOut" }, 4.2);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power2.inOut" }, 5.9);
-tl.to("#phased-cam", { x: -172.8, y: -80.68, scale: 1.18, duration: 0.9, ease: "power2.inOut" }, 6.5);
-tl.to("#phased-cam", { x: -1152, y: -623.6, scale: 1.6, duration: 0.8, ease: "power2.inOut" }, 9.6);
+tl.to("#phased-cam", { x: -172.8, y: -109, scale: 1.18, duration: 0.9, ease: "power2.inOut" }, 6.5);
+tl.to("#phased-cam", { x: -1152, y: -648, scale: 1.6, duration: 0.8, ease: "power2.inOut" }, 9.6);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power2.inOut" }, 10.9);
-tl.to("#phased-cam", { x: -28.875, y: -46.069, scale: 1.35, duration: 0.8, ease: "power2.inOut" }, 11.8);
+tl.to("#phased-cam", { x: -28.875, y: -78.469, scale: 1.35, duration: 0.8, ease: "power2.inOut" }, 11.8);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.6, ease: "power2.inOut" }, 13.8);
-tl.to("#phased-cam", { x: -0.625, y: -400.325, scale: 1.45, duration: 0.9, ease: "power2.inOut" }, 15.6);
-tl.to("#phased-cam", { x: -532.5, y: -196.5, scale: 1.5, duration: 0.8, ease: "power2.inOut" }, 19);
+tl.to("#phased-cam", { x: -0.625, y: -435.125, scale: 1.45, duration: 0.9, ease: "power2.inOut" }, 15.6);
+tl.to("#phased-cam", { x: -532.5, y: -232.5, scale: 1.5, duration: 0.8, ease: "power2.inOut" }, 19);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power2.inOut" }, 20.3);
-tl.to("#phased-cam", { x: -1080, y: -301.6, scale: 1.6, duration: 0.9, ease: "power2.inOut" }, 21.5);
+tl.to("#phased-cam", { x: -1080, y: -340, scale: 1.6, duration: 0.9, ease: "power2.inOut" }, 21.5);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.6, ease: "power2.inOut" }, 23.6);
-tl.to("#phased-cam", { x: 0, y: -581.6, scale: 1.6, duration: 0.8, ease: "power2.inOut" }, 25.2);
+tl.to("#phased-cam", { x: 0, y: -620, scale: 1.6, duration: 0.8, ease: "power2.inOut" }, 25.2);
 tl.to("#phased-cam", { x: 0, y: 0, scale: 1, duration: 0.4, ease: "power2.inOut" }, 27.6);
 mark("#phased-mk0", 17, 19.6);
-mark("#phased-mk1", 22.6, 24.1);
+mark("#phased-mk1", 22.6, 24.068);
+tl.to("#phased-win", { opacity: 0, y: -30, scale: 0.96, filter: "blur(6px)", duration: 0.4, ease: "power3.in" }, 27.966);
 step("#phased-st0", 0.3, 5);
 step("#phased-st1", 5.3, 10.1);
 step("#phased-st2", 10.3, 14.3);
@@ -106,8 +107,8 @@ step("#phased-st3", 14.5, 19.7);
 step("#phased-st4", 19.9, 25.2);
 step("#phased-st5", 25.4, 28.3);
 vcard("#phased-vc0", 1.9, 4, 2);
-vcard("#phased-vc1", 16.9, 20.6, -2);
-vcard("#phased-vc2", 22.4, 24.4, -2);
+vcard("#phased-vc1", 16.9, 19.874, -2);
+vcard("#phased-vc2", 22.4, 24.068, -2);
 vcard("#phased-vc3", 26.6, 28.2, 2);
 tl.set({}, {}, 28.386);
 window.__timelines["phased"] = tl;

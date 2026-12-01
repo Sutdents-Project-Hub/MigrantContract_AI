@@ -14,19 +14,19 @@
 .stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
 .step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
   box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
-.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
-.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+.step b { line-height: 1.2; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; line-height: 1.25; font-weight: 700; color: #1B1D22; white-space: nowrap; }
 /* variety caption cards */
 .vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
-.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.2; padding: 16px 28px; border: 4px solid #1B1D22; border-radius: 16px;
   box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
 .vcard.blue .in { background: #2547B8; color: #fff; }
 .vcard.amber .in { background: #FFB547; color: #1B1D22; }
 .vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
-.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+.vcard small { display: block; line-height: 1.3; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
 /* demo stage */
 #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+.window { position: absolute; left: 120px; top: 60px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
   box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
 .window video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
@@ -39,17 +39,18 @@
 </style>
 <div id="root" data-composition-id="context" data-width="1920" data-height="1080">
 
-<div id="cx-num" data-hold="true" class="abs" style="left:150px;top:250px;width:760px">
+<div id="cx-num" data-hold="true" class="abs" style="left:150px;top:230px;width:760px">
   <div style="font-size:34px;font-weight:700;color:#4A4F59">臺灣移工總人數</div>
   <div style="display:flex;align-items:baseline;gap:12px;margin-top:6px"><span id="cx-n" class="serif" style="font-size:230px;font-weight:700;line-height:1;color:#2547B8">87</span><span class="serif" style="font-size:96px;font-weight:700">萬+</span></div>
   <div style="font-size:34px;font-weight:600;margin-top:18px;color:#1B1D22">截至 2026 年 1 月，創歷史新高</div>
   <div style="font-size:28px;color:#646A75;margin-top:26px;line-height:1.5">資料來源：政府資料開放平臺<br>〈移工人數創新高！115年產業與社福移工統計資料公開〉2026-03-25</div>
 </div>
-<div id="cx-shot" class="abs paper-card" style="left:990px;top:150px;width:800px;height:640px;overflow:hidden;padding:0">
+<div id="cx-shot" class="abs paper-card" style="left:990px;top:170px;width:800px;height:600px;overflow:hidden;padding:0">
   <img src="assets/sources/datagov-32041.png" style="position:absolute;left:-240px;top:-170px;width:1280px">
-  <svg class="marks" viewBox="0 0 800 640" style="width:800px;height:640px"><path id="cx-mk" d="M378.8,273.6 C398.8,272.8 458.2,268.7 498.4,268.9 C538.6,269.0 583.1,270.8 619.8,274.6 C656.6,278.3 692.5,284.7 718.8,291.5 C745.0,298.4 764.5,307.2 777.5,315.6 C790.6,324.1 797.1,333.5 796.9,342.5 C796.7,351.5 791.1,361.2 776.4,369.7 C761.7,378.2 737.8,387.0 708.4,393.4 C679.1,399.8 639.0,405.1 600.3,408.2 C561.5,411.4 517.2,412.5 476.0,412.4 C434.8,412.2 392.1,410.6 353.1,407.5 C314.2,404.3 273.8,399.8 242.4,393.7 C211.0,387.6 181.8,379.3 164.6,370.8 C147.5,362.2 139.5,351.9 139.5,342.6 C139.4,333.3 149.7,323.6 164.3,314.8 C178.9,306.1 200.2,297.5 227.0,290.3 C253.8,283.0 287.9,276.0 325.3,271.5 C362.8,267.0 409.1,263.8 451.8,263.2 C494.5,262.6 559.9,267.1 581.6,267.9" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(rgba(255,255,255,0),#fff 85%)"></div>
+  <svg class="marks" viewBox="0 0 800 640" style="position:absolute;left:0;top:0;width:800px;height:640px"><path id="cx-mk" d="M378.8,273.6 C398.8,272.8 458.2,268.7 498.4,268.9 C538.6,269.0 583.1,270.8 619.8,274.6 C656.6,278.3 692.5,284.7 718.8,291.5 C745.0,298.4 764.5,307.2 777.5,315.6 C790.6,324.1 797.1,333.5 796.9,342.5 C796.7,351.5 791.1,361.2 776.4,369.7 C761.7,378.2 737.8,387.0 708.4,393.4 C679.1,399.8 639.0,405.1 600.3,408.2 C561.5,411.4 517.2,412.5 476.0,412.4 C434.8,412.2 392.1,410.6 353.1,407.5 C314.2,404.3 273.8,399.8 242.4,393.7 C211.0,387.6 181.8,379.3 164.6,370.8 C147.5,362.2 139.5,351.9 139.5,342.6 C139.4,333.3 149.7,323.6 164.3,314.8 C178.9,306.1 200.2,297.5 227.0,290.3 C253.8,283.0 287.9,276.0 325.3,271.5 C362.8,267.0 409.1,263.8 451.8,263.2 C494.5,262.6 559.9,267.1 581.6,267.9" stroke="#2547B8" stroke-width="6" opacity="0"/></svg>
 </div>
-<div id="cx-line" class="abs" style="left:0;right:0;top:860px;text-align:center;opacity:0">
+<div id="cx-line" class="abs" style="left:0;right:0;top:850px;text-align:center;opacity:0">
   <span style="font-size:46px;font-weight:800">應徵看英文訊息，簽約拿中文契約</span>
 </div>
 </div>

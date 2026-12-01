@@ -16,3 +16,9 @@ QA:      每段文字 ≥ 28 px 且不出現 1–2 字單獨成行；圈選對�
 
 重建：`node tools/record-demo.cjs <工作台網址> assets/recordings`（需 Docker 版工作台）→ `python tools/gen-music.py facebook/musicgen-medium assets/audio/bed-raw.wav 190`
 → `node tools/build.mjs` → `npx hyperframes render`。音效來自 HyperFrames 內建 Pixabay 授權音效（assets/sfx/CREDITS.md）；字型為 OFL 授權的 Noto Sans/Serif TC。
+
+## 2026-12-01 修訂
+- 靜態頁內容垂直置中；架構圖方框改為依內容等高，內距一致。
+- 圈選與字卡在畫面捲動或點擊前自動結束，不再停在已移走的位置。
+- 產品截圖放大後與操作視窗完全重合（match cut）；操作段落加入視窗進出場與轉場音效。
+- 配樂改為整首連續生成（偵測到無聲段落即重生該段），不再剪接；以動態等化平衡段落音量；在 168.26 s 的拍點收尾，配合低音重擊與殘響自然結束，不用淡出。
