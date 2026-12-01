@@ -126,11 +126,25 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 切換本機後端到新封存：在 `backend/.env` 以 `MIGRANT_REPLAY_FILES` 列出三個封存檔的絕對路徑（`:` 分隔）並重啟；容器版在根目錄 `.env` 設定 `MIGRANT_CONTAINER_REPLAY_FILES=/run/private-eval/saved-ai-replay-standard-v2-20261130.json:/run/private-eval/saved-ai-replay-phased-v1-20261130.json:/run/private-eval/saved-ai-replay-defensive-v1-20261130.json`。
 
+## 2026-12-01 保留題評測（AI 執行，如實揭露）
+
+依更新後的 AGENTS.md，AI agent 直接執行了三組「規則沒看過」的保留題評測，每組凍結後只跑一次，參考答案是 AI 作者草稿，非人核。
+
+| 保留題 | 規則 | V0 | V1 | V2 本系統 | V2 技術拒答 | 重大差異誤判一致 V0／V1／V2 |
+|---|---|---:|---:|---:|---:|---|
+| v2 candidate | `p0.4` | 29/33 | 32/33 | 19/33 | 18 | 1/5／1/5／0/5 |
+| v3 candidate | `p0.5` | 28/32 | 28/32 | 9/32 | 25 | 2/8／2/8／0/8 |
+| v4 candidate（最終，未用於調規則） | `p0.6` | 31/33 | 31/33 | 17/33 | 16 | 0/8／0/8／0/8 |
+
+- **可以說的**：本系統在所有實跑中都沒有把重大差異說成「一致」，每個「一致」都有能回到原文的逐字引文；V0、V1 在 v2、v3 都曾誤判。
+- **必須一起說的**：遇到新寫法時本系統常退回資訊不足；在最終 v4 上 V0／V1 分數明顯較高且沒有誤判，本系統漏提醒 7/8 個重大差異（皆退回資訊不足）。不可宣稱本系統準確度優於直接問模型。
+- 建議說明書與簡報把它寫成「安全優先設計的取捨＋實證發現的泛化限制＋改進方向」，並附研究設計中的表格。詳細見[研究設計](research-evaluation.md#2026-12-01-保留題評測歷程ai-執行作者草稿參考)。
+
 ### 專案完成度與剩餘人工關卡（2026-11-30）
 
 工程面已完成：三案例真實模型離線回放、V0 對照、Docker 一鍵啟動（只開 127.0.0.1:3176）、axe 無障礙自動掃描無違規、試算表標註工具。剩下必須由人完成的，依影響排序：
 
-1. **人核 gold**：兩位能讀中英的隊員各自填 `backend/eval/annotations/private/v2-candidate-blind-20261130/for-A`、`for-B` 的試算表（33 題，估 2–3 小時），第三人逐題裁決。流程見[研究設計](research-evaluation.md#2026-11-30-試算表標註流程與新版盲表下一個人工關卡)。
+1. **人核 gold（選做）**：兩位能讀中英的隊員各自填 `backend/eval/annotations/private/v4-candidate-blind-20261201/for-A`、`for-B` 的試算表（v4 最終保留題 33 題，估 2–3 小時），第三人逐題裁決。流程見[研究設計](research-evaluation.md#2026-11-30-試算表標註流程與新版盲表下一個人工關卡)。
 2. **候選集正式執行**：gold 凍結後一次執行 V0/V1/V2，正式成績才可寫成研究結果，並由 `MIGRANT_EVAL_SUMMARY_FILE` 顯示在工作台。
 3. **學生實際貢獻與操作練習**：每位學生至少操作一個案例並講解五態、分期與 V0 對照。教學順序、預期結果、問答與貢獻紀錄模板見[學生教學手冊](student-guide.md)；dev 練習回合與回饋工具已備妥。給主辦的提問信草稿在 `private/competition/organizer-questions-draft.md`（未寄出）。
 4. **向主辦確認**高中職評分表與 AI 協助開發的界線。

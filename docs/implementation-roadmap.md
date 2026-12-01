@@ -152,3 +152,17 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 | 品質 | 後端 ruff、format、mypy、pytest 186 項通過。 |
 
 同步文件：README、研究設計、競賽展示、標註手冊（Codex）與本檔。
+
+## 14. 2026-12-01 Task F 條件證據泛化
+
+- 已驗證，分類為條件證據過度拒答的缺陷修正。AI Agent 從 `backend/` 以 `UV_OFFLINE=1 UV_NO_CACHE=1 uv run --frozen` 執行 `ruff check`、`ruff format --check`、`mypy app eval`、`pytest -q`，全數通過，pytest 為 329 項。
+- 以相同離線環境執行 `python -m eval.cli rescore-saved --dataset <資料集> --runs <封存> --split <分組> --output <報告>`。用 v2 dev、v2 candidate_test、v3 candidate_test 的既存抽取及作者草稿重評。報告位於本機忽略路徑 `backend/eval/runs/private/`，檔名為 `v2-p06-rescored-dev-20261201-scores.json`、`v2-p06-rescored-candidate-20261201-scores.json`、`v3-p06-rescored-candidate-20261201-scores.json`。
+- v3 一次保留集實跑後改列開發資料。定稿在三組的重大差異誤判一致均為 0，本次無新推論、人工標註或保留集驗證。規則、前後指標及限制見[比較引擎 A1d](comparison-engine.md#a1d-條件證據泛化2026-12-01規則版本-p06)。
+
+## 15. 2026-12-01 v4 最終保留題與交付驗收
+
+- **資料**：Codex（gpt-6.2-sol，xhigh）在不讀規則程式、v3 資料與既存 run 的條件下新增 `backend/eval/synthetic_v4.py`（`generate-draft --version v4`），10 組 41 題，dev R01–R02（8 題）、candidate_test R03–R10（33 題）；與 v2、v3、展示案例共用句子 0；`validate-data --verify-reproducible` 通過。
+- **凍結與實跑**：以 `p0.6` 凍結 `synthetic-draft-v4.20261201-p06.freeze.json`，candidate_test 以 `--reference author_draft` 一次 live 實跑（`gpt-6.2-sol`）。V0 31/33、V1 31/33、V2 17/33（技術拒答 16/33、重大差異漏報 7/8、誤判一致 0/8；V0／V1 誤判一致也是 0/8）。之後未再修改規則。[研究設計](research-evaluation.md#v4-最終保留題2026-12-01規則-p06一次性實跑)
+- **回歸**：7 個內建案例與 3 組 AI 回放在 HEAD（`p0.4`）與 `p0.6` 下的完整回應逐欄比對一致（僅 run_id、rules_version、耗時不同）。後端 ruff、format、mypy、pytest 329 項通過；Docker Compose 重建後容器規則為 `p0.6`，Playwright 對容器 34 項通過。
+- **標註表**：v2 舊空白表的凍結已失效，改產 v4 空白表 `backend/eval/annotations/private/v4-candidate-blind-20261201/`（33 題）與 `v4-dev-practice-20261201/`（8 題），已檢查不含作者草稿。
+
