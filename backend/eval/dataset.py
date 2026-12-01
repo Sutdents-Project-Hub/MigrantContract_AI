@@ -28,11 +28,18 @@ def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> list[str]:
+def validate_payload(
+    payload: dict[str, Any], *, expected_count: int | None = None
+) -> list[str]:
     errors: list[str] = []
     pairs = payload.get("pairs")
     if not isinstance(pairs, list):
         return ["pairs must be a list"]
+    generator = str(payload.get("generator"))
+    compact_roster = generator in {"synthetic-pairs-v3", "synthetic-pairs-v4"}
+    expected_splits = {"dev": 2 if compact_roster else 4, "candidate_test": 8}
+    if expected_count is None:
+        expected_count = sum(expected_splits.values())
     if len(pairs) != expected_count:
         errors.append(f"expected {expected_count} pairs, found {len(pairs)}")
     ids = [p.get("pair_id") for p in pairs]
@@ -41,7 +48,6 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
         errors.append("duplicate pair_id")
     if len(set(families)) != len(families):
         errors.append("duplicate family_id")
-    expected_splits = {"dev": 4, "candidate_test": 8}
     for split, count in expected_splits.items():
         if sum(p.get("split") == split for p in pairs) != count:
             errors.append(f"split {split} must contain {count} pairs")
@@ -77,9 +83,17 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
     if payload.get("schema_version") == 2:
         from .scoring import STATUSES, _citation_valid, _unit_kind
 
+        version = generator.removeprefix("synthetic-pairs-") if compact_roster else "v2"
+        min_units, max_units = (36, 44) if compact_roster else (48, 60)
+        min_tasks = 3 if compact_roster else 4
         references = payload.get("authoring_reference", {}).get("units", [])
-        if not isinstance(references, list) or not 48 <= len(references) <= 60:
-            errors.append("v2 requires 48-60 authored reference units")
+        if (
+            not isinstance(references, list)
+            or not min_units <= len(references) <= max_units
+        ):
+            errors.append(
+                f"{version} requires {min_units}-{max_units} authored reference units"
+            )
             references = []
         task_ids = [
             task.get("unit_id")
@@ -92,18 +106,24 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
             or len(set(ref_ids)) != len(ref_ids)
             or set(task_ids) != set(ref_ids)
         ):
-            errors.append("v2 reference/task roster must be unique and complete")
+            errors.append(
+                f"{version} reference/task roster must be unique and complete"
+            )
         pair_map = {pair["pair_id"]: pair for pair in pairs}
         for pair in pairs:
             if not 3 <= len(pair.get("selected_topics", [])) <= 5:
-                errors.append("v2 pair requires 3-5 selected topics")
-            if not 4 <= len(pair.get("annotation_tasks", [])) <= 5:
-                errors.append("v2 pair requires 4-5 authored task slots")
+                errors.append(f"{version} pair requires 3-5 selected topics")
+            if not min_tasks <= len(pair.get("annotation_tasks", [])) <= 5:
+                errors.append(
+                    f"{version} pair requires {min_tasks}-5 authored task slots"
+                )
             if {d.get("role") for d in pair.get("documents", [])} != {
                 "advertisement",
                 "contract",
             }:
-                errors.append("v2 requires explicit advertisement and contract sides")
+                errors.append(
+                    f"{version} requires explicit advertisement and contract sides"
+                )
         for unit in references:
             pair = pair_map.get(unit.get("pair_id"))
             if (
@@ -113,14 +133,14 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
                 or not unit.get("condition_key")
             ):
                 errors.append(
-                    "invalid v2 reference identity/status/importance/conditions"
+                    f"invalid {version} reference identity/status/importance/conditions"
                 )
                 continue
             if _unit_kind(unit, pair) != unit.get("alignment_kind") or any(
                 not _citation_valid(pair, span)
                 for span in unit.get("evidence_spans", [])
             ):
-                errors.append("v2 reference anchor/side/evidence invalid")
+                errors.append(f"{version} reference anchor/side/evidence invalid")
     if any(len(splits) > 1 for splits in by_family.values()):
         errors.append("source family leakage across splits")
     if any(len(splits) > 1 for splits in by_source.values()):
@@ -133,9 +153,12 @@ def validate_payload(payload: dict[str, Any], *, expected_count: int = 12) -> li
 
 
 def verify_reproducible(payload: dict[str, Any]) -> bool:
-    version = {"synthetic-pairs-v1": "v1", "synthetic-pairs-v2": "v2"}.get(
-        str(payload.get("generator"))
-    )
+    version = {
+        "synthetic-pairs-v1": "v1",
+        "synthetic-pairs-v2": "v2",
+        "synthetic-pairs-v3": "v3",
+        "synthetic-pairs-v4": "v4",
+    }.get(str(payload.get("generator")))
     if version is None:
         return False
     try:
@@ -259,6 +282,10 @@ def freeze(
         "backend/uv.lock",
         "docs/comparison-engine.md",
     ]
+    if payload.get("generator") == "synthetic-pairs-v3":
+        source_paths.append("backend/eval/synthetic_v3.py")
+    if payload.get("generator") == "synthetic-pairs-v4":
+        source_paths.append("backend/eval/synthetic_v4.py")
     if (repo_root / "backend/app/engine.py").is_file():
         source_paths.append("backend/app/engine.py")
     source_hashes = {

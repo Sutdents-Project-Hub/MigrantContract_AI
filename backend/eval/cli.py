@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     gen = sub.add_parser("generate-draft")
     gen.add_argument("--output", type=Path)
-    gen.add_argument("--version", choices=["v1", "v2"], default="v1")
+    gen.add_argument("--version", choices=["v1", "v2", "v3", "v4"], default="v1")
     gen.add_argument("--seed", type=int, default=20261127)
     val = sub.add_parser("validate-data")
     val.add_argument("--dataset", type=Path, default=DEFAULT_DATA)
@@ -102,6 +102,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="score a held-out candidate_test author_draft run against the author draft",
     )
+    rescore = sub.add_parser(
+        "rescore-saved", help="score saved extractions offline with current V2 rules"
+    )
+    rescore.add_argument("--dataset", type=Path, required=True)
+    rescore.add_argument("--runs", type=Path, required=True)
+    rescore.add_argument("--split", choices=["dev", "candidate_test"], required=True)
+    rescore.add_argument("--output", type=Path, required=True)
     rep = sub.add_parser("report")
     rep.add_argument("--scores", type=Path, required=True)
     rep.add_argument("--markdown", type=Path, required=True)
@@ -166,8 +173,11 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(
                     {
                         "pairs": len(payload["pairs"]),
-                        "dev": 4,
-                        "candidate_test": 8,
+                        "dev": sum(pair["split"] == "dev" for pair in payload["pairs"]),
+                        "candidate_test": sum(
+                            pair["split"] == "candidate_test"
+                            for pair in payload["pairs"]
+                        ),
                         "output": str(args.output),
                         "review_status": "synthetic_draft_not_gold",
                     },
@@ -236,6 +246,11 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"Captured {args.example} with {len(bundle['topics'])} topics and {len(bundle['direct_baseline']['judgment']['units'])} V0 rows."
             )
+            return 0
+        if args.command == "rescore-saved":
+            from .rescore import rescore_saved
+
+            print(rescore_saved(args.dataset, args.runs, args.split, args.output))
             return 0
         if args.command == "score":
             frozen, reason = verify_freeze(args.dataset, args.freeze)

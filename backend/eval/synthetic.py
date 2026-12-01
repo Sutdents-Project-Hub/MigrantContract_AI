@@ -146,8 +146,16 @@ def generated_payload(seed: int = 20261127, *, version: str = "v1") -> dict[str,
         from .synthetic_v2 import generated_v2
 
         return generated_v2(seed)
+    if version == "v3":
+        from .synthetic_v3 import generated_v3
+
+        return generated_v3(seed)
+    if version == "v4":
+        from .synthetic_v4 import generated_v4
+
+        return generated_v4(seed)
     if version != "v1":
-        raise ValueError("generator version must be v1 or v2")
+        raise ValueError("generator version must be v1, v2, v3 or v4")
     if seed != 20261127:
         raise ValueError("This frozen draft generator supports only seed 20261127")
     pairs = []
