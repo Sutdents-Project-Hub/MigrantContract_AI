@@ -1,0 +1,95 @@
+<template>
+<style>
+@font-face { font-family: "TC Sans"; src: url("assets/fonts/NotoSansTC.ttf") format("truetype"); font-weight: 100 900; }
+@font-face { font-family: "TC Serif"; src: url("assets/fonts/NotoSerifTC.ttf") format("truetype"); font-weight: 200 900; }
+#root { position: absolute; inset: 0; overflow: hidden; background: #F6F5F2; color: #1B1D22;
+  font-family: "TC Sans", "Inter", sans-serif; font-weight: 500; }
+.abs { position: absolute; }
+.serif { font-family: "TC Serif", serif; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.hl { background: linear-gradient(transparent 12%, #FFE58A 12%, #FFE58A 88%, transparent 88%); }
+.paper-card { background: #fff; border-radius: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 18px 48px rgba(27,29,34,.10); border: 1px solid rgba(27,29,34,.08); }
+.tab { display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 28px; color: #4A4F59; background: #EFEDE8; border-radius: 8px; padding: 4px 10px; margin-right: 16px; vertical-align: 4px; }
+/* step caption bar */
+.stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
+.step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
+  box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
+.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+/* variety caption cards */
+.vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+  box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
+.vcard.blue .in { background: #2547B8; color: #fff; }
+.vcard.amber .in { background: #FFB547; color: #1B1D22; }
+.vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
+.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+/* demo stage */
+#cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+  box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
+.window video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.marks path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.key { position: relative; display: inline-block; }
+.ring { position: absolute; left: -20px; right: -20px; top: -10px; bottom: -12px; border: 5px solid #924500; border-width: 5px 6px 4px 6px; border-radius: 50%; transform: rotate(-2deg); clip-path: inset(0 100% 0 0); pointer-events: none; }
+.row { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; }
+.row .tab { margin-right: 0; justify-self: start; }
+.scene-tag { position: absolute; left: 120px; top: 0; height: 36px; display: flex; align-items: center; gap: 10px; font-size: 20px; color: #646A75; font-weight: 600; }
+</style>
+<div id="root" data-composition-id="replay" data-width="1920" data-height="1080">
+  <div id="replay-cam" style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
+    <div class="window">
+      <video id="replay-video" class="clip" data-start="0" data-duration="16.8" data-playback-rate="1" data-track-index="0" muted playsinline src="assets/recordings/replay.mp4"></video>
+    </div>
+    <svg class="marks" viewBox="0 0 1920 1080"><path id="replay-mk0" d="M356.6,443.1 C372.2,443.0 419.5,441.9 450.3,442.2 C481.1,442.5 512.9,443.3 541.3,444.8 C569.8,446.3 599.2,448.3 621.3,451.0 C643.3,453.6 662.8,457.1 673.4,460.6 C684.1,464.1 687.2,468.2 685.1,471.9 C682.9,475.6 673.3,479.4 660.5,482.8 C647.8,486.2 630.2,489.5 608.4,492.2 C586.7,494.9 559.3,497.5 530.1,499.1 C500.9,500.6 465.4,501.5 433.2,501.5 C401.1,501.4 366.8,500.3 337.4,498.8 C308.1,497.3 280.5,494.9 257.2,492.3 C233.9,489.7 212.3,486.6 197.6,483.2 C183.0,479.8 171.5,475.8 169.3,472.0 C167.2,468.1 173.0,463.8 184.9,460.2 C196.7,456.6 217.8,453.2 240.3,450.4 C262.8,447.7 290.9,445.3 320.0,443.6 C349.1,441.8 382.1,440.4 414.9,439.9 C447.6,439.4 499.6,440.6 516.5,440.7" stroke="#2547B8" stroke-width="5" opacity="0"/><path id="replay-mk1" d="M278.6,387.9 C282.9,387.6 295.6,386.1 304.1,386.2 C312.6,386.4 321.7,387.1 329.6,388.9 C337.5,390.6 345.7,393.4 351.5,396.7 C357.3,400.0 362.0,404.5 364.6,408.7 C367.3,413.0 368.1,417.8 367.7,422.2 C367.3,426.7 365.5,431.3 362.3,435.5 C359.1,439.7 354.5,444.0 348.4,447.3 C342.4,450.6 334.3,453.6 326.1,455.3 C318.0,457.0 308.2,457.6 299.4,457.5 C290.6,457.3 281.5,456.1 273.3,454.4 C265.2,452.7 257.1,450.2 250.5,447.2 C243.8,444.2 237.4,440.3 233.4,436.2 C229.5,432.0 226.9,427.0 226.7,422.3 C226.5,417.7 228.8,412.6 232.1,408.3 C235.5,404.0 240.8,400.0 246.8,396.5 C252.7,393.0 259.9,389.8 267.8,387.5 C275.8,385.3 285.2,383.4 294.2,383.0 C303.3,382.5 317.5,384.4 322.2,384.6" stroke="#924500" stroke-width="6" opacity="0"/></svg>
+  </div>
+  <div class="stepwrap"><div id="replay-st0" class="step" style="padding-left:30px"><span>離線回放：真實模型的封存結果</span></div></div>
+  <div class="stepwrap"><div id="replay-st1" class="step" style="padding-left:30px"><span>同一個模型「直接問」vs 本系統</span></div></div>
+  <div class="stepwrap"><div id="replay-st2" class="step" style="padding-left:30px"><span>直接問說一致也說差異；本系統請你再確認</span></div></div>
+  <div id="replay-vc0" class="vcard blue" style="left:1000px;top:250px"><div class="in">gpt-6.2-sol</div></div>
+  <div id="replay-vc1" class="vcard amber" style="left:1360px;top:110px"><div class="in">結論不同<small>證據互相矛盾就不硬判</small></div></div>
+</div>
+<script>
+
+const tl = gsap.timeline({ paused: true });
+const S = (sel) => document.querySelector(sel);
+function step(sel, a, b) {
+  tl.fromTo(sel, { opacity: 0, y: 24, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, a);
+  tl.to(sel, { opacity: 0, y: -10, filter: "blur(6px)", duration: 0.22, ease: "power2.in" }, b - 0.22);
+  tl.set(sel, { opacity: 0 }, b);
+}
+function vcard(sel, a, b, rot) {
+  tl.fromTo(sel, { opacity: 0, scale: 0.35, rotation: rot - 8 }, { opacity: 1, scale: 1, rotation: rot, duration: 0.42, ease: "back.out(2.2)" }, a);
+  tl.to(sel, { opacity: 0, scale: 0.9, duration: 0.18, ease: "power2.in" }, b - 0.18);
+  tl.set(sel, { opacity: 0 }, b);
+}
+function ring(sel, a, b) {
+  tl.fromTo(sel, { clipPath: "inset(0 100% 0 0)", opacity: 1 }, { clipPath: "inset(0 0% 0 0)", duration: 0.55, ease: "power2.out" }, a);
+  tl.to(sel, { opacity: 0, duration: 0.25 }, b - 0.25);
+}
+function mark(sel, a, b) {
+  const p = S(sel); const len = p.getTotalLength();
+  tl.fromTo(sel, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 }, { strokeDashoffset: 0, duration: 0.55, ease: "power2.out" }, a);
+  tl.to(sel, { opacity: 0, duration: 0.25 }, b - 0.25);
+}
+
+tl.set("#replay-cam", { x: 0, y: 0, scale: 1 }, 0);
+tl.to("#replay-cam", { x: -138.75, y: -540, scale: 1.5, duration: 0.8, ease: "power2.inOut" }, 2.1);
+tl.to("#replay-cam", { x: 0, y: -486, scale: 1.45, duration: 0.6, ease: "power2.inOut" }, 3.8);
+tl.to("#replay-cam", { x: -960, y: -540, scale: 1.5, duration: 0.7, ease: "power2.inOut" }, 5.4);
+tl.to("#replay-cam", { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power2.inOut" }, 6.4);
+tl.to("#replay-cam", { x: -17.5, y: -260.487, scale: 1.7, duration: 0.8, ease: "power2.inOut" }, 7.2);
+tl.to("#replay-cam", { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power2.inOut" }, 8.9);
+tl.to("#replay-cam", { x: -192, y: -91.2, scale: 1.2, duration: 0.9, ease: "power2.inOut" }, 13.3);
+mark("#replay-mk0", 8.3, 9.4);
+mark("#replay-mk1", 14.5, 16.8);
+step("#replay-st0", 0.3, 6);
+step("#replay-st1", 6.1, 11.8);
+step("#replay-st2", 11.9, 16.8);
+vcard("#replay-vc0", 7.6, 9.6, 2);
+vcard("#replay-vc1", 13.9, 16.8, -2);
+tl.set({}, {}, 16.8);
+window.__timelines["replay"] = tl;
+</script>
+</template>

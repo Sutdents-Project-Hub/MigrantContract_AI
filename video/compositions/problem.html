@@ -1,0 +1,102 @@
+<template>
+<style>
+@font-face { font-family: "TC Sans"; src: url("assets/fonts/NotoSansTC.ttf") format("truetype"); font-weight: 100 900; }
+@font-face { font-family: "TC Serif"; src: url("assets/fonts/NotoSerifTC.ttf") format("truetype"); font-weight: 200 900; }
+#root { position: absolute; inset: 0; overflow: hidden; background: #F6F5F2; color: #1B1D22;
+  font-family: "TC Sans", "Inter", sans-serif; font-weight: 500; }
+.abs { position: absolute; }
+.serif { font-family: "TC Serif", serif; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.hl { background: linear-gradient(transparent 12%, #FFE58A 12%, #FFE58A 88%, transparent 88%); }
+.paper-card { background: #fff; border-radius: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 18px 48px rgba(27,29,34,.10); border: 1px solid rgba(27,29,34,.08); }
+.tab { display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 28px; color: #4A4F59; background: #EFEDE8; border-radius: 8px; padding: 4px 10px; margin-right: 16px; vertical-align: 4px; }
+/* step caption bar */
+.stepwrap { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; z-index: 50; }
+.step { display: inline-flex; align-items: center; gap: 20px; background: #fff; border-radius: 18px; padding: 16px 30px 16px 18px;
+  box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 40px rgba(27,29,34,.16); border: 1px solid rgba(27,29,34,.08); opacity: 0; }
+.step b { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px; color: #fff; background: #2547B8; border-radius: 10px; padding: 8px 14px; letter-spacing: .02em; }
+.step span { font-size: 38px; font-weight: 700; color: #1B1D22; white-space: nowrap; }
+/* variety caption cards */
+.vcard { position: absolute; z-index: 60; opacity: 0; transform-origin: 50% 50%; }
+.vcard .in { display: inline-block; font-weight: 900; font-size: 52px; line-height: 1.15; padding: 14px 26px 16px; border: 4px solid #1B1D22; border-radius: 16px;
+  box-shadow: 8px 8px 0 #1B1D22; white-space: nowrap; background: #FFE58A; color: #1B1D22; }
+.vcard.blue .in { background: #2547B8; color: #fff; }
+.vcard.amber .in { background: #FFB547; color: #1B1D22; }
+.vcard.red .in { background: #fff; color: #A12A2A; border-color: #A12A2A; box-shadow: 8px 8px 0 #A12A2A; }
+.vcard small { display: block; font-size: 30px; font-weight: 700; margin-top: 4px; opacity: .85; }
+/* demo stage */
+#cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.window { position: absolute; left: 120px; top: 36px; width: 1680px; height: 945px; border-radius: 18px; overflow: hidden; background: #F6F5F2;
+  box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 30px 80px rgba(27,29,34,.20); border: 1px solid rgba(27,29,34,.10); }
+.window video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.marks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.marks path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.key { position: relative; display: inline-block; }
+.ring { position: absolute; left: -20px; right: -20px; top: -10px; bottom: -12px; border: 5px solid #924500; border-width: 5px 6px 4px 6px; border-radius: 50%; transform: rotate(-2deg); clip-path: inset(0 100% 0 0); pointer-events: none; }
+.row { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; }
+.row .tab { margin-right: 0; justify-self: start; }
+.scene-tag { position: absolute; left: 120px; top: 0; height: 36px; display: flex; align-items: center; gap: 10px; font-size: 20px; color: #646A75; font-weight: 600; }
+</style>
+<div id="root" data-composition-id="problem" data-width="1920" data-height="1080">
+
+<div id="pb-a" class="abs paper-card" style="left:130px;top:190px;width:800px;height:420px;padding:44px">
+  <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">招募訊息（英文）</div>
+  <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A01</span><div>Base pay: NTD 35,000 / month.</div></div>
+  <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">A02</span><div><span id="pb-ha" class="hl-run">Free accommodation<br><span class="key"><b>throughout the contract</b><i id="pb-r1" class="ring"></i></span>.</span></div></div>
+</div>
+<div id="pb-c" class="abs paper-card" style="left:990px;top:190px;width:800px;height:420px;padding:44px">
+  <div style="font-size:30px;color:#646A75;font-weight:700;margin-bottom:22px">契約（中文）</div>
+  <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C01</span><div>每月基本工資新臺幣35,000元。</div></div>
+  <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C02</span><div><span id="pb-hc1" class="hl-run">前三個月住宿免費。</span></div></div>
+  <div class="row serif" style="font-size:38px;line-height:1.7"><span class="tab">C03</span><div><span id="pb-hc2" class="hl-run"><span class="key"><b>第四個月起</b><i id="pb-r2" class="ring"></i></span>住宿費每月扣2,000元。</span></div></div>
+</div>
+<div id="pb-neq" class="abs serif" style="left:910px;top:330px;width:100px;text-align:center;font-size:110px;font-weight:700;color:#924500;opacity:0">≠</div>
+<div class="stepwrap"><div id="pb-s0" class="step" style="padding-left:30px"><span>英文寫：住宿「全期免費」</span></div></div>
+<div class="stepwrap"><div id="pb-s1" class="step" style="padding-left:30px"><span>中文契約：第 4 個月起每月扣 2,000 元</span></div></div>
+<div class="stepwrap"><div id="pb-s2" class="step" style="padding-left:30px"><span>每一句都看得懂，差異卻藏在條件裡</span></div></div>
+<div id="pb-q" class="abs serif" style="left:0;right:0;top:430px;text-align:center;font-size:84px;font-weight:700;opacity:0">簽約前，誰來幫你<span class="hl">逐項核對</span>？</div>
+<style>.hl-run{background-image:linear-gradient(#FFE58A,#FFE58A);background-repeat:no-repeat;background-position:0 55%;background-size:0% 78%;} #pb-key-a,#pb-key-c{font-weight:700}</style>
+</div>
+<script>
+
+const tl = gsap.timeline({ paused: true });
+const S = (sel) => document.querySelector(sel);
+function step(sel, a, b) {
+  tl.fromTo(sel, { opacity: 0, y: 24, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, a);
+  tl.to(sel, { opacity: 0, y: -10, filter: "blur(6px)", duration: 0.22, ease: "power2.in" }, b - 0.22);
+  tl.set(sel, { opacity: 0 }, b);
+}
+function vcard(sel, a, b, rot) {
+  tl.fromTo(sel, { opacity: 0, scale: 0.35, rotation: rot - 8 }, { opacity: 1, scale: 1, rotation: rot, duration: 0.42, ease: "back.out(2.2)" }, a);
+  tl.to(sel, { opacity: 0, scale: 0.9, duration: 0.18, ease: "power2.in" }, b - 0.18);
+  tl.set(sel, { opacity: 0 }, b);
+}
+function ring(sel, a, b) {
+  tl.fromTo(sel, { clipPath: "inset(0 100% 0 0)", opacity: 1 }, { clipPath: "inset(0 0% 0 0)", duration: 0.55, ease: "power2.out" }, a);
+  tl.to(sel, { opacity: 0, duration: 0.25 }, b - 0.25);
+}
+function mark(sel, a, b) {
+  const p = S(sel); const len = p.getTotalLength();
+  tl.fromTo(sel, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 }, { strokeDashoffset: 0, duration: 0.55, ease: "power2.out" }, a);
+  tl.to(sel, { opacity: 0, duration: 0.25 }, b - 0.25);
+}
+
+
+tl.fromTo("#pb-a", { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.8, ease: "expo.out" }, 0.1);
+tl.fromTo("#pb-c", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.8, ease: "expo.out" }, 0.35);
+step("#pb-s0", 0.6, 3.6);
+tl.fromTo("#pb-ha", { backgroundSize: "0% 78%" }, { backgroundSize: "100% 78%", duration: 0.6, ease: "power2.out" }, 1.0);
+step("#pb-s1", 3.7, 6.9);
+tl.fromTo("#pb-hc1", { backgroundSize: "0% 78%" }, { backgroundSize: "100% 78%", duration: 0.5, ease: "power2.out" }, 4.0);
+tl.fromTo("#pb-hc2", { backgroundSize: "0% 78%" }, { backgroundSize: "100% 78%", duration: 0.6, ease: "power2.out" }, 4.6);
+step("#pb-s2", 7.0, 10.8);
+ring("#pb-r1", 7.4, 10.8); ring("#pb-r2", 7.8, 10.8);
+tl.fromTo("#pb-neq", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(2.2)" }, 8.3);
+tl.to(["#pb-a", "#pb-c", "#pb-neq"], { opacity: 0, y: -40, filter: "blur(8px)", duration: 0.45, ease: "power3.in" }, 10.8);
+tl.fromTo("#pb-q", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 11.4);
+tl.to("#pb-q", { opacity: 0, filter: "blur(8px)", duration: 0.3, ease: "power2.in" }, 14.6);
+
+tl.set({}, {}, 15);
+window.__timelines["problem"] = tl;
+</script>
+</template>

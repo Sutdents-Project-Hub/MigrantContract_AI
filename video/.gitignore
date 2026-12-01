@@ -1,0 +1,10 @@
+# Rendered films and large media are uploaded elsewhere (YouTube); regenerate them with the scripts in tools/.
+renders/
+*.mp4
+*.webm
+*.wav
+assets/recordings/
+assets/audio/
+assets/fonts/
+.hyperframes/
+node_modules/
