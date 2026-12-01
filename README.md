@@ -2,6 +2,10 @@
 
 **簽約前，核對承諾。** 比較臺灣製造業同一職缺的中英文招募文字和勞動契約。使用者可追查薪資、住宿費、伙食費、固定休息及帶薪特休的原文與條件，再下載問題清單。
 
+[![作品展示影片：跨國移工合約比對助手](video/thumbnail.png)](https://youtu.be/Lm1klkXPozM)
+
+2026 全國 AI 專題創意競賽・大會專題類・高中組・隊名「跨語先鋒」。作品展示影片（2:50）：<https://youtu.be/Lm1klkXPozM>。影片的原始檔、錄製與合成工具在 [`video/`](video/SPEC.md)。
+
 ## 本機操作
 
 需要 **Node.js 24 LTS、pnpm、Python 3.12 及 uv**。首次安裝會下載固定版本的依賴。
@@ -37,7 +41,7 @@ docker compose up -d --build
 
 開啟[本機工作台](http://127.0.0.1:3176)。只有 web 發布在 `127.0.0.1:3176`，backend 留在 Compose 內部網路。若有 `backend/.env` 會一併載入（例如 OpenAI 金鑰）；沒有也能用本機規則與範例。根目錄 `.env` 的 `MIGRANT_CONTAINER_REPLAY_FILES` 以 `:` 列出 `/run/private-eval/<檔名>`，對應唯讀掛載的 `private/eval/`，可同時提供多組離線回放。停止用 `docker compose down`。這是本機展示用容器，不是部署。
 
-即時 OpenAI 模式需使用本機金鑰與[啟用指令](backend/README.md#選用-openai)。帶學生走查案例、練習標註及錄製影片時，可依[隊伍排練順序](docs/competition.md#隊伍排練順序)操作。
+即時 OpenAI 模式需使用本機金鑰與[啟用指令](backend/README.md#選用-openai)。帶學生走查案例與練習標註時，可依[隊伍排練順序](docs/competition.md#隊伍排練順序)操作。
 
 ## 功能與邊界
 
@@ -55,8 +59,9 @@ docker compose up -d --build
 | [Web](web/README.md) | `web/src/`、`pnpm-lock.yaml` | Next.js 工作台、同源代理、Playwright |
 | [Backend](backend/README.md) | `backend/app/`、`uv.lock` | FastAPI、驗證、確定性比較、OpenAI adapter |
 | [研究工具](docs/research-evaluation.md) | `backend/eval/` | 生成草稿、雙盲標註匯出與裁決、封存、V0/V1/V2、計分與 SVG 報告 |
+| [作品影片](video/SPEC.md) | `video/` | HyperFrames 合成、工作台操作錄製、配樂與音效；成片不納入 Git |
 
-驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。2026-11-30 最新結果：後端 177 項 pytest；Playwright 34 項（含 axe 無障礙自動掃描），在本機正式建置與 Docker 容器各跑一次全過。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
+驗證命令與實際輸出見[工作包及證據紀錄](docs/implementation-roadmap.md)。2026-12-01 最新結果：後端 329 項 pytest；Playwright 46 項（含 axe 無障礙自動掃描與版面品質檢查），在本機與 Docker 正式建置各跑一次全過。研究草稿與技術試跑支援重現，正式三版主成績需經獨立雙語裁決後產生。實際模型、資料及研究限制見[研究設計](docs/research-evaluation.md)。
 
 ## 規格與交接
 

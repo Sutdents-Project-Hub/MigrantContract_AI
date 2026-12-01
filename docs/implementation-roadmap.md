@@ -166,3 +166,9 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 - **回歸**：7 個內建案例與 3 組 AI 回放在 HEAD（`p0.4`）與 `p0.6` 下的完整回應逐欄比對一致（僅 run_id、rules_version、耗時不同）。後端 ruff、format、mypy、pytest 329 項通過；Docker Compose 重建後容器規則為 `p0.6`，Playwright 對容器 34 項通過。
 - **標註表**：v2 舊空白表的凍結已失效，改產 v4 空白表 `backend/eval/annotations/private/v4-candidate-blind-20261201/`（33 題）與 `v4-dev-practice-20261201/`（8 題），已檢查不含作者草稿。
 
+## 16. 2026-12-01 工作台視覺改版與作品影片
+
+- **視覺改版**：依 ui-ux-pro-max 與 unslop 的方法重訂「紙本文件」設計方向（紙白、藍黑墨水強調色、螢光筆引文、條文編號），移除綠色。Codex（gpt-6.2-sol）實作、Claude Code 以瀏覽器驗收三輪。新增 `web/tests/layout-quality.spec.ts`；獨立版面稽核（7 畫面 × 中英 × 1440／1280／390）由 34 處降到 0 處。Playwright 46 項在本機與 Docker 正式建置皆通過。[介面規格](ux-spec.md#2026-12-01-視覺改版與版面品質關卡)
+- **作品影片**：`video/` 為 HyperFrames 專案（1920×1080、30 fps、170.4 秒）。`tools/record-demo.cjs` 以 2560×1440 擷取 Docker 版工作台的四段操作並記錄點擊、打字與焦點座標，驅動鏡頭縮放、圈選與音效；`tools/gen-music.py` 以本機 MusicGen 生成無人聲配樂（偵測無聲段落自動重生、拍點收尾）；`tools/build.mjs` 產生全部合成檔。背景數字引用政府資料開放平臺 2026-03-25〈移工人數創新高〉。`npx hyperframes check` 無錯誤，成片響度 −16.1 LUFS、峰值 −1.0 dBTP。成片上傳 YouTube（<https://youtu.be/Lm1klkXPozM>），mp4、錄影、配樂與字型不納入 Git。[影片 SPEC](../video/SPEC.md)
+- **送件**：作品說明書 PDF 與影片縮圖整理至忽略路徑 `private/competition/submission/`，縮圖另存 `video/thumbnail.png` 供 README 使用。
+
