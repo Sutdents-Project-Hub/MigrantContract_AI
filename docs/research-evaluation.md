@@ -161,7 +161,7 @@ uv run --frozen python -m eval.cli chart \
 
 ### 2026-11-30 試算表標註流程與新版盲表（下一個人工關卡）
 
-> **2026-12-01 更新**：本節的 v2 盲表綁定的凍結檔已因規則改到 `p0.6` 而失效。流程與指令不變，但請改用 v4 空白表 `backend/eval/annotations/private/v4-candidate-blind-20261201/`（33 題）與 `v4-dev-practice-20261201/`（8 題），資料集 `synthetic-draft-v4.json`，凍結 `synthetic-draft-v4.20261201-p06.freeze.json`。
+> **2026-12-01 更新**：本節的 v2 盲表綁定的凍結檔已因規則改到 `p0.6` 而失效，未填寫的 v2 空白表（含 `a3-final`）已刪除，下列 v2 路徑僅作歷程紀錄。流程與指令不變，但請改用 v4 空白表 `backend/eval/annotations/private/v4-candidate-blind-20261201/`（33 題）與 `v4-dev-practice-20261201/`（8 題），資料集 `synthetic-draft-v4.json`，凍結 `synthetic-draft-v4.20261201-p06.freeze.json`。
 
 研究工具程式在 dev 實跑後有變更，舊凍結 `a3-final` 的原始碼雜湊已不相符，舊盲表 `v2-candidate-blind-a3-final-20261128/` 不再使用。以最終程式重新凍結 `backend/eval/data/raw/synthetic-draft-v2.20261130-final.freeze.json`，重新產生空白盲表，並先匯出試算表：
 
