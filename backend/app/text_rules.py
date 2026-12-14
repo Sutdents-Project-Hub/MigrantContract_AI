@@ -1,12 +1,12 @@
 import re
 import unicodedata
 from collections.abc import Iterable
+from decimal import Decimal
 
 from .models import DecimalText
 
 NUMBER_PATTERN = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 CHINESE_NUMBER = r"[零〇一二兩三四五六七八九十百千萬万億亿]+"
-COUNT_PATTERN = rf"(?:{NUMBER_PATTERN}|{CHINESE_NUMBER}|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 CHINESE_DIGITS = dict(
     zip("零〇一二兩三四五六七八九", (0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9), strict=True)
 )
@@ -30,6 +30,7 @@ ENGLISH_SMALL = (
     rf"(?:(?:{'|'.join(ENGLISH_TENS)})(?:[- ](?:{'|'.join(list(ENGLISH_DIGITS)[1:10])}))?"
     rf"|{'|'.join(ENGLISH_DIGITS)})"
 )
+COUNT_PATTERN = rf"(?:{NUMBER_PATTERN}|{CHINESE_NUMBER}|{ENGLISH_SMALL})"
 ENGLISH_GROUP = (
     rf"(?:(?:{'|'.join(list(ENGLISH_DIGITS)[1:10])}) hundred"
     rf"(?: (?:and )?{ENGLISH_SMALL})?|{ENGLISH_SMALL})"
@@ -61,20 +62,34 @@ ORDINAL = (
     rf"(?:[1-9]\d{{0,3}}(?:st|nd|rd|th)|(?:{'|'.join(ENGLISH_TENS)})[- ]"
     rf"(?:{'|'.join(list(ORDINAL_VALUES)[:9])})|{'|'.join(ORDINAL_VALUES)})\b"
 )
-CURRENCY = r"(?:NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
+CURRENCY = r"(?:(?:new )?taiwan dollars?|NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
 CURRENCY_MENTION = re.compile(rf"(?<![a-z]){CURRENCY}(?![a-z])", re.I)
 MONEY = re.compile(
-    rf"(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\d/A-Za-z]|[.,]\d)"
-    rf"|(?<![\w.,+\-/−])(?P<suffix_amount>{NUMBER_PATTERN})\s*(?P<suffix_currency>{CURRENCY})(?![A-Za-z])",
+    rf"(?<![a-z])(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\dA-Za-z]|[.,]\d|/(?!month\b|week\b|day\b|year\b))"
+    rf"|(?<![a-z0-9_.,+\-/−])(?P<suffix_amount>{NUMBER_PATTERN}|{ENGLISH_NUMBER})\s*(?:元\s*)?(?P<suffix_currency>{CURRENCY})(?![A-Za-z])",
     re.I,
 )
 FREE = re.compile(
-    r"\bfree\b(?!\s+(?:to|time))|\b(?:at no charge|no (?:charge|cost|fee)|waived)\b"
-    r"|免費|免收|不收取|(?:無[需須]|不必)(?:支付|負擔)",
+    r"\bfree\b(?!\s+(?:to|time))|\b(?:at no charge|no (?:charge|cost|fee|payment|contribution)s?|waived)\b"
+    r"|\b(?:worker|employee)s? (?:pays? nothing|owe[s]? nothing|(?:need not|do(?:es)? not have to|(?:is|are) not required to) (?:pay|contribute))\b"
+    r"|\b(?:without (?:any )?(?:cost|charge|payment)|zero (?:cost|charge|fees?))\b|零費用|免繳|\bzero (?:new )?taiwan dollars?\b|\bnothing for (?:you|the worker|the employee) to pay\b"
+    r"|免費|免收|免付|不收取|(?:無[需須]|毋須|不必)(?:支付|負擔|分擔|繳納|繳交|付費)",
+    re.I,
+)
+# Full clause only. "not pay in full", "not pay ... directly" and time
+# limits cannot establish that a worker owes no fee.
+WORKER_WAIVER = re.compile(
+    r"(?:the )?(?:(?:worker|employee)s? (?:will not|shall not|won['’]t|do(?:es)? not)|you (?:will not|won['’]t|do not))"
+    r" pay any (?:dorm(?:itory)?|accommodation|housing|lodging|food|meal) (?:fees?|charges?)[.!]?",
     re.I,
 )
 NEGATED_FREE = re.compile(
-    r"\b(?:not|never) (?:free|waived|at no charge)|(?:not|never) (?:fully )?covered by (?:the )?employer|非免費|不免費|並非免費|不免收|並非無[需須]",
+    r"\b(?:not|never|only partly|partially) (?:fully |entirely )?(?:free|waived|zero|at no charge|covered by (?:the )?employer)"
+    r"|\bno (?:charge|cost|fee) (?:is )?(?:specified|mentioned|stated|listed|disclosed)\b"
+    r"|(?:非|不|不是|部分|不代表|不等於|不表示|不意味著)\s*(?:免費|免收|免付|免繳|零費用|無[需須]|毋須|不必)"
+    r"|\b(?:does not|do not|never) (?:mean|imply) (?:it is |they are )?(?:free|no charge|zero cost)\b"
+    r"|(?:雇主|公司|甲方)(?:無[需須]|毋須|不必)"
+    r"|\b(?:employer|company) (?:need not|does not have to|is not required to) pay",
     re.I,
 )
 UNTRUSTED_DIRECTIVE = re.compile(
@@ -91,7 +106,7 @@ def free_in(text: str, *, explicit_only: bool = False) -> bool:
     if NEGATED_FREE.search(text):
         return False
     return (
-        bool(FREE.search(text))
+        bool(FREE.search(text) or WORKER_WAIVER.fullmatch(text.strip()))
         or not explicit_only
         and bool(
             re.search(r"covered by (?:the )?employer", text, re.I)
@@ -174,7 +189,13 @@ def parse_numeric_token(token: str) -> DecimalText | None:
 def ordinal_value(token: str) -> int | None:
     token = normalized(token)
     if re.fullmatch(r"[1-9]\d{0,3}(?:st|nd|rd|th)", token):
-        return int(token[:-2])
+        number = int(token[:-2])
+        suffix = (
+            "th"
+            if 11 <= number % 100 <= 13
+            else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+        )
+        return number if token.endswith(suffix) else None
     tens, sep, last = token.replace("-", " ").partition(" ")
     if sep and tens in ENGLISH_TENS and last in ORDINAL_VALUES:
         return ENGLISH_TENS[tens] + ORDINAL_VALUES[last]
@@ -182,6 +203,8 @@ def ordinal_value(token: str) -> int | None:
 
 
 def currency_code(raw: str) -> str:
+    if re.fullmatch(r"(?:new )?taiwan dollars?", normalized(raw)):
+        return "TWD"
     return {
         "nt$": "TWD",
         "ntd": "TWD",
@@ -199,7 +222,9 @@ def money_mentions(text: str) -> list[tuple[str, str]]:
         )
         for match in MONEY.finditer(normalized(text))
         if (
-            amount := parse_count(match.group("amount") or match.group("suffix_amount"))
+            amount := parse_numeric_token(
+                match.group("amount") or match.group("suffix_amount")
+            )
         )
         is not None
     ]
@@ -214,3 +239,29 @@ def numeric_mentions(parts: Iterable[str]) -> set[str]:
             if value is not None:
                 values.add(value)
     return values
+
+
+def monthly_installments(text: str) -> tuple[str, str] | None:
+    """Verify a two-part monthly charge, not two months or alternative prices."""
+    text = normalized(text)
+    if not re.search(
+        r"two (?:instal{1,2}ments|payments) (?:each|per) (?:calendar )?month|"
+        r"(?:兩|二|2)(?:期|筆)(?:皆|均)(?:抵|屬|計入)同一(?:個)?曆?月",
+        text,
+    ):
+        return None
+    if re.search(
+        r"或|另加|退|未繳|折|至多|至少|不得|不含|總額|上限|估計|免繳|分別為|\b(?:either|or|if|not|excluding|refund|up to|total|estimate|at least|discount|except|instead)\b",
+        text,
+    ):
+        return None
+    parts = money_mentions(text)
+    if len(parts) != 2 or parts[0][1] != parts[1][1]:
+        return None
+    if not (re.search(r"\band\b", text) or "再繳" in text or "再付" in text):
+        return None
+    amounts = [Decimal(value) for value, _ in parts]
+    total = sum(amounts, Decimal(0))
+    if min(amounts) <= 0 or total >= 10**14:
+        return None
+    return format(total, "f"), parts[0][1]

@@ -29,19 +29,29 @@ from .models import (
     Topic,
 )
 from .render import explain
+from .situations import (
+    different_rate_units,
+    different_shifts,
+    dorm_payer_conflict,
+    same_billing_context,
+    same_event,
+)
 from .text_rules import normalized, without_directives
 from .validation import (
+    conflicting_units,
+    expand_leave_window,
     explicit_basis_issues,
     has_limiting_period,
     missing_conditions,
     phase_fragments,
     probation_equivalents,
     probation_phases,
+    reconcile_evidence,
     review_issues,
     validate_extraction,
 )
 
-RULES_VERSION = "p0.6"
+RULES_VERSION = "p0.8.3"
 UNCERTAIN = Status.INSUFFICIENT_OR_UNCERTAIN
 INCOMPARABLE = Status.NOT_DIRECTLY_COMPARABLE
 DIFFERENCE = Status.COMPARABLE_DIFFERENCE
@@ -119,6 +129,8 @@ def comparable(
         return INCOMPARABLE, ["UNIT_MISMATCH"], None
     if ad.pay_basis != contract.pay_basis:
         return INCOMPARABLE, ["PAY_BASIS_MISMATCH"], None
+    if dorm_payer_conflict(ad, contract):
+        return DIFFERENCE, ["PAYER_DIFF"], None
     if any(
         claim.quantity.kind == "text"
         or (
@@ -151,22 +163,38 @@ def comparable(
         for item in contract.conditions
         if item.kind not in TEMPORAL
     }
-    if ad_context != contract_context or any(
-        kind in {"probation", "other"} or value == "unspecified"
-        for kind, value in ad_context | contract_context
+    if (
+        ad_context != contract_context
+        or ad.topic == Topic.FOOD
+        and different_shifts(ad, contract)
+        or any(
+            kind in {"probation", "other"} or value == "unspecified"
+            for kind, value in ad_context | contract_context
+        )
+        and not same_billing_context(ad, contract, ad_context)
     ):
         return INCOMPARABLE, ["CONDITION_MISMATCH"], None
     free = is_free(ad) or is_free(contract)
-    if not free and ad.unit == "money":
-        if not ad.currency or not contract.currency:
-            return UNCERTAIN, ["CURRENCY_UNKNOWN_OR_MISMATCH"], None
-        if ad.currency != contract.currency:
-            return INCOMPARABLE, ["CURRENCY_UNKNOWN_OR_MISMATCH"], None
-    if not free and (
-        ad.period.unit is None
-        or contract.period.unit is None
-        or ad.period.count is None
-        or contract.period.count is None
+    if (
+        ad.unit == "money"
+        and ad.currency
+        and contract.currency
+        and ad.currency != contract.currency
+    ):
+        return INCOMPARABLE, ["CURRENCY_UNKNOWN_OR_MISMATCH"], None
+    if not free and ad.unit == "money" and (not ad.currency or not contract.currency):
+        return UNCERTAIN, ["CURRENCY_UNKNOWN_OR_MISMATCH"], None
+    if not free and different_rate_units(ad, contract):
+        return INCOMPARABLE, ["PERIOD_MISMATCH"], None
+    if (
+        not free
+        and not same_event(ad, contract)
+        and (
+            ad.period.unit is None
+            or contract.period.unit is None
+            or ad.period.count is None
+            or contract.period.count is None
+        )
     ):
         return UNCERTAIN, ["VALUE_UNSPECIFIED"], None
     if (
@@ -188,7 +216,8 @@ def comparable(
         return INCOMPARABLE, ["PERIOD_MISMATCH"], None
     if ad.quantity.kind == "min" and contract.quantity.kind == "exact":
         if (
-            ad.modality != "guaranteed_min"
+            free
+            or ad.modality != "guaranteed_min"
             or contract.modality != "fixed"
             or (ad.quantity.lower is None or contract.quantity.value is None)
         ):
@@ -221,6 +250,8 @@ def comparable(
         if not free or (
             ad.currency
             and ad.currency == contract.currency
+            and ad.period.unit is not None
+            and ad.period.count is not None
             and ad.period == contract.period
         ):
             calculation = calculate(ad, contract, a, c, "subtract")
@@ -518,6 +549,8 @@ def context_issues(
             )
             return not (
                 missing_conditions(recognized, extracted)
+                or not phases
+                and conflicting_units(candidate, omitted)
                 or ("throughout_contract", "true") in extracted
                 and any(has_limiting_period(text) for text in omitted)
                 or explicit_basis_issues(candidate, "\n".join(omitted))
@@ -586,10 +619,16 @@ def analyze(
     prompt_version: str | None = None,
 ) -> CompareResponse:
     all_topics = set(request.topics)
+    sources = {doc.id: doc for doc in documents}
     extraction = extraction.model_copy(
         update={
             "claims": [
-                claim
+                expand_leave_window(
+                    reconcile_evidence(claim, sources[claim.document_id])
+                    if mode != "local"
+                    else claim,
+                    sources[claim.document_id],
+                )
                 for claim in extraction.claims
                 if claim.topic in all_topics
                 or claim.subtype == Subtype.COMBINED
@@ -712,7 +751,9 @@ def analyze(
             reasons = reasons or ["ONLY_ADVERTISEMENT" if ad else "ONLY_CONTRACT"]
         else:
             status, reasons = UNCERTAIN, reasons or ["BOTH_NOT_STATED"]
-        en, zh, questions_en, questions_zh = explain(topic, subtype, status, reasons)
+        en, zh, questions_en, questions_zh = explain(
+            topic, subtype, status, reasons, segments
+        )
         validated_ids = {claim.claim_id for claim in validated}
         units.append(
             ComparisonUnit(
@@ -764,6 +805,18 @@ def analyze(
             ):
                 continue
             candidates = related(ad, contracts)
+            # A service table can have several rows on both sides. Keep
+            # unrelated bounds out of the evidence and leave them unconsumed.
+            if ad.topic == Topic.ANNUAL_LEAVE and explicit_interval(ad):
+                lo, hi = interval(ad, duration)
+                relevant = [
+                    c
+                    for c in candidates
+                    if overlaps(interval(c, duration), lo)
+                    or overlaps((lo, hi), interval(c, duration)[0])
+                ]
+                if relevant:
+                    candidates = relevant
             consumed_contracts.update(claim.claim_id for claim in candidates)
             add(topic, ad, candidates)
     for claim in contracts:

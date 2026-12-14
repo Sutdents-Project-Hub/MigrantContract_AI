@@ -264,6 +264,8 @@ def freeze(
         "backend/app/models.py",
         "backend/app/ingest.py",
         "backend/app/local_extract.py",
+        "backend/app/leave_table.py",
+        "backend/app/situations.py",
         "backend/app/validation.py",
         "backend/app/text_rules.py",
         "backend/app/render.py",

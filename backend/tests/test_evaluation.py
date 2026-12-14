@@ -34,7 +34,10 @@ def test_freeze_detects_dataset_mutation(tmp_path) -> None:
         json.dumps(generated_payload(), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    freeze(dataset, frozen)
+    manifest = freeze(dataset, frozen)
+    assert {"backend/app/leave_table.py", "backend/app/situations.py"} <= set(
+        manifest["source_file_sha256"]
+    )
     assert verify_freeze(dataset, frozen) == (
         True,
         "freeze hashes and split manifest match",

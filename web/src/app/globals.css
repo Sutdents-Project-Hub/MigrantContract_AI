@@ -832,3 +832,29 @@ p.evaluation-panel { padding-block: 12px; }
   .evidence-grid, .source-doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary-bar, .status-pill, mark { print-color-adjust: exact; }
 }
+
+.result-tools { display: flex; gap: 8px; align-items: start; justify-content: space-between; }
+.result-tools details { flex: 1; min-width: 0; }
+.result-tools summary { padding-block: 10px; font-size: 14px; color: var(--secondary); }
+.result-tools button.text-button { min-height: 44px; }
+.next-question {
+  border-radius: var(--control-radius);
+  margin-bottom: 12px;
+  padding: 16px;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.next-question h2 { font: 600 20px/1.4 var(--serif); }
+.next-question p { margin-block: 6px; }
+.next-question button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+@media (min-width: 900px) {
+  .next-question { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; }
+  .next-question button { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+}
+@media print {
+  .result-tools, .next-question button { display: none; }
+}
+.finding-card:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.finding-card { scroll-margin-top: 5rem; }
+.result-summary summary { cursor: pointer; color: var(--secondary); }

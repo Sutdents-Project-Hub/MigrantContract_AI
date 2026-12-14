@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterable
 from typing import Literal
 
+from .leave_table import HEADING, read_band
 from .models import (
     Claim,
     CompareRequest,
@@ -23,6 +24,7 @@ from .text_rules import (
     RANGE_AMOUNT,
     free_in,
     money_mentions,
+    monthly_installments,
     normalized,
     ordinal_value,
     parse_count,
@@ -30,36 +32,43 @@ from .text_rules import (
     without_directives,
 )
 
+LODGING = r"(?:accommodation|dorm(?:itory)?|lodging|housing|room)"
+MEALS = r"(?:meals?|food|board)"
+JOINED = r"\s*(?:and|&|\+|/)\s*"
+ZH_LODGING = r"(?:住宿|宿舍|房租|房間)"
+ZH_MEALS = r"(?:伙食|膳食|餐食|餐飲|膳費|餐資|用膳|餐券|供餐|餐款|晚餐|午餐|早餐|早點|早[、和及與]午(?:兩|二)?餐|午[、和及與]晚(?:兩|二)?餐)"
+ZH_JOINED = r"(?:費)?(?:與|和|及|、|\+|/)"
 TOPIC_PATTERNS = (
     (
         Topic.ACCOMMODATION,
         Subtype.COMBINED,
-        r"餐宿|食宿|board and lodging|room and board|meals? and (?:housing|lodging)",
+        rf"餐宿|食宿|膳宿|(?:費用|費用合計)涵蓋(?:床位|住宿)(?:與|及)(?:早晚餐|三餐|伙食)|{ZH_LODGING}{ZH_JOINED}{ZH_MEALS}|{ZH_MEALS}{ZH_JOINED}{ZH_LODGING}"
+        rf"|\b(?:{LODGING}{JOINED}{MEALS}|{MEALS}{JOINED}{LODGING})\b",
     ),
     (
         Topic.ANNUAL_LEAVE,
         Subtype.LEAVE,
-        r"特別休假|特休|年假|annual leave|paid vacation",
+        r"特別休假|特休|年假|(?:有薪|帶薪)年休|annual[ -](?:paid )?leaves?\b|paid vacation|special leave in accordance with (?:the )?labor standards? act",
     ),
     (
         Topic.REGULAR_REST,
         Subtype.REST,
-        r"休息日|例假|固定休息|週休|(?:日|天)休息|day[s]? off|(?:weekly|regular|rest) (?:rest|days?)",
+        r"休息日|例假|排休(?=\s*[\d一二三四五六七八九十兩])|排定休息|固定排休|固定歇班|例行休息|固定(?:休息|休假|放假)|週休|(?:日|天)休(?:息|一|二|兩|\d)|固定休一整日|(?:輪期|週期|周期).{0,8}(?:休息|排休)|days? (?:off|of rest|away from work)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday) off|(?:weekly|regular|fixed|scheduled|rest) (?:rest|days?)",
     ),
     (
         Topic.ACCOMMODATION,
         Subtype.ACCOMMODATION,
-        r"住宿|宿舍|房租|accommodation|dorm(?:itory)?|lodging|housing",
+        rf"{ZH_LODGING}|床位費|租金|staff residence|staff flat|staff room|bed space|bed charge|residence office|for the bed\b|\bbunk\b|accommodation|dorm(?:itory)?|lodging|housing|\brent(?:al fee)?\b",
     ),
     (
         Topic.FOOD,
         Subtype.FOOD,
-        r"伙食|膳食|餐費|餐飲|(?:meal|food)(?:s| fee| charge| allowance)?\b",
+        rf"{ZH_MEALS}|餐費|\b(?:canteen|dinner|supper|breakfast|lunch)\b|(?:meal|food)(?:s| fee| charge| allowance)?\b",
     ),
     (
         Topic.INCOME,
         Subtype.BASE_SALARY,
-        r"基本(?:薪資|月薪|工資|薪|待遇)|底薪|\b(?:basic|base) (?:salary|pay|wage[s]?)\b",
+        r"基本(?:薪資|月薪|工資|薪|待遇)|底薪|本薪|\b(?:basic|base) (?:monthly )?(?:salary|pay|wages?)\b|\b(?:gross|net) base (?:for|of|is|:)",
     ),
     (
         Topic.INCOME,
@@ -86,12 +95,13 @@ CONDITION_ONLY = re.compile(
     re.I,
 )
 GROSS = re.compile(
-    r"稅前|扣除前(?:金額)?|扣款前|未扣(?:除|款)前|\bgross\b|before (?:tax|deductions)|pre-tax",
+    r"稅前|扣除前(?:金額)?|扣款前|未扣(?:除|款)前|扣(?:除|繳)?稅款?前|\bgross\b"
+    r"|(?:before|prior to) (?:any )?(?:tax(?:es)?|deductions|withholding)\b|pre[- ]tax\b",
     re.I,
 )
 NET = re.compile(
     r"稅後|到手|實領|\bnet (?:(?:monthly|base|basic) )*(?:pay|salary|income|earnings|wages?)\b"
-    r"|(?<=\d) net\b|net of (?:tax|deductions)|after (?:tax|deductions)|post-tax|take-home pay",
+    r"|(?<=\d) net\b|net of (?:tax|deductions)|after (?:any )?(?:tax|deductions|withholding)|post[- ]tax|take-home pay|扣(?:除|繳)?稅款?後",
     re.I,
 )
 INCL_OVERTIME = re.compile(
@@ -99,18 +109,18 @@ INCL_OVERTIME = re.compile(
     re.I,
 )
 EXCL_OVERTIME = re.compile(
-    r"不含加班|未含加班|加班(?:費)?另(?:行)?(?:計算|計付|計|支付)|excluding overtime"
+    r"不含加班|未含加班|加班(?:費)?另(?:行)?(?:計算|計付|計|支付)|另給加班費|(?:we |company )?pays? overtime separately|excluding ot\b|excluding overtime|exclusive of overtime|no overtime(?: pay)? (?:is )?included"
     r"|overtime(?: pay)? (?:is )?(?:paid separately|excluded|not included)"
     r"|(?:does not include|not including|without(?: any)?|with no) overtime",
     re.I,
 )
 DEDUCTION = re.compile(
-    r"(?:自|從|由).{0,8}(?:薪[資水]|工資).{0,5}(?:扣|減)|扣薪|deduct(?:ed|ion)? from (?:the |your )?(?:pay|salary|wages)"
-    r"|\b(?:salary|wage|payroll) deduction\b",
+    r"(?:自|從|由).{0,8}(?:薪[資水]|工資).{0,5}(?:扣|減)|扣薪|薪資代扣|\btakes? [^.;]{1,30} from your pay\b|deduct(?:ed|ion)? from (?:the |your )?(?:pay|salary|wages)"
+    r"|\b(?:salary|wage|payroll) deduction\b|comes? (?:off|out of) (?:that month.s |your )?wages|從月薪代扣",
     re.I,
 )
 SEPARATE = re.compile(
-    r"另(?:行|外)?(?:支付|繳付|付|繳)|(?:paid|billed|collected|pay) separately|separate payment",
+    r"另(?:行|外)?(?:支付|繳付|付|繳)|(?:paid|billed|collected|pay) separately|separate payment|standalone payment|pay(?:s)? [^.;]{1,55} separately\b",
     re.I,
 )
 # 「不自薪資扣除」等否定扣薪敘述不能當成扣薪證據。
@@ -126,9 +136,13 @@ def without_negated_deduction(text: str) -> str:
     return NEGATED_DEDUCTION.sub(" ", text)
 
 
+ZH_FULL_MONTH = r"(?:(?:完整|整|全)的?一?個?(?:工作|曆|受僱)?月(?:份)?|足月)"
+EN_FULL_MONTH = (
+    r"(?:full|whole|complete|entire)[ -](?:working |calendar |employment )?months?\b"
+)
 FULL_MONTH = re.compile(
-    r"(?:整(?:一)?(?:個)?(?:曆)?|全|完整(?:工作|曆|受僱)?)月(?:份)?|足月"
-    r"|\b(?:full|whole|complete) (?:working |calendar |employment )?months?\b",
+    rf"{ZH_FULL_MONTH}|\b{EN_FULL_MONTH}"
+    r"|\bcalendar month (?:worked|served) in full\b",
     re.I,
 )
 FULL_TERM = re.compile(
@@ -139,9 +153,10 @@ FULL_TERM = re.compile(
     re.I,
 )
 NEGATED_APPLICABILITY = re.compile(
-    rf"\b(?:not|never) (?:(?:applicable |valid |paid |charged )?for )?(?:a |the )?"
+    rf"\b(?:not|never) (?:(?:applicable |valid |paid |charged )?(?:for|per|each|every) )?(?:a |the )?"
     rf"(?:{FULL_MONTH.pattern}|{FULL_TERM.pattern})"
-    r"|(?:非|並非|不適用於)(?:全期|整(?:一)?曆?月|完整曆月)",
+    rf"|(?:非|不是|未滿|不足|不適用於)(?:全期|(?:一)?(?:個)?{ZH_FULL_MONTH})"
+    r"|\b(?:partial|incomplete) (?:calendar )?months?\b|不足月|未滿月",
     re.I,
 )
 TERM_EXPIRY = re.compile(
@@ -155,12 +170,22 @@ AFTER_PROBATION = re.compile(
     re.I,
 )
 ATTENDANCE_REQUIRED = re.compile(
-    r"全勤|(?<!不)(?<!無)(?:須|必須)(?:正常)?(?:出勤|到班)|\b(?:perfect|conditional on) attendance\b"
+    r"全勤|(?:須|必須)(?:正常)?(?:出勤|到班)|\b(?:perfect|full|conditional on) attendance\b"
+    r"|(?:所有|全部|每一?個?)(?:排定)?(?:工作日|班次)(?:均|都)?(?:出勤|到班)"
+    r"|\b(?:work|attend)(?:s|ed|ing)? (?:all|every) (?:scheduled )?(?:workdays?|shifts?)\b"
     r"|(?<!no )\battendance (?:is )?required\b",
     re.I,
 )
+NEGATED_ATTENDANCE = re.compile(
+    r"(?:不|無[須需]|毋須|未|非)(?:要求|限|必須|必|需|須)?(?:全勤|出勤|到班)"
+    r"|\b(?:regardless of|without|no|not contingent on) (?:perfect |full )?attendance\b"
+    r"|\battendance (?:is )?not required\b"
+    r"|\bnot (?:required to )?(?:work|attend) (?:all|every)\b",
+    re.I,
+)
 ATTENDANCE = re.compile(
-    rf"{ATTENDANCE_REQUIRED.pattern}|出勤|到班|上班日|\battendance\b"
+    rf"{ATTENDANCE_REQUIRED.pattern}|出勤|到班|上班日|實際工作日|有上班|\battendance\b"
+    r"|\b(?:workdays?|days? (?:actually )?(?:worked|on duty)|on duty|shifts? worked)\b"
     r"|\bon (?:each |any |the )?days? (?:actually )?(?:worked|attended|(?:you|they|workers?|employees?) work)\b"
     r"|\bon (?:a |the )day (?:you|they|(?:the )?(?:worker|employee)) works?\b",
     re.I,
@@ -179,16 +204,21 @@ VARIABLE_AVAILABILITY = re.compile(
 GUARANTEED_MIN = re.compile(
     r"至少|不低於|\bat least\b|guaranteed minimum|no less than", re.I
 )
-POSSIBLE_MAX = re.compile(r"最高|最多|可達|\bup to\b|may (?:reach|earn)|maximum", re.I)
+POSSIBLE_MAX = re.compile(
+    r"最高|最多|可達|上限|不得超過|不超過|\b(?:up to|not to exceed|no more than|capped at)\b|may (?:reach|earn)|maximum",
+    re.I,
+)
 ESTIMATE = re.compile(
-    r"(?:估計|約為|大約|約\s*(?=\d))|\b(?:estimated|approximately|around)\b", re.I
+    rf"(?:估計|約為|大約|約略|左右|約\s*(?={RANGE_AMOUNT}|新臺幣|nt\$))|\b(?:estimated|approximately|around|roughly|circa)\b|\babout\s+(?={RANGE_AMOUNT}|nt\$|twd)",
+    re.I,
 )
 CONDITIONAL_FORMULA = re.compile(
     r"依.{0,18}(?:計算|計給)|(?:depending|based) on|according to", re.I
 )
 EXCEPTION = re.compile(r"僅|只限|但|例外|except|\bonly\b|however", re.I)
 NONLOCAL_EXCEPTION = re.compile(
-    r"但書|另有約定|特殊情況|例外|except(?:ion)?|unless|subject to", re.I
+    r"但書|另有約定|特殊情況|例外|除外|除非|不適用|另有規定|except(?:ion)?|unless|subject to|however",
+    re.I,
 )
 OPEN_PERIOD_LIMIT = re.compile(
     r"\bapplies (?:only )?(?:during|until|before)\b|\bonly (?:during|until)\b"
@@ -199,44 +229,62 @@ OPEN_PERIOD_LIMIT = re.compile(
 UNKNOWN_FEE = re.compile(
     r"不收取|免收|免付|免費|未定|不詳|另議|to be (?:agreed|determined)", re.I
 )
+# Discard only explicit denials before finding positive recurrence evidence.
+NEGATED_PERIOD = re.compile(
+    r"(?:並非|不是|未指定|未保證|不按)(?:為|以|按)?\s*(?:每|逐)[^,，。;；]*"
+    r"|\bno (?:daily|weekly|monthly|annual|yearly) (?:conversion|equivalent|guarantee|minimum)\b"
+    r"|\b(?:daily|weekly|monthly|annual|yearly) conversion is not (?:implied|specified|guaranteed)\b"
+    r"|\bnot (?:specified |guaranteed |paid )?(?:(?:on an? |on a |on the )?(?:daily|weekly|monthly|annual|yearly)\b|(?:per|every|each)\s+[^,;.]+)",
+    re.I,
+)
+DAY_CYCLE = (
+    rf"(?:每\s*({COUNT_PATTERN})?\s*(?:日|天)"
+    rf"|({COUNT_PATTERN})\s*(?:日|天)(?:為一|一)?(?:輪期|週期|周期|循環)"
+    rf"|\b(?!(?:each|every) day (?:actually )?(?:worked|attended)\b)(?:per|each|every|(?<=rest days )within|(?<=days off )within)\s+(?:({COUNT_PATTERN})[\s-]+)?days?\b"
+    rf"|\b({COUNT_PATTERN})[- ]day (?:roster |work |rest )?(?:cycle|period|rotation|block|window)\b|按日(?:給付|計薪|計算|支付)|日薪|\bdaily\b)"
+)
 PERIOD_PATTERNS: tuple[
     tuple[Literal["day", "week", "month", "year", "contract"], str], ...
 ] = (
-    (
-        "day",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:日|天)|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})[\s-]+)?days?\b|\bdaily\b",
-    ),
+    ("day", DAY_CYCLE),
     (
         "week",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:週|周|星期)|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?weeks?\b|\bweekly\b",
+        rf"每\s*({COUNT_PATTERN})?\s*(?:(?:週|周)(?!期)|星期)|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?(?:roster |calendar )?weeks?\b|\bweekly\b",
     ),
     (
         "month",
-        rf"每\s*({COUNT_PATTERN})?\s*(?:個)?月|每\s*一?\s*(?:個)?完整(?:工作)?月|完整工作月|月薪|\b(?:per|each|every)\s+(?:(?:full(?: working)?|complete)\s+)?(?:({COUNT_PATTERN})\s+)?months?\b|\bmonthly\b",
+        rf"每\s*({COUNT_PATTERN})?\s*個?\s*(?:曆?月|{ZH_FULL_MONTH})"
+        rf"|(?:該月|當月)(?:由|向)|(?:按|以)(?:每)?(?:個)?(?:曆?月|{ZH_FULL_MONTH}(?!工作))|完整工作月|月薪|逐月|(?<![個\d一二三四五六七八九十])月(?:基本薪資|基本工資|底薪|本薪)"
+        rf"|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?(?:{EN_FULL_MONTH}|(?:calendar )?months?\b)"
+        rf"|\b(?:for )?(?:a|one) (?:{EN_FULL_MONTH}|calendar month\b)|\bmonthly\b|\beach of (?:your|the) first (?:[a-z-]+|\d+) (?:calendar )?months\b|(?:曆月|個月)對應之發薪各"
+        r"|/\s*month\b|(?<=\d) a month\b|(?<=twd) a month\b|\bfor that month\b|\bthat month.s wages\b",
     ),
     (
         "year",
-        rf"每\s*({COUNT_PATTERN})?\s*年|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?years?\b|\byearly\b",
+        rf"每\s*({COUNT_PATTERN})?\s*年|\b(?:per|each|every)\s+(?:({COUNT_PATTERN})\s+)?years?\b|\byearly\b|\bannually\b",
     ),
 )
-ZH_SERVICE_MONTH = r"(?:個)?(?:服務|在職|受僱)?月"
-EN_SERVICE_MONTH = r"(?:(?:service|employment) )?months?"
+ZH_SERVICE_MONTH = r"個?(?:服務|在職|受僱|到職|入職|任職|工作|曆)?月"
+EN_SERVICE_MONTH = r"(?:(?:service|employment|working|calendar) )?months?"
 TERM_END = re.compile(
     rf"(?:前|首)\s*({RANGE_AMOUNT})\s*{ZH_SERVICE_MONTH}|(?:前|僅|只)首月"
     rf"|\b(?:first|initial)\s+({RANGE_AMOUNT})\s+{EN_SERVICE_MONTH}\b"
-    rf"|\b(?:during|for|through) (?:the )?first {EN_SERVICE_MONTH}\b",
+    rf"|\b(?:during|for|through) (?:the )?first {EN_SERVICE_MONTH}\b"
+    rf"|\b(?:through|until) (?:the )?(?:end|completion) of (?:the )?({ORDINAL}) {EN_SERVICE_MONTH}\b"
+    rf"|(?:截至|至|到)\s*第\s*({RANGE_AMOUNT})\s*{ZH_SERVICE_MONTH}(?:底|為止|結束|屆滿)",
     re.I,
 )
 TERM_START = re.compile(
-    rf"(?:第\s*({RANGE_AMOUNT})|首)\s*{ZH_SERVICE_MONTH}\s*(?:才開始|起|開始|以後|之後)"
-    rf"|\b(?:from|starting(?: in| with)?)\s+(?:(?:the|your) )?(?:{EN_SERVICE_MONTH}\s+({RANGE_AMOUNT})(?!\w)"
+    rf"(?:第\s*({RANGE_AMOUNT})|首)\s*{ZH_SERVICE_MONTH}\s*(?:才開始|起|開始)"
+    rf"|\b(?:from|(?:starting|beginning)(?: in| with)?)\s+(?:(?:the|your) )?(?:{EN_SERVICE_MONTH}\s+({RANGE_AMOUNT})(?!\w)"
     rf"|({ORDINAL})\s+{EN_SERVICE_MONTH}\b)"
-    rf"|\b{EN_SERVICE_MONTH}\s+({RANGE_AMOUNT})\s+(?:onward|and thereafter)\b",
+    rf"|\b{EN_SERVICE_MONTH}\s+({RANGE_AMOUNT})\s+(?:onwards?|and thereafter)\b"
+    rf"|\b({ORDINAL}) {EN_SERVICE_MONTH}\s+(?:onwards?|and thereafter)\b",
     re.I,
 )
 SERVICE_RANGES = (
     re.compile(
-        rf"(?:第\s*({RANGE_AMOUNT})\s*(?:{ZH_SERVICE_MONTH})?|首月?)\s*(至|到|及|和|與|~|-|–)\s*第?\s*({RANGE_AMOUNT})\s*{ZH_SERVICE_MONTH}",
+        rf"(?:第\s*({RANGE_AMOUNT})\s*(?:{ZH_SERVICE_MONTH})?|首月?)\s*(至|到|及|和|與|~|-|–|、(?=第))\s*第?\s*({RANGE_AMOUNT})\s*{ZH_SERVICE_MONTH}",
         re.I,
     ),
     re.compile(
@@ -249,20 +297,48 @@ SERVICE_RANGES = (
     ),
 )
 SERVICE = re.compile(
-    rf"(?:(?:連續)?(?:服務|任職|工作|受僱|做)\s*滿\s*({RANGE_AMOUNT})\s*((?:個)?月|年)(?:後)?"
-    rf"|滿\s*({RANGE_AMOUNT})\s*(年)年資(?:後)?)"
-    rf"|\bafter\s+({RANGE_AMOUNT}|an?)\s+(?:(?:full|complete[d]?)\s+)?(months?\b|years?\b)"
-    r"(?!\s+(?:of\s+)?(?:the )?probation)(?:\s+(?:of\s+)?(?:continuous\s+)?(?:service|employment|work)\b)?",
+    rf"(?:服務|任職|工作|受僱|年資|到職|入職|在職|做)\s*(?:已|達)?(?:滿|足|屆滿)\s*({RANGE_AMOUNT})\s*(個?月|年)(?:後)?"
+    rf"|(?:滿|足)\s*({RANGE_AMOUNT})\s*(個?月|年)年資(?:後)?"
+    rf"|\b({RANGE_AMOUNT}) (months?|years?) completed\b(?! (?:in|of|for|on))"
+    rf"|\b(?:once|after) you(?:'ve| have) worked (?:here )?for ({RANGE_AMOUNT}) (?:full )?(months?|years?)\b(?! (?:in|of|for|on))"
+    rf"|\b(?:at|upon|after) (?:the |your )?({RANGE_AMOUNT})[- ](month|year) (?:service|employment) mark\b"
+    rf"|\b(?:once|after) (?:you|they) have ({RANGE_AMOUNT}) (?:continuous |consecutive )?(months?|years?) (?:on the job|of service|of employment)\b"
+    rf"|\b(?:after|(?:on|upon) completion of|on completing|complet(?:ed|ing|es?))\s+({RANGE_AMOUNT}|an?)\s+(?:(?:full|complete[d]?)\s+)?(months?\b|years?\b)"
+    r"(?!\s+(?:(?:the )?(?:probation|training|leave|trial|unpaid|study)|of (?!(?:continuous |uninterrupted )?(?:service|employment|work)\b)))"
+    r"(?:\s+(?:of\s+)?(?:(?:continuous|uninterrupted)\s+)?(?:service|employment|work)\b)?",
+    re.I,
+)
+YEAR_OF_SERVICE = re.compile(
+    rf"(?:(?:受僱|入職|到職|任職|服務|年資|工作)\s*第\s*({RANGE_AMOUNT})\s*年(?!以上|屆滿|後|起|未滿|至|以前|開始))"
+    rf"|\b({ORDINAL}) year of (?:employment|service|work)\b",
     re.I,
 )
 SERVICE_ANNIVERSARY = re.compile(
-    rf"\bafter (?:(?:the|your|their) )?({ORDINAL}) (?:(?:service|employment|work) anniversary\b"
+    rf"\b(?:after|on|upon|at) (?:(?:the|your|their) )?({ORDINAL}) (?:(?:service|employment|work) anniversary\b"
     r"|anniversary of (?:service|employment|work)\b)",
+    re.I,
+)
+COMPLETED_MONTH = re.compile(
+    rf"(?<!至)(?<!到)第\s*({RANGE_AMOUNT})\s*{ZH_SERVICE_MONTH}\s*(?:屆滿|期滿|結束|之後|以後)(?:後|時|之日)?"
+    rf"|\b(?:after|(?:on|upon|at) completion of|at the end of|following|complet(?:e|ing|ed)|finish(?:ed)?) "
+    rf"(?:(?:the|your|their) )?({ORDINAL}) {EN_SERVICE_MONTH}\b",
+    re.I,
+)
+NEGATED_SERVICE = re.compile(
+    r"(?:尚?未|不|未達)(?:屆)?滿|不足\s*(?:\d|[一二三四五六七八九十兩])"
+    r"|\b(?:not (?:yet )?complet|before complet|fewer than|(?<!no )less than|not after)",
+    re.I,
+)
+PARTIAL_TENURE = re.compile(
+    rf"年\s*(?:半|又?\s*{RANGE_AMOUNT}\s*個?月)|個?月半"
+    rf"|\byears?\s+(?:and\s+)?(?:a half|{RANGE_AMOUNT}\s+months?)\b",
     re.I,
 )
 FOLLOWING_MONTHS = re.compile(
     rf"[\s,]*(?:(?:for )?(?:the )?(?:next|following)\s+({RANGE_AMOUNT})\s+months?\b"
-    rf"|(?:緊接|接下來|隨後|其後)(?:之|的)?\s*({RANGE_AMOUNT})\s*個?月(?:內)?)",
+    rf"|(?:緊接|接下來|隨後|其後)(?:之|的)?\s*({RANGE_AMOUNT})\s*個?月(?:內)?"
+    rf"|[^.;。；]{{0,90}}?\b(?:paid )?annual[ -]leave (?:to use )?(?:over|for|during) the "
+    rf"(?:(?:next|following) ({RANGE_AMOUNT}) months?\b|({RANGE_AMOUNT}) months? that follow\b))",
     re.I,
 )
 PROBATION_LENGTH = re.compile(
@@ -280,12 +356,14 @@ DURATION = re.compile(
     re.I,
 )
 DAY_AMOUNT = re.compile(
-    rf"(?:有|為|享有|給予|提供|休息|休)\s*({COUNT_PATTERN})\s*(?:天|日)(?![週周期])"
-    rf"|({COUNT_PATTERN})\s*(?:日|天)\s*(?:帶薪|特休|特別休假|年假|固定休息|休息日|例假|休息)"
-    rf"|\b({COUNT_PATTERN})\s+(?:regular\s+)?days?(?:\s+of)?\s+(?:paid\s+annual leave|annual leave|off|rest)"
+    rf"(?:有|為|享有|給予|提供|排定|安排|保留|休息|固定休假|固定放假|休|特休|年假|特別休假|例假|休息日)\s*({COUNT_PATTERN})\s*(?:整)?(?:天|日)(?![週周輪期])"
+    rf"|({COUNT_PATTERN})\s*(?:整)?(?:日|天)\s*(?:帶薪|有薪|特休|特別休假|年假|固定休息|休息日|例假|休息)"
+    rf"|\b({COUNT_PATTERN})\s+(?:(?:fixed|regular|scheduled|rostered|whole|full|entire)\s+)?days?(?:\s+of)?\s+(?:paid\s+(?:annual[ -]leave|vacation)|annual leave|off|rest|away from work)"
+    rf"|\b(?:fixed|regular|scheduled) rest(?: days?)?\s*[:：]\s*({COUNT_PATTERN})\s+days?\b"
     rf"|\b({COUNT_PATTERN})\s+(?:fixed\s+|regular\s+|weekly\s+)?(?:rest\s+days?|days?\s+off)\b"
     rf"|\b({COUNT_PATTERN})\s+(?:paid\s+)?(?:annual\s+leave|leave|vacation)\s+days?\b"
-    rf"|(?:annual leave|vacation)\s+(?:is|are|of)\s+({COUNT_PATTERN})\s+days?\b",
+    rf"|(?:annual leave|vacation)\s*(?:is|are|of|:)\s*({COUNT_PATTERN})\s+days?\b"
+    r"|\b(a)\s+(?:fixed |regular )?(?:rest day|day off|day of rest)\b",
     re.I,
 )
 MONEY_BARE = re.compile(
@@ -295,7 +373,7 @@ MONEY_BARE = re.compile(
 
 RANGE = re.compile(
     rf"(?<![0-9,.])({NUMBER_PATTERN})\s*(?:[–—~～至到]|-\s*|to\s+)"
-    rf"\s*(?:ntd|twd|nt\$|usd|us\$|新臺幣|eur|jpy|php)?\s*({NUMBER_PATTERN})(?![0-9,.])",
+    rf"\s*(?:ntd|twd|nt\$|usd|us\$|新臺幣|eur|jpy|php)?\s*({NUMBER_PATTERN})(?![0-9]|[.,/]\d)",
     re.IGNORECASE,
 )
 NO_STATEMENT = re.compile(
@@ -306,21 +384,30 @@ NO_STATEMENT = re.compile(
     re.IGNORECASE,
 )
 FEE_CONTEXT = re.compile(
-    r"費|價|扣|收|付|負擔|免|free|charge|cost|fee|pay|deduct|covered", re.IGNORECASE
+    r"費|價|扣|收|付|負擔|餐資|餐款|分擔|免|房租|租金|free|charge|cost|fee|pay|deduct|covered|comes off|comes out of|\brent\b",
+    re.IGNORECASE,
 )
 
 FEE_ALLOWANCE = re.compile(r"補助|津貼|補貼|\ballowance\b|\bsubsid(?:y|ized)\b", re.I)
 UNPAID_LEAVE = re.compile(r"無薪|不支薪|不帶薪|不給薪|unpaid|without pay", re.I)
-WORKER_PAYS = re.compile(
-    r"(?:由)?(?:勞工|受僱人|乙方).{0,5}(?:支付|負擔|承擔|另付)|自付|(?:the )?(?:worker|employee) (?:pays|shall pay|is responsible)"
-    r"|(?:paid|payable|borne) (?:separately |directly )?by (?:the )?(?:worker|employee)",
-    re.I,
-)
-EMPLOYER_PAYS = re.compile(
-    r"(?:由)?(?:雇主|甲方).{0,5}(?:支付|負擔|承擔|另付)|(?:the )?(?:employer|company) (?:pays|shall pay|covers|is responsible)|covered by (?:the )?employer"
-    r"|(?:paid|payable|borne) (?:separately |directly )?by (?:the )?(?:employer|company)",
-    re.I,
-)
+ZH_WORKER = r"(?:勞工|受僱人|乙方|員工|移工|工人|住宿者|使用者本人|本人)"
+ZH_EMPLOYER = r"(?:雇主|甲方|公司|工廠|工場)"
+EN_WORKER = r"(?:worker|employee)s?"
+EN_EMPLOYER = r"(?:employer|company|mill|factory)"
+
+
+def payment_pattern(zh: str, en: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"{zh}\s*(?:也|亦)?(?:須|需|應|負責)?(?:每日|每週|每月)?(?:自行|另行|直接|全額|另)?(?:向房東)?(?:支付|負擔|承擔|分擔|繳付|給付|付給|付清|交付|付|繳)"
+        rf"|\b{en} (?:shall |will |must )?(?:directly |separately |fully )?(?:pays?|covers?|bears?|is responsible)\b"
+        rf"|\bcosts? (?:the |each )?{en}\s+(?=(?:nt\$|twd|ntd|usd|\d))"
+        rf"|\b(?:paid|payable|borne|covered) (?:separately |directly |in full )?(?:to (?:the )?landlord )?by (?:the )?{en}\b",
+        re.I,
+    )
+
+
+WORKER_PAYS = payment_pattern(ZH_WORKER, EN_WORKER)
+EMPLOYER_PAYS = payment_pattern(ZH_EMPLOYER, EN_EMPLOYER)
 DEPENDENCY = re.compile(
     r"\bif\b|provided that|contingent on|subject to|unless|僅限|前提|條件是|(?:^|[，,])\s*(?:若|如|惟)",
     re.I,
@@ -339,17 +426,25 @@ def classification(text: str) -> tuple[Topic, Subtype] | None:
 
 
 def period_in(text: str) -> Period:
+    text = NEGATED_PERIOD.sub("", text)
     for unit, pattern in PERIOD_PATTERNS:
         match = re.search(pattern, text, re.I)
         if match:
-            return Period(unit=unit, count=parse_count(first_group(match) or "1"))
+            return Period(
+                unit=unit, count=parse_numeric_token(first_group(match) or "1")
+            )
+    if re.search(
+        r"\bannual[ -](?:paid )?leaves?\b|特別休假|特休|年假", text, re.I
+    ) and not UNPAID_LEAVE.search(text):
+        return Period(unit="year", count="1")
     return Period(unit="contract", count="1") if FULL_TERM.search(text) else Period()
 
 
 def periods_in(text: str) -> list[Period]:
     """Every explicitly worded period, for checking a model's choice among them."""
+    text = NEGATED_PERIOD.sub("", text)
     found = [
-        Period(unit=unit, count=parse_count(first_group(match) or "1"))
+        Period(unit=unit, count=parse_numeric_token(first_group(match) or "1"))
         for unit, pattern in PERIOD_PATTERNS
         for match in re.finditer(pattern, text, re.I)
     ]
@@ -379,12 +474,99 @@ def service_ranges(text: str) -> Iterable[tuple[int, int, int]]:
             last = ordinal_value(right) or month_value(right)
             if first is None or last is None or not 1 <= first <= last <= 1200:
                 continue
-            if connector in {"and", "及", "和", "與"} and last != first + 1:
+            if connector in {"and", "及", "和", "與", "、"} and last != first + 1:
                 continue
             yield first, last, window.end()
 
 
+def service_conditions(text: str, topic: Topic) -> Iterable[Condition]:
+    """Completion is a threshold for leave. A fee after month N starts at N+1."""
+    if topic == Topic.ANNUAL_LEAVE:
+        following = re.search(
+            rf"(?:任職|到職|服務)(?:首|第({RANGE_AMOUNT}))年屆滿(?:次日|翌日)起算({RANGE_AMOUNT})個月",
+            text,
+        )
+        if following and not NEGATED_SERVICE.search(text):
+            completed = month_value(following[1] or "1", "year")
+            duration = month_value(following[2])
+            if completed and duration and completed + duration <= 1200:
+                yield Condition(kind="service_threshold", value=str(completed))
+                yield Condition(
+                    kind="service_month_end", value=str(completed + duration)
+                )
+                yield Condition(kind="service_month_start", value=str(completed + 1))
+    if NEGATED_SERVICE.search(text):
+        return
+    if PARTIAL_TENURE.search(text):
+        yield Condition(kind="other", value="unspecified")
+        return
+    if topic == Topic.ANNUAL_LEAVE and (year := YEAR_OF_SERVICE.search(text)):
+        token = first_group(year) or ""
+        n = ordinal_value(token) or month_value(token)
+        if (
+            not n
+            or n > 100
+            or re.search(
+                r"\b(?:after|from|before|until|through|since|completing|end of)\b|自(?:入職|到職|任職|年資|工作)|屆滿|以後",
+                text,
+            )
+        ):
+            yield Condition(kind="other", value="unspecified")
+        else:
+            yield Condition(kind="service_month_start", value=str((n - 1) * 12 + 1))
+            yield Condition(kind="service_month_end", value=str(n * 12))
+    for pattern in (SERVICE, SERVICE_ANNIVERSARY, COMPLETED_MONTH):
+        for milestone in pattern.finditer(text):
+            if pattern is SERVICE:
+                token, unit = (part for part in milestone.groups() if part is not None)
+                months = month_value("1" if token in {"a", "an"} else token, unit)
+            else:
+                token = first_group(milestone) or ""
+                number = ordinal_value(token) or month_value(token)
+                months = month_value(
+                    str(number), "year" if pattern is SERVICE_ANNIVERSARY else "month"
+                )
+            if months is None:
+                yield Condition(kind="other", value="unspecified")
+                continue
+            following = FOLLOWING_MONTHS.match(text, milestone.end())
+            starts_phase = topic in {Topic.FOOD, Topic.ACCOMMODATION} or (
+                topic != Topic.ANNUAL_LEAVE and pattern is COMPLETED_MONTH
+            )
+            if following or not starts_phase:
+                yield Condition(kind="service_threshold", value=str(months))
+            if following:
+                length = month_value(first_group(following))
+                if length is None or months + length > 1200:
+                    yield Condition(kind="other", value="unspecified")
+                    continue
+                yield Condition(kind="service_month_end", value=str(months + length))
+            elif not starts_phase:
+                continue
+            if months < 1200:
+                yield Condition(kind="service_month_start", value=str(months + 1))
+            else:
+                yield Condition(kind="other", value="unspecified")
+
+
+def leave_window(text: str) -> tuple[int, int] | None:
+    """Return (completed months, duration) only for one explicit, adjacent window."""
+    parts = list(service_conditions(text, Topic.ANNUAL_LEAVE))
+    if [p.kind for p in parts] != [
+        "service_threshold",
+        "service_month_end",
+        "service_month_start",
+    ]:
+        return None
+    threshold, end, start = (int(p.value) for p in parts)
+    if start == threshold + 1 and end >= start:
+        return threshold, end - threshold
+    return None
+
+
 def conditions_in(text: str, topic: Topic) -> list[Condition]:
+    if topic == Topic.ANNUAL_LEAVE and (band := read_band(text)):
+        return band.limits()
     items: list[Condition] = []
     applicability = NEGATED_APPLICABILITY.sub("", text)
     if FULL_TERM.search(applicability):
@@ -398,37 +580,23 @@ def conditions_in(text: str, topic: Topic) -> list[Condition]:
                 Condition(kind="service_month_end", value=str(last)),
             ]
         )
-    if end and (value := month_value(first_group(end) or "1")) is not None:
-        items.append(Condition(kind="service_month_end", value=str(value)))
-    if start:
-        token = first_group(start) or "1"
-        if (
-            value := ordinal_value(token) or month_value(token)
-        ) is not None and value <= 1200:
-            items.append(Condition(kind="service_month_start", value=str(value)))
-    threshold = SERVICE.search(text)
-    anniversary = SERVICE_ANNIVERSARY.search(text)
-    months = None
-    if threshold:
-        token, unit = (part for part in threshold.groups() if part is not None)
-        months = month_value("1" if token in {"a", "an"} else token, unit)
-    elif anniversary and (years := ordinal_value(anniversary.group(1))) is not None:
-        months = month_value(str(years), "year")
-    if months is not None:
-        items.append(Condition(kind="service_threshold", value=str(months)))
-        milestone = threshold or anniversary
-        if (
-            milestone
-            and (following := FOLLOWING_MONTHS.match(text, milestone.end()))
-            and (length := month_value(first_group(following))) is not None
-            and months + length <= 1200
-        ):
-            items.extend(
-                [
-                    Condition(kind="service_month_start", value=str(months + 1)),
-                    Condition(kind="service_month_end", value=str(months + length)),
-                ]
+    for boundary in (start, end):
+        if not boundary:
+            continue
+        token = first_group(boundary) or "1"
+        value = ordinal_value(token) or month_value(token)
+        if not value or value > 1200:
+            items.append(Condition(kind="other", value="unspecified"))
+        else:
+            items.append(
+                Condition(
+                    kind="service_month_start"
+                    if boundary is start
+                    else "service_month_end",
+                    value=str(value),
+                )
             )
+    items.extend(service_conditions(text, topic))
     if PROBATION.search(text):
         if any(condition.kind == "service_month_end" for condition in items):
             pass
@@ -444,17 +612,29 @@ def conditions_in(text: str, topic: Topic) -> list[Condition]:
                     value="after" if AFTER_PROBATION.search(text) else "during",
                 )
             )
-    if FULL_MONTH.search(applicability):
+    if FULL_MONTH.search(SERVICE.sub(" ", applicability)):
         items.append(Condition(kind="full_month", value="true"))
-    if ATTENDANCE.search(text):
+    # Working the full month is distinct from perfect attendance or a
+    # minimum number of shifts. Do not count 出勤 twice in the first case.
+    attendance_text = (
+        re.sub(rf"{ZH_FULL_MONTH}出勤", "", text) if topic == Topic.INCOME else text
+    )
+    if ATTENDANCE.search(attendance_text):
         items.append(
             Condition(
                 kind="attendance",
-                value="required" if ATTENDANCE_REQUIRED.search(text) else "unspecified",
+                value="required"
+                if ATTENDANCE_REQUIRED.search(text)
+                and not NEGATED_ATTENDANCE.search(text)
+                else "unspecified",
             )
         )
     if topic == Topic.INCOME and overtime_availability(text):
         items.append(Condition(kind="overtime_guarantee", value="not_guaranteed"))
+    if topic == Topic.ACCOMMODATION and re.search(
+        r"入住(?:廠區|公司|員工)?宿舍者", text
+    ):
+        items.append(Condition(kind="other", value="unspecified"))
     unsupported_dependency = DEPENDENCY.search(text) and not any(
         item.kind
         in {
@@ -468,6 +648,15 @@ def conditions_in(text: str, topic: Topic) -> list[Condition]:
     if (
         applicability != text
         or NONLOCAL_EXCEPTION.search(text)
+        or NEGATED_SERVICE.search(text)
+        or (
+            topic in {Topic.ACCOMMODATION, Topic.FOOD}
+            and re.search(
+                r"分別計|各收|各為|各自計|每項|per item|priced separately|charged individually|(?:\d|twd) each (?:per |a )month\b",
+                text,
+                re.I,
+            )
+        )
         or unsupported_dependency
         or OPEN_PERIOD_LIMIT.search(text)
         and not any(
@@ -537,10 +726,60 @@ def contract_duration(documents: Iterable[Document]) -> int | None:
     return next(iter(values)) if len(values) == 1 else None
 
 
+def day_amounts(text: str) -> set[str]:
+    if band := read_band(text):
+        return {band.days}
+    # In 每七日休息一日, 七日 is a denominator, never a day off.
+    without_cycle = re.sub(DAY_CYCLE, " ", text, flags=re.I)
+    # A single explicitly named, full weekly day off is one day. Avoid
+    # inferring a quantity for a list of weekdays or part of a day.
+    weekdays = re.findall(
+        r"星期[一二三四五六日天]|週[一二三四五六日天]|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+        text,
+        re.I,
+    )
+    if (
+        len(weekdays) == 1
+        and re.search(r"(?:day off in full every week|為每週之完整休息日)", text, re.I)
+        and not re.search(r"不|未|not |except|half|only|\d| and |或|及|、", text)
+    ):
+        return {"1"}
+    amounts = set()
+    if re.search(r"annual[ -](?:paid )?leave|rest days?|days? off", text, re.I):
+        # A form's right-hand value is distinct from a cycle length.
+        field = re.search(
+            rf"[:|]\s*({COUNT_PATTERN})\s+days?(?:\s+(?:per|each|every)\s+(?:week|month|year))?\s*[.]?$",
+            text,
+            re.I,
+        )
+        if field and (value := parse_numeric_token(normalized(field[1]))) is not None:
+            amounts.add(value)
+    for found in re.finditer(
+        rf"應有\s*({COUNT_PATTERN})\s*(?:日|天)?之休息", without_cycle
+    ):
+        if (n := parse_numeric_token(found[1])) is not None:
+            amounts.add(n)
+    for match in DAY_AMOUNT.finditer(without_cycle):
+        token = first_group(match) or ""
+        value = "1" if token.lower() == "a" else parse_numeric_token(normalized(token))
+        if value is not None:
+            amounts.add(value)
+    return amounts
+
+
+def without_attendance_minimum(text: str) -> str:
+    return re.sub(
+        rf"(?:出勤|到班)至少\s*{COUNT_PATTERN}\s*[日天]|at least {COUNT_PATTERN} (?:attendance days|shifts)\b",
+        " ",
+        text,
+        flags=re.I,
+    )
+
+
 def quantity_in(text: str, topic: Topic) -> tuple[Quantity, str | None]:
     if topic in {Topic.REGULAR_REST, Topic.ANNUAL_LEAVE}:
-        match = DAY_AMOUNT.search(text)
-        amount = parse_count(first_group(match) or "") if match else None
+        amounts = day_amounts(text)
+        amount = next(iter(amounts)) if len(amounts) == 1 else None
         return Quantity(
             kind="exact", value=amount
         ) if amount is not None else Quantity(), None
@@ -565,6 +804,10 @@ def quantity_in(text: str, topic: Topic) -> tuple[Quantity, str | None]:
             ), next(iter(currency_set), None)
         return Quantity(), None
     if len(mentions) > 1:
+        if fees and (sum_and_currency := monthly_installments(text)):
+            return Quantity(kind="exact", value=sum_and_currency[0]), sum_and_currency[
+                1
+            ]
         return Quantity(), None
     match = MONEY_BARE.search(text)
     amount, currency = (
@@ -576,7 +819,8 @@ def quantity_in(text: str, topic: Topic) -> tuple[Quantity, str | None]:
         if CONDITIONAL_FORMULA.search(text):
             return Quantity(kind="text", text="conditional"), None
         return Quantity(), None
-    if GUARANTEED_MIN.search(text):
+    monetary_text = without_attendance_minimum(text)
+    if GUARANTEED_MIN.search(monetary_text):
         return Quantity(kind="min", lower=amount, lower_inclusive=True), currency
     if POSSIBLE_MAX.search(text):
         return Quantity(kind="max", upper=amount, upper_inclusive=True), currency
@@ -600,7 +844,14 @@ def make_claim(
     ):
         return None
     if (
-        subtype == Subtype.OVERTIME
+        (
+            subtype == Subtype.OVERTIME
+            or subtype == Subtype.UNKNOWN
+            and re.fullmatch(
+                r"(?:we |(?:the )?company )?pays? overtime separately[.!]?",
+                text.strip(),
+            )
+        )
         and quantity.kind == "unknown"
         and EXCL_OVERTIME.search(text)
     ):
@@ -628,6 +879,9 @@ def make_claim(
         basis = "bonus"
     elif topic in {Topic.ACCOMMODATION, Topic.FOOD} and subtype != Subtype.UNKNOWN:
         basis = "fee"
+    period = period_in(text)
+    if topic == Topic.ANNUAL_LEAVE and (window := leave_window(text)):
+        period = Period(unit="month", count=str(window[1]))
     return Claim(
         claim_id=f"{paragraph.id}-{sequence}",
         document_id=document.id,
@@ -636,7 +890,7 @@ def make_claim(
         quantity=quantity,
         currency=currency,
         unit="days" if topic in {Topic.REGULAR_REST, Topic.ANNUAL_LEAVE} else "money",
-        period=period_in(text),
+        period=period,
         pay_basis=basis,
         tax_basis="gross"
         if GROSS.search(text)
@@ -691,6 +945,18 @@ def make_claim(
 
 def spans(paragraph: Paragraph) -> Iterable[tuple[int, int]]:
     trusted = without_directives(paragraph.text)
+    if monthly_installments(trusted):
+        categories = {
+            category
+            for part in CLAUSE_BREAK.split(normalized(trusted))
+            if (category := classification(part)) is not None
+        }
+        if len(categories) == 1 and next(iter(categories))[0] in {
+            Topic.FOOD,
+            Topic.ACCOMMODATION,
+        }:
+            yield 0, len(trusted)
+            return
     start = 0
     for match in CLAUSE_BREAK.finditer(paragraph.text):
         if trusted[start : match.start()].strip():
@@ -700,26 +966,36 @@ def spans(paragraph: Paragraph) -> Iterable[tuple[int, int]]:
         yield start, len(paragraph.text)
 
 
+def without_waived_payment(text: str) -> str:
+    return re.sub(
+        r"(?:無須|無需|毋須|不必)(?:負擔|分擔|繳費)?(?:或|及)?另(?:行)?(?:支付|繳付|付|繳)",
+        " ",
+        text,
+    )
+
+
 def collection_in(
     text: str,
 ) -> Literal["salary_deduction", "separate_payment", "unspecified"]:
     if DEDUCTION.search(without_negated_deduction(text)):
         return "salary_deduction"
-    if SEPARATE.search(text):
+    if SEPARATE.search(without_waived_payment(text)):
         return "separate_payment"
     return "unspecified"
 
 
 def payer_signals(text: str) -> tuple[bool, bool]:
     text = re.sub(
-        r"(?:勞工|受僱人|乙方|雇主|甲方).{0,3}(?:不|無需|無須|不必)(?:支付|負擔|承擔)"
-        r"|(?:worker|employee|employer|company) (?:shall not|does not|need not) pay",
+        r"\b(?:worker|employee)s? pays? nothing\b"
+        r"|\b(?:not|never) (?:paid|covered|borne) by (?:the )?(?:worker|employee|employer|company)",
         "",
         text,
         flags=re.I,
     )
     worker = bool(
-        WORKER_PAYS.search(text) or DEDUCTION.search(without_negated_deduction(text))
+        WORKER_PAYS.search(text)
+        or "自付" in text
+        or DEDUCTION.search(without_negated_deduction(text))
     )
     return worker, bool(EMPLOYER_PAYS.search(text))
 
@@ -753,7 +1029,11 @@ def attach_context(
     ]
     payer, collection = payer_in(text), collection_in(text)
     contextual = bool(
-        CONDITION_ONLY.search(text) or EXCEPTION.search(text) or DEPENDENCY.search(text)
+        CONDITION_ONLY.search(text)
+        or EXCEPTION.search(text)
+        or DEPENDENCY.search(text)
+        or NONLOCAL_EXCEPTION.search(text)
+        or ATTENDANCE.search(text)
     )
     # A note listing both collection methods without assigning a payer or
     # pointing to a specific clause is not a payment instruction.
@@ -832,15 +1112,163 @@ def attach_context(
             claim.reading_status = paragraph.reading_status
 
 
+def leave_table_rows(document: Document) -> dict[str, Claim | None]:
+    """Only a directly preceding heading may give a row its topic."""
+    rows: dict[str, Claim | None] = {}
+    heading = None
+    previous_end = 0
+    for p in document.paragraphs:
+        if HEADING.fullmatch(normalized(p.text).strip()):
+            heading = p
+            previous_end = 0
+            continue
+        band = read_band(p.text) if heading else None
+        if not heading or not band:
+            heading = None
+            continue
+        # An unconnected row, an unreadable field or overlapping bands
+        # must not turn into an unconditional entitlement.
+        uncertain = (
+            p.reading_status != "readable"
+            or heading.reading_status != "readable"
+            or band.low < previous_end
+        )
+        if band.low < previous_end:
+            for earlier in rows.values():
+                if (
+                    earlier is not None
+                    and earlier.evidence_spans[-1].paragraph_id == heading.id
+                ):
+                    earlier.reading_status = "uncertain"
+        previous_end = band.high
+        rows[heading.id] = None
+        rows[p.id] = Claim(
+            claim_id=f"{p.id}-1",
+            document_id=document.id,
+            topic=Topic.ANNUAL_LEAVE,
+            subtype=Subtype.LEAVE,
+            quantity=Quantity(kind="exact", value=band.days),
+            unit="days",
+            period=Period(unit="year", count="1"),
+            modality="fixed",
+            conditions=band.limits(),
+            reading_status="uncertain" if uncertain else "readable",
+            condition_review_status="reviewed_document_context",
+            evidence_spans=[
+                Evidence(
+                    document_id=document.id,
+                    paragraph_id=line.id,
+                    start_char=0,
+                    end_char=len(line.text),
+                    quote=line.text,
+                    supports=fields,
+                )
+                for line, fields in (
+                    (p, ["quantity", "unit", "conditions", "modality"]),
+                    (heading, ["topic", "subtype", "period"]),
+                )
+            ],
+        )
+    return rows
+
+
+def continued_fee(
+    document: Document,
+    paragraph: Paragraph,
+    start: int,
+    end: int,
+    index: int,
+    previous: Claim,
+) -> Claim | None:
+    # In "rent: first N months ... ; from month ...", only the topic
+    # carries over. The new charge must supply its own period and amount.
+    anchor = previous.evidence_spans[0]
+    quote = paragraph.text[start:end]
+    text = normalized(quote)
+    if (
+        anchor.paragraph_id != paragraph.id
+        or previous.topic not in {Topic.FOOD, Topic.ACCOMMODATION}
+        or previous.subtype == Subtype.UNKNOWN
+        or paragraph.text[anchor.end_char : start].strip() not in {";", "；"}
+        or not TERM_START.search(text)
+        or classification(text)
+        or not periods_in(text)
+        or not any(c.kind == "service_month_end" for c in previous.conditions)
+        or not re.search(r"繳|支付|另付|收費|扣|pay|fee|charge", text, re.I)
+    ):
+        return None
+    heading = re.match(r"[^;；。:：]{1,35}[:：]", anchor.quote)
+    if not heading or classification(normalized(heading.group())) != (
+        previous.topic,
+        previous.subtype,
+    ):
+        return None
+    amount, currency = quantity_in(text, previous.topic)
+    if amount.kind != "exact" or not currency:
+        return None
+    return Claim(
+        claim_id=f"{paragraph.id}-{index}",
+        document_id=document.id,
+        topic=previous.topic,
+        subtype=previous.subtype,
+        quantity=amount,
+        currency=currency,
+        period=period_in(text),
+        unit="money",
+        modality="fixed",
+        pay_basis="fee",
+        payer=payer_in(text),
+        collection_method=collection_in(text),
+        conditions=conditions_in(text, previous.topic),
+        condition_review_status="reviewed_document_context",
+        reading_status=paragraph.reading_status,
+        evidence_spans=[
+            Evidence(
+                document_id=document.id,
+                paragraph_id=paragraph.id,
+                start_char=start,
+                end_char=end,
+                quote=quote,
+                supports=[
+                    "quantity",
+                    "currency",
+                    "unit",
+                    "period",
+                    "modality",
+                    "collection_method",
+                    "payer",
+                    "conditions",
+                ],
+            ),
+            anchor.model_copy(
+                update={
+                    "quote": heading.group(),
+                    "end_char": anchor.start_char + heading.end(),
+                    "supports": ["topic", "subtype", "pay_basis"],
+                }
+            ),
+        ],
+    )
+
+
 def extract_local(request: CompareRequest, documents: list[Document]) -> Extraction:
     claims: list[Claim] = []
     reviews: list[TopicReview] = []
     for document in documents:
         local: list[Claim] = []
         context_only: list[tuple[Paragraph, int, int]] = []
+        table = leave_table_rows(document)
         for paragraph in document.paragraphs:
+            if paragraph.id in table:
+                if row := table[paragraph.id]:
+                    local.append(row)
+                continue
             for index, (start, end) in enumerate(spans(paragraph), 1):
                 claim = make_claim(document, paragraph, start, end, index)
+                if claim is None and local:
+                    claim = continued_fee(
+                        document, paragraph, start, end, index, local[-1]
+                    )
                 if claim is not None:
                     local.append(claim)
                 else:

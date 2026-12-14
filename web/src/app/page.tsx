@@ -129,7 +129,7 @@ const copy = {
     adSource: "Recruitment wording",
     contractSource: "Contract wording",
     noEvidence: "No verified source span was returned for this side.",
-    basis: "Comparison basis",
+    basis: "What we compared",
     period: "Applicable period",
     questions: "Questions to ask",
     calculation: "Calculation",
@@ -256,7 +256,7 @@ const copy = {
     adSource: "招募原文",
     contractSource: "契約原文",
     noEvidence: "此側沒有可驗證的原文位置。",
-    basis: "比較基礎",
+    basis: "兩邊各用什麼條件",
     period: "適用期間",
     questions: "可以確認的問題",
     calculation: "計算結果",
@@ -749,6 +749,15 @@ export default function Home() {
       ),
     [result, filterTopic, filterStatus],
   );
+  const firstFinding = visibleUnits.find((unit) => unit.status === "COMPARABLE_DIFFERENCE")
+    ?? visibleUnits.find((unit) => unit.status !== "CONSISTENT")
+    ?? visibleUnits[0];
+  const activeCase = loadedCase?.kind === "fictional"
+    ? examples.find((item) => item.id === loadedCase.id)
+    : selectedReplay?.id ? selectedReplay : null;
+  const caseName = locale === "en" ? activeCase?.name_en : activeCase?.name_zh;
+  const selector = <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} selected={loadedCase} onLoad={loadExample} />;
+
   function toggleStatus(status: Status) {
     setFilterStatus((current) => current === status ? "all" : status);
   }
@@ -863,6 +872,7 @@ export default function Home() {
                 <button
                   className="button button-primary"
                   onClick={() => setScreen("compose")}
+                  disabled={busy}
                 >
                   {t.start}
                   <Icon name="arrowUpRight" />
@@ -979,7 +989,22 @@ export default function Home() {
             </div>
           </div>
 
-          {screen !== "processing" && <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} selected={loadedCase} onLoad={loadExample} />}
+          {screen === "results" ? (
+            <div className="result-tools">
+              {(examples.length > 0 || replays.length > 0) && (
+                <details>
+                  <summary>
+                    {locale === "en" ? "Switch example" : "切換案例"}
+                    {loadedCase && caseName && <span> · {caseName}</span>}
+                  </summary>
+                  {selector}
+                </details>
+              )}
+              <button type="button" disabled={busy} className="text-button" onClick={() => setScreen("compose")}>
+                {t.edit}
+              </button>
+            </div>
+          ) : screen !== "processing" && selector}
           {screen === "compose" && (
             <form onSubmit={preview}>
               <div className="same-job-row">
@@ -1400,6 +1425,12 @@ export default function Home() {
 
           {screen === "results" && result && (
             <section className="results">
+              {firstFinding && <NextQuestion unit={firstFinding} locale={locale} onJump={() => {
+                setExpandedSources((ids) => ids.includes(firstFinding.unit_id) ? ids : [...ids, firstFinding.unit_id]);
+                const card = document.getElementById(`finding-${firstFinding.unit_id}`);
+                card?.focus({ preventScroll: true });
+                card?.scrollIntoView({ block: "start" });
+              }} />}
               <ResultsSummary result={result} locale={locale} filterStatus={filterStatus} onToggleStatus={toggleStatus} />
               {result.subtotal && (
                 <div className="subtotal-card">
@@ -1511,7 +1542,9 @@ export default function Home() {
       {replayWarning && <TextParagraph className="evaluation-panel" role="status">{locale === "en" ? "One or more saved replays could not be loaded. Check the backend replay configuration. Local comparison remains available." : "有封存回放無法載入。請檢查後端回放設定，仍可進行本機比對。"}</TextParagraph>}
       <details className="evaluation-panel">
         <summary><span><WrappedText>{locale === "en" ? "Why not ask a general AI? Architecture and evidence" : "為什麼不直接問一般 AI？架構與實證"}</WrappedText></span><Icon name="chevronDown" /></summary>
-        <TextParagraph>{locale === "en" ? "V0 asks the model directly. V2 extracts claims, verifies exact source quotes, then applies deterministic five-state rules and Decimal arithmetic." : "V0 直接請模型判斷。V2 先抽取主張、驗證逐字原文，再以確定性五態規則及 Decimal 運算核對。"}</TextParagraph>
+        <TextParagraph>{locale === "en"
+          ? "A possible total with overtime and a guaranteed base salary are different promises. Asking AI directly (V0) gives its judgment. Our system (V2) checks the original lines, then compares amounts only when the terms match. Local mode uses rules to read the text. A replay uses a saved AI reading."
+          : "「加班後最高可領」和「固定底薪」是兩種承諾。直接問 AI（V0）會得到模型的判斷。本系統（V2）會先核對原文，條件相同才算差額。本機模式用規則讀文字，離線回放則使用先前存下的 AI 讀取結果。"}</TextParagraph>
         {!evaluation?.available ? <TextParagraph>{locale === "en" ? "Formal human-adjudicated test results are unavailable. Exploratory runs are not formal research scores." : "尚無正式人核測試成績。探索性試跑不代表正式研究分數。"}</TextParagraph> : <>
           <TextParagraph>{locale === "en" ? "Formal human-adjudicated frozen test" : "正式人核凍結測試"}</TextParagraph>
           {Object.entries(evaluation.variants).map(([variant, metrics]) => <div key={variant}><b>{variant}</b><ul>
@@ -1688,6 +1721,31 @@ function StatusPill({ status, locale, label }: { status: Status; locale: Locale;
   );
 }
 
+function NextQuestion({ unit, locale, onJump }: { unit: Unit; locale: Locale; onJump: () => void }) {
+  const en = locale === "en";
+  const match = unit.status === "CONSISTENT";
+  const action: Record<Status, [string, string]> = {
+    COMPARABLE_DIFFERENCE: ["Ask which terms will apply before you sign.", "簽名前，先問清楚會採用哪個條件。"],
+    ONE_SIDED: ["Ask where the other document confirms this term.", "請對方指出另一份文件哪裡也寫了這個條件。"],
+    INSUFFICIENT_OR_UNCERTAIN: ["Ask for the missing page or a clearer copy.", "請對方補上缺頁，或提供清楚的原文。"],
+    NOT_DIRECTLY_COMPARABLE: ["Ask both sides to describe the term on the same basis.", "請對方用相同條件說明兩份文件的寫法。"],
+    CONSISTENT: ["The terms match for this item. Check the original lines before signing.", "這項的條件相符。簽名前，請再核對兩份原文。"],
+  };
+  const question = (en ? unit.questions_en : unit.questions_zh)[0];
+  return (
+    <section className="next-question" aria-labelledby="next-question-title">
+      <h2 id="next-question-title"><WrappedText>{(match
+        ? (en ? "Check the wording" : "核對原文")
+        : (en ? "Ask first" : "先問這一項")) + " · " + topicLabel(unit.topic, locale)}</WrappedText></h2>
+      <TextParagraph>{(!match && question) || action[unit.status][en ? 0 : 1]}</TextParagraph>
+      <button type="button" className="text-button" onClick={onJump}>
+        {question ? (en ? "See wording and questions" : "查看原文與問題") : (en ? "See wording" : "查看雙方原文")}
+        <Icon name="arrowUpRight" />
+      </button>
+    </section>
+  );
+}
+
 function ResultsSummary({ result, locale, filterStatus, onToggleStatus }: {
   result: CompareResponse;
   locale: Locale;
@@ -1718,18 +1776,21 @@ function ResultsSummary({ result, locale, filterStatus, onToggleStatus }: {
           </button>
         ))}
       </div>
-      <div className="run-meta">
-        <span className="mode-label">{mode}</span>
-        {result.mode === "fixture_replay" && result.replay_source_kind && (
-          <span>{en ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || t.baseline.unknownModel}</b></span>
-        )}
-        {result.prompt_version && <span>{en ? "Prompt" : "提示版本"}: <b>{result.prompt_version}</b></span>}
-        {result.model_id && (
-          <span>{result.mode === "fixture_replay" ? (en ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b></span>
-        )}
-        <span>{t.ruleVersion}: <b>{result.rules_version}</b></span>
-        <span>{t.duration}: <b>{result.timing_ms} ms</b></span>
-      </div>
+      <span className="mode-label">{mode}</span>
+      <details>
+        <summary>{en ? "How this check was run" : "查看這次比對的方法"}</summary>
+        <div className="run-meta">
+          {result.mode === "fixture_replay" && result.replay_source_kind && (
+            <span>{en ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || t.baseline.unknownModel}</b></span>
+          )}
+          {result.prompt_version && <span>{en ? "Prompt" : "提示版本"}: <b>{result.prompt_version}</b></span>}
+          {result.model_id && (
+            <span>{result.mode === "fixture_replay" ? (en ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b></span>
+          )}
+          <span>{t.ruleVersion}: <b>{result.rules_version}</b></span>
+          <span>{t.duration}: <b>{result.timing_ms} ms</b></span>
+        </div>
+      </details>
       <TextParagraph>{en
         ? `${copy.en.resultNote} ${copy.en.scope}`
         : [...copy["zh-TW"].resultNote, ...copy["zh-TW"].scope]}</TextParagraph>
@@ -1870,7 +1931,7 @@ function FindingCard({
   const docs = result.documents;
   const basisEntries = formatBasis(unit.basis || {}, locale);
   return (
-    <article className={`finding-card status-${statusClass}`}>
+    <article id={`finding-${unit.unit_id}`} tabIndex={-1} aria-labelledby={`title-${unit.unit_id}`} className={`finding-card status-${statusClass}`}>
       <header className="finding-head">
         <div className="finding-topic">
           <Icon name={topicIcons[unit.topic]} size={18} />
@@ -1878,7 +1939,7 @@ function FindingCard({
         </div>
         <StatusPill status={unit.status} locale={locale} />
       </header>
-      <h3><WrappedText>{explanation ? explanation.replace(/[.。]$/u, "") : subtypeLabel(unit.subtype, locale)}</WrappedText></h3>
+      <h3 id={`title-${unit.unit_id}`}><WrappedText>{explanation ? explanation.replace(/[.。]$/u, "") : subtypeLabel(unit.subtype, locale)}</WrappedText></h3>
       <div className="evidence-grid">
         {["A", "C"].map((docId) => {
           const evidence = spans.filter((span) => span.document_id === docId);
@@ -1904,10 +1965,10 @@ function FindingCard({
                   {unit.status === "INSUFFICIENT_OR_UNCERTAIN"
                     ? locale === "en"
                       ? "No verified quote is available for this side."
-                      : "此側目前沒有可驗證的原文引用。"
+                      : "這份文件目前找不到可核對的原文。"
                     : locale === "en"
                       ? "No matching statement found in the text provided."
-                      : "本次提供文字中未找到對應主張。"}
+                      : "提供的文字裡找不到這項說明。"}
                 </TextParagraph>
               )}
               {docId === "C" && result.claims.filter((claim) =>
@@ -1930,6 +1991,16 @@ function FindingCard({
           );
         })}
       </div>
+      {questions.length > 0 && (
+        <div className="questions-box">
+          <h4><Icon name="message" /><span>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</span></h4>
+          <ul>
+            {questions.map((question, i) => (
+              <li key={i}><WrappedText>{question}</WrappedText></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {basisEntries.length > 0 && (
         <div className="basis-row">
           <h4>{copy[locale].basis}</h4>
@@ -1983,16 +2054,6 @@ function FindingCard({
               </p>
             )}
           </div>
-        </div>
-      )}
-      {questions.length > 0 && (
-        <div className="questions-box">
-          <h4><Icon name="message" /><span>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</span></h4>
-          <ul>
-            {questions.map((question, i) => (
-              <li key={i}><WrappedText>{question}</WrappedText></li>
-            ))}
-          </ul>
         </div>
       )}
       {expanded && (

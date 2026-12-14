@@ -2,6 +2,28 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { CompareRequest, CompareResponse, DirectBaseline, Document, ReplayOption } from "../src/lib/contracts";
 
+test("a change to the full-month condition replaces the pay difference with a question", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /切換為繁體中文/ }).click();
+  await page.getByRole("button", { name: "看範例" }).click();
+  const preview = page.getByRole("heading", { name: "確認文件內容" });
+  const run = page.getByRole("button", { name: "開始比對" });
+  await expect(preview).toBeVisible();
+  await run.click();
+  await expect(page.locator(".next-question")).toContainText("稅前基本工資");
+  await page.locator(".result-tools").getByRole("button", { name: "修改文件" }).click();
+  const ad = page.locator("textarea").first();
+  await ad.fill((await ad.inputValue()).replace("per full month", "per month"));
+  await page.getByRole("button", { name: "檢查文件", exact: true }).click();
+  await expect(preview).toBeVisible();
+  await run.click();
+  const salary = page.locator(".finding-card").first();
+  await expect(salary).toContainText("不可直接比較");
+  await expect(salary).toContainText("工作滿整月");
+  await expect(salary.locator(".calculation-expression")).toHaveCount(0);
+  await expect(page.locator(".next-question")).toContainText("住宿");
+});
+
 test("fictional example returns six source-backed outcomes and exports a checklist", async ({
   page,
 }) => {
@@ -305,6 +327,9 @@ test("phased and defensive fictional examples retain independent findings with k
   await expect(accommodation).toContainText("Month 1");
   await expect(accommodation).toContainText("Month 3");
   await expect(accommodation).toContainText("Month 4");
+  await expect(accommodation).toContainText("From month 4, is there a fee");
+  await expect(page.getByRole("button", { name: "Safety and interference", exact: true })).toBeHidden();
+  await page.getByText(/Switch example · Phases and probation/).click();
   await page.getByRole("button", { name: "Safety and interference", exact: true }).click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.locator(".finding-card")).toHaveCount(3);
@@ -538,4 +563,26 @@ test("configured archived AI demo replays through the actual local engine withou
     await expect(panel.locator(".baseline-source")).toHaveText("Saved replay");
   }
   expect(remote).toEqual([]);
+});
+
+test("classroom documents separate payer, salary and two service bands", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /compare documents/i }).click();
+  const files = page.locator('input[type="file"]');
+  await files.nth(0).setInputFiles("../docs/classroom/offer-en.txt");
+  await files.nth(1).setInputFiles("../docs/classroom/terms-zh.txt");
+  await expect(page.locator("textarea").nth(1)).toHaveValue(/七號線/);
+  await page.locator(".same-job-row label").click();
+  await page.getByRole("button", { name: /review documents/i }).click();
+  await page.getByRole("button", { name: /run comparison/i }).click();
+  const cards = page.locator(".finding-card");
+  await expect(cards).toHaveCount(6);
+  await expect(cards.nth(0).locator(".calculation-expression")).toContainText("500");
+  await expect(cards.nth(1)).toContainText(/different parties/);
+  await expect(cards.nth(1).locator(".calculation-expression")).toHaveCount(0);
+  await expect(cards.nth(4)).toContainText("A07");
+  await expect(cards.nth(4)).toContainText("C07");
+  await expect(cards.nth(4)).not.toContainText("C08");
+  await expect(cards.nth(5)).toContainText("C08");
+  await expect(cards.nth(5)).toContainText("Matches");
 });
