@@ -49,3 +49,11 @@ source_id、URL、downloaded_at、visible_version_date、sha256、license/terms 
 
 - 官方 GPT-6.2 Sol 頁列 `gpt-6.2-sol` 並支援 Responses 及結構化輸出，頁面未列日期快照 ID。Codex 封存的請求標籤與正式 Responses API 的回傳型號各自記錄。參賽隊伍的帳號存取、計費與服務回傳待確認。[OpenAI 模型頁](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 - 第三方比較按公開用途整理。Google Translate 支援文件翻譯。LegalOn 提供法務審閱、翻譯及修改工作流程。ContractNLI 的論文任務是一份契約搭配多個假設，輸出三類推論與證據。這三項沒有在本案題組做同條件實驗。[Google Translate 說明](https://support.google.com/translate/answer/2534559?hl=en) · [LegalOn Review](https://www.legalontech.com/review) · [ContractNLI 原論文](https://aclanthology.org/2021.findings-emnlp.164/)
+
+## 2026-12-13 公開教材辨識
+
+Codex 只用下列公開文本的短節錄做離線工程查核。保留雙語段落，去除換頁、版面字與多餘換行，表格分欄。節錄、原 PDF 和真實文件均不放進 Git。這些歷史材料用於辨識測試，沒有用來決定現行合法金額或權利。輸入整理與 AI 參考標註見[評測紀錄](research-evaluation.md#教材與新題驗收)。
+
+- [勞動力發展署中英切結書第 3 頁](https://fw.wda.gov.tw/wda-employer/home/download-file/2c95efb38f0c8d9a018f0f2ad8bf050b.pdf#page=3)取薪資及膳宿空白欄，另取保險與居留欄作負例。沒有套用私人資料。
+- 勞動部[英文條文](https://laws.mol.gov.tw/Eng/PrintFLAWDAT0201.aspx?beginpos=4&id=FL014930)及中文[第 36 條](https://laws.mol.gov.tw/FLAW/PrintFLAWDOC01.aspx?flno=36&id=FL014930)、[第 38 條](https://laws.mol.gov.tw/FLAW/FLAWDOC01.aspx?flno=38&id=FL014930)取固定休息首句及特休標題、前五列。未測第六列累加或其他例外。
+- [勞動力發展署 2021 年版移工在臺工作須知](https://fw.wda.gov.tw/wda-employer/home/download-file/2c95efb375ce7d0d0175e350695c4a18.pdf)取 PDF 頁序 12、18、72、76 的薪資、休息、特休及膳宿片段。PDF SHA-256 為 `90040b884c4df73ed54faf791de4315bd2494d698e971a2a1049076b64c356aa`。

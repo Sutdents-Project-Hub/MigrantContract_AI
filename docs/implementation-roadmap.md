@@ -172,3 +172,42 @@ T01 原始建議：使用官方 initializer 建立 Next.js，若工具拒絕既�
 - **作品影片**：`video/` 為 HyperFrames 專案（1920×1080、30 fps、170.4 秒）。`tools/record-demo.cjs` 以 2560×1440 擷取 Docker 版工作台的四段操作並記錄點擊、打字與焦點座標，驅動鏡頭縮放、圈選與音效；`tools/gen-music.py` 以本機 MusicGen 生成無人聲配樂（偵測無聲段落自動重生、拍點收尾）；`tools/build.mjs` 產生全部合成檔。背景數字引用政府資料開放平臺 2026-03-25〈移工人數創新高〉。`npx hyperframes check` 無錯誤，成片響度 −16.1 LUFS、峰值 −1.0 dBTP。成片上傳 YouTube（<https://youtu.be/Lm1klkXPozM>），mp4、錄影、配樂與字型不納入 Git。[影片 SPEC](../video/SPEC.md)
 - **送件**：作品說明書 PDF 與影片縮圖整理至忽略路徑 `private/competition/submission/`，縮圖另存 `video/thumbnail.png` 供 README 使用。
 
+
+## 17. 2026-12-13 決賽版 p0.7.1
+
+- 已核准範圍調整與缺陷修正。以 [競賽規則與往屆作品](competition-rules-2026.md) 對照[現場操作](competition.md#決賽現場)，加入條件與否定驗證、分期和雙語追問、結果優先提問與一鍵定位。新增本機啟動自檢和獨立合成挑戰。保持五態、純文字輸入及原送件內容。
+- Codex 在 backend 執行 Ruff check、Ruff format --check（58 檔）、`mypy app eval demo.py`（36 檔）、`.venv/bin/python -m pytest -q --tb=short`（403 項）均通過。包含本機、合成、模擬與封存路徑。原版基準 `928a030`。工程題與 AI 封存結果分列[重評紀錄](research-evaluation.md#決賽離線重評)。
+- Codex 在 web 使用 Node 24，pnpm lint、typecheck、build 均通過。以 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm test --workers=3` 執行本機正式建置，含受控 API、鍵盤、中英版面、axe、下載及回放測試，56/56 通過。另檢視 390 與 1280 寬結果頁。由 3177 經 API 代理逐一送出三個虛構本機案例和三個封存案例，6/6 回應 HTTP 200。標準薪資 −1,000 元，分期回放住宿資訊不足。
+- [學生試做](student-guide.md#決賽試做)的改數字、刪 full、加 not 均經本機規則核對。已驗證新凍結檔，建立空白練習與盲表。未執行真人研究、人核、學生答辯、實機讀屏、新的雲端推論或本輪 Docker 重測。未重新送件或部署。歷史紀錄依原版本保留。
+- 另外用此機終端預設 Node 26.0.0 啟動既有建置，`backend/.venv/bin/python backend/demo.py --check` 與加上 `--local-only` 各跑一次均通過，回放分別為 3/3 和 0/3，雲端關閉。開發建置版本仍為 Node 24。
+
+### 決賽前後模擬評分
+
+2026-12-13 由 Claude 在兩個獨立的只讀工作階段，使用同一份自訂等權評分說明。各項滿分 25。初評創意與問題價值 20、技術與 AI 深度 19、跨域與團隊證據 11、完整性與展示解說 20，合計 70/100。複評依序 20、16、11、21，合計 68/100。主辦未公布對應配分，兩次評閱看到的執行證據不同，不能用分差推估名次。
+
+複評重現了四個試做變化、403 項後端測試、挑戰題和無封存自檢。扣分集中在 v4 漏報、未有學生實作紀錄或真人試用、離線展示只能回放 AI、前端主檔過長及尚未提交。複評沒有查驗私有封存、瀏覽器測試或學生現場表現。工程測試和外部驗收分開記錄。
+
+## 18. 2026-12-13 公開教材與固定版本驗收
+
+- Codex 實作與驗證 p0.8.2。[比較規格](comparison-engine.md#a1g-教材欄位與條件2026-12-13p082)列出年資、雙語文字與付款條件的改動。保留貼上及 TXT 流程，新增[學生用虛構雙檔](student-guide.md#兩份文件找三個問題)。
+- backend 執行 `.venv/bin/python -m pytest -q --tb=short` 453/453、`.venv/bin/ruff check .`、`.venv/bin/ruff format --check .`、`.venv/bin/mypy app eval demo.py` 通過。公開教材、原有封存重評與合成題分母見[評測紀錄](research-evaluation.md#教材與新題驗收)。已把新增的兩個引擎模組納入版本檢查。`verify_freeze` 核對 `synthetic-draft-v4.20261213-p082.freeze.json` 通過，兩份練習各 8 題、兩份盲表各 33 題，答案均空白。
+- web 在 Node 24 完成 lint、typecheck；沿用同版前端正式建置。根目錄 `backend/.venv/bin/python backend/demo.py` 離線自檢通過，回放 3/3、雲端關閉。web 執行 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm test --workers=3` 通過 58/58，含桌面與手機 Chromium 匯入雙檔。未測實體手機、實際讀屏、Docker、新雲端模型或學生現場表現。未重新送件或部署。
+- 另以 `backend/.venv/bin/python backend/demo.py --check --local-only` 測 p0.8.2，0/3 回放、雲端關閉，仍通過自檢。Claude 只讀評分為 21、20、12、20，合計 73/100。另一次缺少 8000 後端的瀏覽器測試無法驗證完整操作，與上述 3177 的整合驗收分列。
+
+### p0.8.3 免付費用修正
+
+Codex 重現並修正[英文住宿免付反例](research-evaluation.md#評審反例回歸)，包含 12 個新增測試。後端同上指令 465/465、Ruff 檢查與格式、mypy 均通過。本機正式建置搭配 p0.8.3，自檢通過、回放 3/3、雲端關閉，同一組瀏覽器測試 58/58。重建並驗證 `synthetic-draft-v4.20261213-p083.freeze.json`，確認 A、B 各有 8 題練習、33 題盲表，均空白。學生請用 [p083 表單路徑](student-guide.md#3-標註課選做升級為人工核對的參考答案)。p082 保留作歷史版本。
+
+### 定稿模擬評分與限制
+
+Claude 另一次只讀模擬評審對 p0.8.3 依序給創意 21、技術 18、跨域與團隊證據 10、完整性 20，合計 **69/100**。沿用每項 25 的隊內自訂量表。與 p0.8.2 的 73 分相比，技術、跨域與團隊證據各低 2 分。評審自擬案例與採用的驗證證據不同，不可解讀為同一份測驗退步 4 分。未有學生實作紀錄、真人試用或人工裁決。最終評審過程為程序內 API 測試，沒有獨立重跑 465 項後端與 58 項瀏覽器測試。Claude 僅評分及指出缺點。
+
+Codex 以本機引擎重現三類邊界。將英文練習檔第 5 行改為 `Two rest days each week.` 或 `You get one day off each week.`，契約仍寫每七日，依 A1e 不推定週期起訖相同，回 PERIOD_MISMATCH。改為 `Rest: 2 days per week.` 則英文主張漏抓，錯成只有契約；第 3 行改為 `Workers who use the dorm pay TWD 1,450 per month.` 則退回資訊不足。保留這些例子作為限制，不調整既有驗收分數。
+
+## 19. 2026-12-14 決賽 A1 展示海報
+
+Codex 製作並核對[展示檔案](competition.md#決賽展示海報2026-12-14)。以 Playwright 在本機工作台開啟繁中標準虛構範例，擷取薪資結果。後端重跑 eval.holdout_pairs（14/25，漏報 4/10）、eval.teaching（16/16）、eval.handbook（8/8），均為 p0.8.3 回歸，無新推論或真人驗證。已檢查 HTML 離線修改、儲存後重開與列印隱藏工具列。Chromium 匯出並校準 PDF 頁框，pdfinfo 驗證一頁 A1，pdffonts 確認字型嵌入，pdfimages 顯示截圖 4096 × 2412 像素、331 × 330 ppi。pdftoppm 轉圖檢查版面。未做實體校色、打樣或攤位距離驗收。
+
+同日印刷修訂版位於 `output/pdf/print/`。Codex 以 Playwright 重擷取本機工作台雙邊引文，改用底薪算式與住宿分期圖。PyMuPDF 量測主標約 132 pt、算式約 70 pt、案例內文約 24–25 pt。明確設定無出血版各頁框後，兩款 PDF 的 TrimBox 均為 594 × 841 mm，出血版 MediaBox 與 BleedBox 為 600 × 847 mm。pdffonts 確認字型嵌入，pdfimages 確認截圖 4368 × 1272 像素、335 × 335 ppi。pdftoppm 轉圖比對頁框修訂前後相同。兩款海報及 A4 原寸局部校樣均通過 Ghostscript 讀取檢查。未做印廠色彩轉換或實體試印，未新增評測結果。
+
+Codex 同日移除海報最末行的版本、日期與製作註記，放大結語與限制說明，同步更新 HTML、兩款 A1 PDF 和預覽。以 PyMuPDF 比對頁尾以外的正文字符計數相同，另以 Poppler 轉圖檢查版面。兩款 PDF 均為單頁，成品尺寸與出血規格維持不變，字型已嵌入，截圖仍為 335 ppi，Ghostscript 讀取通過。A4 局部校樣不含頁尾，沿用原檔。

@@ -2,7 +2,22 @@
 
 FastAPI 接收兩份文字，為每個核對項目回傳適用條件、五態、原文位置及中英提問。相同引擎也用於 V2 評測。產品預設以本機規則擷取文字，可在未設定模型的環境中比較及展示。
 
+## 決賽版離線驗收
+
+p0.8.3 由 `app/leave_table.py` 解析特休分列，`app/situations.py` 核對給付與使用條件。凍結清單涵蓋這兩個模組。從 backend 執行以下命令，使用同一個本機比較入口與計分器，不需要模型金鑰。
+
+```sh
+.venv/bin/python -m eval.finals_probe
+.venv/bin/python -m eval.fresh_pairs
+.venv/bin/python -m eval.transfer_pairs
+.venv/bin/python -m eval.holdout_pairs
+```
+
+最後一組在版本固定後首次執行。另有 `.venv/bin/python -m eval.teaching` 與 `.venv/bin/python -m eval.handbook`，須有雜湊相符的本機公開教材節錄。詳見[驗收方法和分母](../docs/research-evaluation.md#教材與新題驗收)。
+
 ## 本機啟動
+
+決賽使用[離線啟動](../README.md#決賽離線展示)。`demo.py` 只啟動本機正式建置與停用雲端的 API，使用 3177 與 8177。它只嘗試載入 `private/eval/` 下三筆已知的 2026-11-30 展示封存，逐一比對 SHA-256，再由原有載入器確認文件綁定及展示許可。未找到或雜湊不符會略過，請檢查啟動時的回放筆數。自檢會透過 Next.js 代理比對標準案例並實跑每筆已載入的回放和直接判讀對照，失敗時停止兩個程序。一般開發仍可用下列方式獨立啟動。
 
 在 `backend/` 使用 Python 3.12 和 uv：
 

@@ -6,7 +6,7 @@
 - Repository name：`MigrantContract_AI`
 - Project slug：`migrantcontract-ai`
 - Local Docker Compose project：`migrantcontract_ai`
-- Stage：`competition`
+- Stage：`competition`（已晉級，決賽操作與限制見[競賽文件](competition.md#決賽現場)）
 - Product type：`web`
 - Bootstrap mode：`executable`
 - Deployment：`unconfirmed`
