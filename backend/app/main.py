@@ -9,7 +9,7 @@ from time import monotonic
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .baseline import build_direct_baseline, failed_baseline
+from .desktop_session import DESKTOP_MODELS, SESSION_PATH, DesktopSession
 from .engine import analyze
 from .example import example_request, example_scenarios
 from .ingest import ingest_pair
@@ -197,10 +198,10 @@ def live_direct_baseline(
     )
 
 
-def evaluation_summary() -> dict[str, Any]:
+def evaluation_summary(*, desktop: bool = False) -> dict[str, Any]:
     """Read only explicit formal scorer output; expose only validated aggregate counters."""
     unavailable = {"available": False, "scoring_status": "unavailable", "variants": {}}
-    path = os.getenv("MIGRANT_EVAL_SUMMARY_FILE")
+    path = None if desktop else os.getenv("MIGRANT_EVAL_SUMMARY_FILE")
     if not path:
         return unavailable
     try:
@@ -285,27 +286,34 @@ def create_app(
     provider: OpenAIProvider | None = None,
     replay: ReplayBundle | None = None,
     daily_requests: int | None = None,
+    *,
+    desktop: bool = False,
+    desktop_replays: list[ReplayBundle] | None = None,
 ) -> FastAPI:
-    config = provider.config if provider else ProviderConfig.from_env()
-    provider = provider or OpenAIProvider(config)
-    available = config.provider == "openai" and bool(
-        config.model and os.getenv("OPENAI_API_KEY")
-    )
-    replays, replay_warning = load_replays() if replay is None else ([replay], None)
+    session = DesktopSession() if desktop else None
+    web_provider = None
+    if desktop:
+        replays, replay_warning = desktop_replays or [], None
+    else:
+        provider = provider or OpenAIProvider()
+        config = provider.config
+        if config.provider == "openai" and config.model and os.getenv("OPENAI_API_KEY"):
+            web_provider = provider
+        replays, replay_warning = load_replays() if replay is None else ([replay], None)
     offered_replays = public_replays(replays)
     first_replay = next(iter(offered_replays.values()), None)
     scenarios = {scenario["id"]: scenario for scenario in example_scenarios()}
-    daily_requests = (
-        daily_requests
-        if daily_requests is not None
-        else int(os.getenv("MIGRANT_OPENAI_DAILY_REQUESTS", "20"))
-    )
+    if daily_requests is None:
+        daily_requests = (
+            20 if desktop else int(os.getenv("MIGRANT_OPENAI_DAILY_REQUESTS", "20"))
+        )
     if daily_requests < 1 or daily_requests > 500:
         raise ValueError("MIGRANT_OPENAI_DAILY_REQUESTS must be 1–500")
     quota = CloudQuota(daily_requests)
     app = FastAPI(
         title="MigrantContract",
         version="1.0.0",
+        redirect_slashes=not desktop,
         telemetry={
             "auto_configure": False,
             "tracing": False,
@@ -356,6 +364,21 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    if session is not None:
+
+        @app.post(SESSION_PATH, include_in_schema=False)
+        async def configure_session(request: Request) -> dict[str, str]:
+            result = await session.configure(request)
+            if result is None:
+                raise APIError("provider_unavailable")
+            return result
+
+        @app.delete(SESSION_PATH, include_in_schema=False, status_code=204)
+        async def revoke_session(request: Request) -> Response:
+            if not await session.revoke(request):
+                raise APIError("provider_unavailable")
+            return Response(status_code=204)
+
     @app.get("/api/v1/options")
     async def options() -> dict[str, Any]:
         replay_options = []
@@ -388,7 +411,8 @@ def create_app(
                 }
             )
         return {
-            "model_available": available,
+            "model_available": web_provider is not None,
+            **({"desktop_models": DESKTOP_MODELS} if desktop else {}),
             "replay_available": first_replay is not None,
             "replay_has_baseline": bool(first_replay and first_replay.direct_baseline),
             "replay_warning": replay_warning,
@@ -398,7 +422,7 @@ def create_app(
 
     @app.get("/api/v1/evaluation-summary")
     async def eval_summary() -> dict[str, Any]:
-        return evaluation_summary()
+        return evaluation_summary(desktop=desktop)
 
     @app.get("/api/v1/examples")
     async def examples() -> list[dict]:
@@ -435,7 +459,7 @@ def create_app(
         return PreviewResponse(documents=ingest_pair(payload))
 
     @app.post("/api/v1/compare", responses=error_responses)
-    async def compare(payload: CompareRequest) -> CompareResponse:
+    async def compare(payload: CompareRequest, request: Request) -> CompareResponse:
         if payload.mode == "local" and payload.direct_baseline:
             raise APIError("invalid_input")
         if not payload.same_job:
@@ -450,8 +474,10 @@ def create_app(
             if payload.mode == "live":
                 if not payload.cloud_consent:
                     raise APIError("cloud_consent_required")
-                if not available:
+                provider = session.resolve(request) if session else web_provider
+                if provider is None:
                     raise APIError("provider_unavailable")
+                config = provider.config
                 calls = 2 if payload.direct_baseline else 1
                 quota.reserve(calls * (config.format_retries + 1))
                 try:
@@ -486,7 +512,8 @@ def create_app(
                         if candidate.binding() == bound_request
                         # Hash-only fixtures are supported for an explicitly injected bundle.
                         or (
-                            candidate is replay
+                            not desktop
+                            and candidate is replay
                             and candidate.binding() == legacy_request
                         )
                     ),

@@ -9,6 +9,8 @@
 - Stage：`competition`（已晉級，決賽操作與限制見[競賽文件](competition.md#決賽現場)）
 - Product type：`web`
 - Bootstrap mode：`executable`
+- Distribution：本機瀏覽器工作台另有[可攜教學版](portable.md)，封裝工具在 `infra/portable/`。
+
 - Deployment：`unconfirmed`
 - Team collaboration：`true`
 - Technology policy：未指定時採公司技術基線

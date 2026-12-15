@@ -103,3 +103,7 @@ provenance 包含 provider（openai/codex）、model_id（記錄標籤，可空�
 ## 本機決賽啟動
 
 `backend/demo.py` 在 127.0.0.1 啟動已建置的 Next.js（3177）及 FastAPI（8177），經同一個前端代理測試選項、標準差額及所有已載入回放。雲端停用，後端仍是唯一判定來源。Ctrl+C 或自檢結束會停止子程序。[啟動方式](../README.md#決賽離線展示)
+
+## 免安裝教學版
+
+`infra/portable/export.mjs` 隔離匯出 Next.js 用戶端頁面，排除僅供 Node 伺服器使用的 API handlers。PyInstaller 將靜態檔與 FastAPI 放進同一套本機程式。瀏覽器不需安裝執行環境。`backend/portable.py` 先由作業系統分配 loopback 埠，沿用同一 socket，將允許的 /api 路徑交給 /api/v1，比對規則沿用正式後端。結束按鈕會停止該次程序，長時間未收到心跳或操作時亦會關閉。詳見[使用與打包](portable.md)。
