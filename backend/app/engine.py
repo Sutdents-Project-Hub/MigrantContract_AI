@@ -51,7 +51,7 @@ from .validation import (
     validate_extraction,
 )
 
-RULES_VERSION = "p0.8.3"
+RULES_VERSION = "p0.9.1"
 UNCERTAIN = Status.INSUFFICIENT_OR_UNCERTAIN
 INCOMPARABLE = Status.NOT_DIRECTLY_COMPARABLE
 DIFFERENCE = Status.COMPARABLE_DIFFERENCE
@@ -175,6 +175,9 @@ def comparable(
     ):
         return INCOMPARABLE, ["CONDITION_MISMATCH"], None
     free = is_free(ad) or is_free(contract)
+    if free and any(c.payer == "employer" and not is_free(c) for c in (ad, contract)):
+        # An employer's own expense does not establish a charge to the worker.
+        return INCOMPARABLE, ["PAY_BASIS_MISMATCH"], None
     if (
         ad.unit == "money"
         and ad.currency
@@ -293,7 +296,15 @@ def calculate(
         currency=ad.currency,
         unit=ad.unit or "",
         assumptions=[
-            item for item in [ad.period.unit, ad.tax_basis, ad.pay_basis] if item
+            item
+            for item in [
+                "per_meal"
+                if ad.topic == Topic.FOOD and ad.period.unit is None
+                else ad.period.unit,
+                ad.tax_basis,
+                ad.pay_basis,
+            ]
+            if item
         ],
     )
 
@@ -384,6 +395,11 @@ def segment_compare(
             status, reasons = INCOMPARABLE, ["COVERAGE_GAP"]
         elif len({signature(claim) for claim in candidates}) != 1:
             status, reasons = UNCERTAIN, ["AMBIGUOUS_ALIGNMENT"]
+        elif ad.topic == Topic.ANNUAL_LEAVE and any(
+            interval(ad, None) != interval(c, None) for c in candidates
+        ):
+            # A leave grant covers its entire service band, not a prorated overlap.
+            status, reasons = INCOMPARABLE, ["COVERAGE_GAP"]
         elif (
             not explicit_interval(ad)
             and any(explicit_interval(claim) for claim in candidates)

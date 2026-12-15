@@ -31,6 +31,7 @@ const enumLabels: Record<string, Labels> = {
   overtime: ["overtime pay", "加班費"],
   bonus: ["bonus", "獎金"],
   fee: ["fee", "費用"],
+  per_meal: ["per meal", "每餐"],
   fixed: ["fixed", "固定"],
   guaranteed: ["guaranteed", "保證"],
   guaranteed_min: ["guaranteed minimum", "保證下限"],
@@ -83,10 +84,14 @@ function formatNumber(value: string) {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-export function formatCalculation(calculation: Calculation, locale: Locale) {
-  const unit = calculation.currency || (calculation.unit && calculation.unit !== "money" ? enumLabel(calculation.unit, locale) : "");
+export function formatResult(calculation: Calculation, locale: Locale) {
+  const unit = locale === "en" && calculation.unit === "days" && Math.abs(Number(calculation.result)) === 1 ? "day" : calculation.currency || (calculation.unit && calculation.unit !== "money" ? enumLabel(calculation.unit, locale) : "");
   const unitSpace = calculation.currency || locale === "en" ? "\u00a0" : "";
-  const result = `${formatNumber(calculation.result)}${unit ? unitSpace + unit : ""}`;
+  return `${formatNumber(calculation.result)}${unit ? unitSpace + unit : ""}`;
+}
+
+export function formatCalculation(calculation: Calculation, locale: Locale) {
+  const result = formatResult(calculation, locale);
   const operator = calculation.operation === "add" ? "+" :
     ["subtract", "specified_deductions", "minimum_shortfall"].includes(calculation.operation) ? "−" : null;
   if (!operator) return result;
@@ -94,7 +99,23 @@ export function formatCalculation(calculation: Calculation, locale: Locale) {
   return `${operands}${calculation.currency ? `\u00a0${calculation.currency}` : ""} = ${result}`;
 }
 
-type BasisGroup = { label: string; values: string[][] };
+// These labels describe the supplied basis only. Never infer a missing value
+// from the other document, or compute a comparison in the browser.
+function conditionLabel(kind: string, value: string, locale: Locale) {
+  const en = locale === "en";
+  if (value === "true" && ["full_month", "throughout_contract"].includes(kind))
+    return enumLabel(kind, locale);
+  if (kind === "overtime_guarantee" && value === "not_guaranteed")
+    return en ? "Overtime not guaranteed" : "不保證加班";
+  if (kind === "attendance" && value === "required")
+    return en ? "Attendance required" : "須符合出勤條件";
+  if (/^\d+$/.test(value)) {
+    if (kind === "service_month_start") return en ? "From month " + value : "第 " + value + " 個月起";
+    if (kind === "service_month_end") return en ? "Through month " + value : "至第 " + value + " 個月止";
+    if (kind === "service_threshold") return en ? value + " months of service" : "年資滿 " + value + " 個月";
+  }
+  return en ? "Check the original condition" : "條件待核對原文";
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -104,80 +125,81 @@ function formatClaim(item: unknown, locale: Locale) {
   const en = locale === "en";
   const claim = record(item);
   const quantity = record(claim.quantity);
-  const currency = typeof claim.currency === "string" ? claim.currency : "";
-  const singular = typeof quantity.value === "string" && Number(quantity.value) === 1;
-  const quantityUnit = typeof claim.unit === "string" && claim.unit !== "money"
-    ? en && singular && /s$/.test(enumLabel(claim.unit, locale))
-      ? enumLabel(claim.unit, locale).slice(0, -1)
-      : enumLabel(claim.unit, locale)
-    : "";
-  const value = typeof quantity.value === "string"
-    ? formatNumber(quantity.value)
-    : typeof quantity.lower === "string" && typeof quantity.upper === "string"
-      ? `${formatNumber(quantity.lower)}–${formatNumber(quantity.upper)}`
-      : "";
-  const parts: string[] = [];
-  if (value) {
-    const suffix = currency || quantityUnit;
-    parts.push(suffix ? `${value}${currency || en ? "\u00a0" : ""}${suffix}` : value);
-  } else if (typeof quantity.text === "string" && quantity.text) {
-    parts.push(quantity.text);
-  }
   const period = record(claim.period);
-  if (typeof period.unit === "string") {
-    const name = translate(periodUnits, period.unit, locale, enumLabels.unspecified);
-    const count = typeof period.count === "string" ? period.count : "1";
-    if (period.unit === "contract") parts.push(en ? "per contract term" : "按契約期間");
-    else if (Object.hasOwn(periodUnits, period.unit)) {
-      parts.push(en
-        ? count === "1" ? `per ${name}` : `every ${count} ${name}s`
-        : `每${count === "1" ? "" : count}${name}`);
-    }
-  }
-  for (const field of ["modality", "tax_basis", "subtype", "pay_basis", "collection_method"] as const) {
+  const label = (field: string) => {
     const value = claim[field];
-    if (typeof value !== "string" || ["unknown", "unspecified"].includes(value)) continue;
-    const label = field === "subtype" ? subtypeLabel(value, locale) : enumLabel(value, locale);
-    if (!parts.includes(label)) parts.push(label);
+    if (typeof value !== "string" || ["unknown", "unspecified"].includes(value)) return "";
+    return field === "subtype" ? subtypeLabel(value, locale) : enumLabel(value, locale);
+  };
+  const number = (v: unknown) => typeof v === "string" ? formatNumber(v) : "";
+  const low = number(quantity.lower);
+  const high = number(quantity.upper);
+  const bound = (inclusive: unknown, lower: boolean) => {
+    if (inclusive === true) return lower ? "≥ " : "≤ ";
+    if (inclusive === false) return lower ? "> " : "< ";
+    return lower ? (en ? "Lower bound " : "下限 ") : (en ? "Upper bound " : "上限 ");
+  };
+  const amount = low && high ? bound(quantity.lower_inclusive, true) + low + " / " + bound(quantity.upper_inclusive, false) + high
+    : low ? bound(quantity.lower_inclusive, true) + low
+    : high ? bound(quantity.upper_inclusive, false) + high
+    : number(quantity.value);
+  const unit = claim.unit === "money" ? "" : label("unit");
+  const suffix = en && amount === "1" ? unit.replace(/s$/, "") : unit;
+  const value = amount ? [amount, suffix].filter(Boolean).join(en ? " " : "")
+    : typeof quantity.text === "string" ? quantity.text : "";
+  let frequency = "";
+  if (period.unit === "contract") frequency = en ? "per contract term" : "按契約期間";
+  else if (typeof period.unit === "string" && Object.hasOwn(periodUnits, period.unit) && period.count) {
+    const name = enumLabel(period.unit, locale);
+    frequency = en
+      ? period.count === "1" ? "per " + name : "every " + period.count + " " + name + "s"
+      : "每" + (period.count === "1" ? "" : period.count) + name;
   }
-  if (claim.includes_overtime === false) parts.push(en ? "excluding overtime" : "不含加班");
-  if (claim.includes_overtime === true) parts.push(en ? "including overtime" : "含加班");
-  if (typeof claim.payer === "string" && claim.payer !== "unspecified")
-    parts.push(`${en ? "Paid by " : "付款方為"}${enumLabel(claim.payer, locale)}`);
-  if (typeof claim.recipient === "string" && claim.recipient !== "unspecified")
-    parts.push(`${en ? "Paid to " : "收款方為"}${enumLabel(claim.recipient, locale)}`);
-  return parts;
+  const conditions = Array.isArray(claim.conditions) ? claim.conditions.map((item) => {
+    const c = record(item);
+    return conditionLabel(String(c.kind), String(c.value), locale);
+  }) : [];
+  return {
+    subtype: label("subtype") || label("pay_basis"),
+    value,
+    currency: typeof claim.currency === "string" ? claim.currency : "",
+    period: frequency,
+    modality: label("modality"),
+    tax_basis: label("tax_basis"),
+    overtime: claim.includes_overtime === true ? (en ? "Included" : "含加班費")
+      : claim.includes_overtime === false ? (en ? "Excluded" : "不含加班費") : "",
+    payer: label("payer"),
+    recipient: label("recipient"),
+    collection_method: label("collection_method"),
+    conditions: conditions.join(en ? "; " : "、"),
+  };
 }
 
-export function formatBasis(basis: Record<string, unknown>, locale: Locale): BasisGroup[] {
-  const en = locale === "en";
-  const sides = [
-    { key: "advertisement", label: en ? "Recruitment" : "招募" },
-    { key: "contract", label: en ? "Contract" : "契約" },
-  ];
-  const grouped = sides.map(({ key, label }) => {
-    const claims = basis[key];
-    return { label, values: Array.isArray(claims) ? claims.map((claim) => formatClaim(claim, locale)).filter((parts) => parts.length > 0) : [] };
-  });
-  if (grouped.some(({ values }) => values.length)) return grouped;
+type Facts = ReturnType<typeof formatClaim>;
+const fields: Record<keyof Facts, Labels> = {
+  subtype: ["Item", "項目"], value: ["Value", "數值"], currency: ["Currency", "幣別"],
+  period: ["Period", "週期"], modality: ["Terms", "性質"], tax_basis: ["Tax", "稅別"],
+  overtime: ["Overtime", "加班費"], payer: ["Paid by", "付款方"], recipient: ["Paid to", "收款方"],
+  collection_method: ["Collection", "收取方式"], conditions: ["Conditions", "適用條件"],
+};
 
-  // Older replay payloads can carry a single flat basis.
-  const fields: Record<string, Labels> = {
-    currency: ["Currency", "幣別"],
-    period: ["Period", "期間"],
-    modality: ["Amount type", "金額性質"],
-    tax_basis: ["Tax basis", "稅基"],
-    payer: ["Payer", "付款方"],
-    recipient: ["Recipient", "收款方"],
-    collection_method: ["Collection method", "收取方式"],
-    conditions: ["Conditions", "條件"],
-  };
-  return Object.entries(fields).flatMap(([key, label]) => {
-    const value = basis[key];
-    if (typeof value !== "string" || !value) return [];
-    return [{
-      label: label[en ? 0 : 1],
-      values: [[key === "currency" && /^[A-Z]{3}$/.test(value) ? value : enumLabel(value, locale)]],
-    }];
+export function formatBasis(basis: Record<string, unknown>, locale: Locale) {
+  const read = (items: unknown) => Array.isArray(items) ? items.map((item) => formatClaim(item, locale)) : [];
+  const ad = read(basis.advertisement);
+  const contract = read(basis.contract);
+  const keys = Object.keys(fields) as (keyof Facts)[];
+  const rows = keys.flatMap(key => {
+    const left = ad.map(c => c[key]);
+    const right = contract.map(c => c[key]);
+    return [...left, ...right].some(Boolean)
+      ? [{ label: fields[key][locale === "en" ? 0 : 1], left, right }] : [];
   });
+  // A flat legacy replay does not identify sides. Never assign it to either document.
+  const legacy = rows.length ? [] : keys.flatMap(key => {
+    const item = basis[key];
+    if (typeof item !== "string" || !item) return [];
+    const value = key === "currency" && /^[A-Z]{3}$/.test(item) ? item : enumLabel(item, locale);
+    return [fields[key][locale === "en" ? 0 : 1] + " · " + value];
+  });
+  return { rows, legacy };
 }

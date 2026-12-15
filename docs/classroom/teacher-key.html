@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教師核對與計分｜跨國移工合約比對助手</title>
+<style>
+@page { size: A4 portrait; margin: 14mm 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #14294e; font: 10.8pt/1.46 "PingFang TC","Microsoft JhengHei",sans-serif; }
+section { break-after: page; }
+section:last-child { break-after: auto; }
+header,footer { display: flex; justify-content: space-between; gap: 3mm; align-items: baseline; font-size: 10pt; }
+header { border-top: 1mm solid #2547b8; padding-top: 2mm; font-weight: 700; }
+footer { margin-top: 3mm; padding-top: 2mm; border-top: .35mm solid; }
+h1 { margin: 4mm 0 2mm; font-size: 22pt; color: #14294e; line-height: 1.25; }
+h2 { margin: 3mm 0 1mm; font-size: 13pt; }
+p { margin: 1.6mm 0; }
+aside { border-left: 1mm solid #2547b8; padding-left: 3mm; margin: 3mm 0; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 2mm 0; font-size: 10.5pt; line-height: 1.4; }
+th,td { text-align: left; padding: 1.25mm 2mm; border: .25mm solid #758391; overflow-wrap: anywhere; }
+th { background: #e8edfb; }
+tr { break-inside: avoid; }
+.fill td { height: 10mm; }
+.tall td { height: 18mm; }
+.line { height: 9mm; border-bottom: .25mm solid #87929c; }
+code { font: 10.5pt/1.45 Menlo,Consolas,monospace; overflow-wrap: anywhere; }
+small { font-size: 10pt; }
+@media screen {
+  body { background: #e1e7eb; }
+  section { max-width: 210mm; margin: 6mm auto; padding: 14mm 15mm; background: white; }
+  nav { text-align: center; padding: 3mm; }
+  button { font: inherit; padding: 1mm 4mm; }
+}
+@media screen and (max-width: 650px) { section { padding: 5mm; } }
+@media print { nav { display: none; } }
+</style>
+</head>
+<body>
+<nav><button onclick="window.print()">列印</button>　A4 直式・縮放 100%・關閉頁首頁尾</nav>
+<section>
+<header><span>跨國移工合約比對助手　／　教師用</span><span>收卷後再公布</span></header>
+<h1>四堂課怎麼核對？</h1>
+<aside>以下是 AI 編製的教學參考。先讓學生指出原句，再聽推理。系統與預期不符時保留版本、輸入和畫面。分工只看當事人能拿出的實作證據。</aside>
+<h2>第一堂　先確認薪資基礎</h2>
+<p>A01 保證整月稅前底薪，不含加班。C01 指出整月，C02 是稅前底薪，加班另計。每整月契約減招募為 33,000 − 34,000 ＝ −1,000 元。A02 的 <code>may reach</code> 有加班條件，C03 沒保證加班。可以問「沒有加班，做滿整月的稅前底薪是多少？」</p>
+<p>① 乙 可比差異　② 丙 不可直接比較　③ 甲 一致　④ 丁 僅單邊載明　⑤ 戊 資訊不足。</p>
+<h2>第二堂　每次只改一項，核對的是底薪列</h2>
+<table>
+<tr><th style="width:25%">標準範例</th><th>預期與引導追問</th></tr>
+<tr><td>原文</td><td>A01、C01–02，契約少 1,000 元。哪些字說明整月？</td></tr>
+<tr><td>改 60,000</td><td>仍少 1,000 元。加班後的收入上限改變，底薪有變嗎？</td></tr>
+<tr><td>改 34,000</td><td>底薪一致，住宿仍有差異。單列能代表整份契約嗎？</td></tr>
+<tr><td>刪 full</td><td>不可直接比較，沒有差額。每月是否等於做滿整月？</td></tr>
+<tr><td>加 not</td><td>資訊不足，沒有差額。原數字被否定，新金額在哪裡？</td></tr>
+</table>
+<p>七號線各 8 段。A06、C06 為特休標題。A07、C07 第二年 8 對 7 天，少 1 天。A08、C08 第三年都是 10 天。可問「滿一年未滿兩年時，到底有幾天帶薪特休？」</p>
+<h2>第三堂　只展示副本，不動正式引擎</h2>
+<p>原題依序為一致、可比差異、資訊不足、資訊不足、一致。最後一題應為可比差異。只把條件改成下行。保留前兩個缺值檢查，否則未知收法也可能被當成差異。</p>
+<p><code>if offer != contract or offer_method != contract_method:</code></p>
+<p>可加在清單末尾的反向測試　<code>("反向", 850, 850, "扣薪", "另付", "可比差異"),</code></p>
+<p>AI 本機示範依序通過 4/5、5/5、6/6。要看學生自己的三次輸出，也要能解釋舊題重跑可檢查有沒有改壞其他判斷。這支程式只比較已整理的值。</p>
+<h2>第四堂　五題口頭核對重點</h2>
+<p>1　能讀英文的臺灣製造業移工，簽約前核對兩份文字。上限與底薪基礎不同。</p>
+<p>2　本機用規則找條款，回放重用封存，雲端才會新抽取。五態、差額由引擎決定。</p>
+<p>3　分期案例 A02、C02–03。前 3 月免費，第 4 月起每月扣 2,000 元。回放時另查「餐宿合計另計」。</p>
+<p>4　比對不判合法或安全。p0.8.2 首測合成題 14/25 對通過，漏報重大差異 4/10。</p>
+<p>5　請本人指出一筆紀錄、重現一項操作，說明具體協助和未完成處。沒有預填答案。</p>
+<footer><span>對照學生實作單與手冊。首測依研究設計「凍結後首次驗收」，AI 標註。</span><b>01 / 03</b></footer>
+</section>
+<section>
+<header><span>跨國移工合約比對助手　／　教師用</span><span>請勿連同試用單發放</span></header>
+<h1>甲乙兩輪，怎麼給分？</h1>
+<aside>每題 1 分，下表要點齊全得 1 分，意思相同的表達也接受。漏項、錯答、到時空白記 0 分。試用單上的段號可用文件行號代替。題組甲乙都用 A 代表招募、C 代表契約。</aside>
+<h2>01　先按原文評分，再核對工具</h2>
+<table>
+<tr><th style="width:16%">任務</th><th>甲　／　二號線組裝員</th><th>乙　／　五號線包裝員</th></tr>
+<tr><td>1　底薪</td><td>A02 新臺幣 35,600，C02 為 34,800。契約每整月少 800 元。</td><td>A04 新臺幣 36,700，C04 為 37,500。契約每整月多 800 元。</td></tr>
+<tr><td>2　總收入</td><td>A03 的 46,000 元不保證。英文有 may reach 或 when overtime is available，C03 依加班時數或不保證加班。</td><td>A05 的 48,000 元不保證。英文有 may reach 或 when overtime is available，C05 依加班時數或不保證加班。</td></tr>
+<tr><td>3　伙食</td><td>A05 勞工另付，C05 自薪資扣除。每月都為 1,200 元，收法不同。</td><td>A03 自薪資扣除，C03 勞工另付。每月都為 1,400 元，收法不同。</td></tr>
+<tr><td>4　特休</td><td>A07 七天。C07 天數「□」無法確定，需追問滿一年後每年帶薪特休天數。</td><td>A07 八天。C07 天數「□」無法確定，需追問滿一年後每年帶薪特休天數。</td></tr>
+</table>
+<p>兩組 C01 都規定整月。第 1 題能標明兩個金額所在行即可。第 2 題要兩側的原文關鍵字。第 4 題問「滿一年後，每年帶薪特休確定有幾天？」可接受，單寫「請確認」不夠具體。</p>
+<h2>02　輪次分派</h2>
+<p>找 6–10 名自願、未看過甲乙題或示範的同學。洗勻下列四張順序卡的代號，每人抽一張，抽完再洗下一組。每人讀兩組、兩種方式各一次。另發隨機代碼，不與學習代號連結。</p>
+<table>
+<tr><th>順序卡</th><th>①</th><th>②</th><th>③</th><th>④</th></tr>
+<tr><td>第 1 輪</td><td>甲原文</td><td>乙工具</td><td>乙原文</td><td>甲工具</td></tr>
+<tr><td>第 2 輪</td><td>乙工具</td><td>甲原文</td><td>甲工具</td><td>乙原文</td></tr>
+</table>
+<h2>03　每輪同樣計時</h2>
+<p>事先開好兩份 TXT。工具輪另備相同 TXT 的本機結果。先遮畫面，發單讀題。說「開始」同時揭開與計時，交卷或滿 360 秒收卷。計入找證據與書寫，不計匯入和等待分析。中間收走上輪材料、清除畫面，休息 1 分鐘，不公布答案。</p>
+<p>兩輪都不教解法。若中止、被提示或設備異常，記錄現況，不納入配對。要求撤回時移除該代碼兩張表。沒人參加時只做功能走查，不填真人數字。</p>
+<footer><span>兩組依相同篇幅結構和任務設計，尚未由真人驗證難度相等。</span><b>02 / 03</b></footer>
+</section>
+<section>
+<header><span>跨國移工合約比對助手　／　教師用</span><span>僅供班內匿名彙整</span></header>
+<h1>同學試用，兩種方式各記一次</h1>
+<p>日期 _____________　規則版本 _____________　語言 ___________　設備類型 ___________</p>
+<p>同意後開始 ____ 人　中止 ____ 人　提示或設備異常 ____ 人　有效配對 N ＝ ____ 人</p>
+<aside>每人一列，照方式登記，先做工具的人也填在工具欄。保留兩張逐題試用單。狀態填「配對」或未納入原因。只統計兩輪都交卷或到時、沒有提示和設備異常的人。</aside>
+<table class="fill">
+<tr><th style="width:14%">代碼</th><th style="width:10%">順序卡</th><th>原文<br>得分 / 4</th><th>原文<br>秒數</th><th>工具<br>得分 / 4</th><th>工具<br>秒數</th><th style="width:24%">狀態／卡住的步驟</th></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<h2>兩種方式用同一批人和相同分母</h2>
+<table class="fill">
+<tr><th style="width:17%">方式</th><th>答對題數 / (4 × N)</th><th>正確率</th><th>時間中位數（秒）</th><th>到時人數 / N</th></tr>
+<tr><td>原文</td><td>　　　 /</td><td>　　　%</td><td></td><td>　　 /</td></tr>
+<tr><td>工具</td><td>　　　 /</td><td>　　　%</td><td></td><td>　　 /</td></tr>
+</table>
+<p>正確率為答對題數除以總題數，再乘 100%。時間各自由短到長排列，取中間值，偶數人取中央兩值平均。到時記 360 秒。N 為零就寫「無有效配對」，不計比率或時間。</p>
+<div class="line">從哪一題看見什麼困難？</div><div class="line">下一次想改哪個步驟？</div>
+<footer><span>僅代表這批同學，可能有練習及題序影響。不能推論移工成效或系統準確率。</span><b>03 / 03</b></footer>
+</section>
+</body>
+</html>

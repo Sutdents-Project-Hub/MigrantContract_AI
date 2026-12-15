@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>學生實作單｜跨國移工合約比對助手</title>
+<style>
+@page { size: A4 portrait; margin: 14mm 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #14294e; font: 11pt/1.55 "PingFang TC","Microsoft JhengHei",sans-serif; }
+section { break-after: page; }
+section:last-child { break-after: auto; }
+header,footer { display: flex; justify-content: space-between; gap: 3mm; align-items: baseline; font-size: 10pt; }
+header { border-top: 1mm solid #2547b8; padding-top: 2mm; font-weight: 700; }
+footer { margin-top: 4mm; padding-top: 2mm; border-top: .35mm solid; }
+h1 { margin: 4mm 0 2mm; font-size: 22pt; color: #14294e; line-height: 1.25; }
+h2 { margin: 4mm 0 1mm; font-size: 13pt; }
+p { margin: 1.6mm 0; }
+aside { border-left: 1mm solid #2547b8; padding-left: 3mm; margin: 3mm 0; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 2mm 0; font-size: 10.5pt; line-height: 1.35; }
+th,td { text-align: left; padding: 1.5mm 2mm; border: .25mm solid #758391; overflow-wrap: anywhere; }
+th { background: #e8edfb; }
+tr { break-inside: avoid; }
+.fill td { height: 12mm; }
+.tall td { height: 14mm; }
+section:nth-of-type(2) .tall td { height: 11.5mm; }
+.line { height: 9mm; border-bottom: .25mm solid #87929c; }
+code { font: 10.5pt/1.45 Menlo,Consolas,monospace; overflow-wrap: anywhere; }
+small { font-size: 10pt; }
+@media screen {
+  body { background: #e1e7eb; }
+  section { max-width: 210mm; margin: 6mm auto; padding: 14mm 15mm; background: white; }
+  nav { text-align: center; padding: 3mm; }
+  button { font: inherit; padding: 1mm 4mm; }
+}
+@media screen and (max-width: 650px) { section { padding: 5mm; } }
+@media print { nav { display: none; } }
+</style>
+</head>
+<body>
+<nav><button onclick="window.print()">列印</button>　A4 直式・縮放 100%・關閉頁首頁尾</nav>
+<section>
+<header><span>跨國移工合約比對助手　／　學生實作單</span><span>第一堂　讀懂條件　40 分鐘</span></header>
+<h1>這個月一定拿得到嗎？</h1>
+<p>學習代號 ______________　日期 ______________　今天由我先做 ______________</p>
+<aside>臺灣製造業的虛構徵才廣告寫了兩筆薪資。如果只能問雇主一個問題，你會先問哪個條件？先自己讀，再跟同學交換理由。</aside>
+<h2>01　圈出改變意思的英文，畫線標出中文依據</h2>
+<p lang="en"><b>A01</b>　Guaranteed gross base pay: NTD 34,000 per full month, excluding overtime.</p>
+<p lang="en"><b>A02</b>　Total gross monthly earnings may reach NTD 45,000 when overtime is available.</p>
+<p><b>C01</b>　甲方為雇主、乙方為勞工，所列工資由甲方給付乙方，以整月工作計。</p>
+<p><b>C02</b>　每月稅前基本工資為新臺幣33,000元，加班費另計。</p>
+<p><b>C03</b>　每月總收入依當月加班時數計算，不保證提供加班。</p>
+<small>小字典　gross 稅前　／　base pay 底薪　／　overtime 加班　／　excluding 不包含</small>
+<h2>02　先想哪些錢能比，再動筆算</h2>
+<table class="fill">
+<tr><th style="width:24%">請找出</th><th style="width:28%">數字和單位</th><th>段號和關鍵字，含適用條件</th></tr>
+<tr><td>招募的底薪</td><td></td><td></td></tr>
+<tr><td>契約的底薪</td><td></td><td></td></tr>
+<tr><td>招募的總收入</td><td></td><td></td></tr>
+</table>
+<p>契約減招募，寫出算式與方向。另一筆為什麼能比或不能比？</p>
+<div class="line"></div><div class="line"></div>
+<h2>03　將五個狀態各用一次，寫代號並圈出依據</h2>
+<p>甲 一致　乙 可比差異　丙 不可直接比較　丁 僅單邊載明　戊 資訊不足</p>
+<p>①（　）上述兩筆底薪。　　　　　　②（　）含加班的最高總收入對固定底薪。</p>
+<p>③（　）雙方都寫每七日休息一日。　④（　）完整可讀的節錄只有契約寫伙食費。</p>
+<p>⑤（　）招募寫滿一年特休七日，契約對應天數是「□」。</p>
+<p>我會問雇主</p><div class="line"></div>
+<footer><span>只用虛構資料。保留自己的預測，訂正用另一種筆色。</span><b>01 / 04</b></footer>
+</section>
+<section>
+<header><span>跨國移工合約比對助手　／　學生實作單</span><span>第二堂　上機查證　40 分鐘</span></header>
+<h1>只改一處，結果跟著變嗎？</h1>
+<p>學習代號 ______________　日期 ______________　工作台版本 ______________</p>
+<aside>兩人輪流操作。選「繁中」與「本機規則」，按「看範例」。每輪都從原始範例重來。先填預測，再檢查文件、開始比對，看薪資原文及「查看判斷過程」。沒看到差額就寫原因。</aside>
+<h2>01　看底薪那一列，別只看排第一的結果</h2>
+<table class="tall">
+<tr><th style="width:32%">本輪只做這一步</th><th style="width:20%">我的預測</th><th style="width:22%">實際五態與差額</th><th>段號、條件或疑問</th></tr>
+<tr><td>不修改</td><td></td><td></td><td></td></tr>
+<tr><td>招募 45,000 改成 60,000</td><td></td><td></td><td></td></tr>
+<tr><td>契約 33,000 改成 34,000</td><td></td><td></td><td></td></tr>
+<tr><td>招募首行刪去 <code>full</code></td><td></td><td></td><td></td></tr>
+<tr><td>招募首行 <code>NTD</code> 前加 <code>not</code> 和空格</td><td></td><td></td><td></td></tr>
+</table>
+<p>我原本猜錯或最不確定的一輪是 ______。讓我改變想法的證據是</p><div class="line"></div>
+<h2>02　換我的手操作，匯入七號線的兩份文件</h2>
+<p>按「清除並重新開始」。招募選 <code>offer-en.txt</code>，契約選 <code>terms-zh.txt</code>。確認同一職缺、選定條文、五主題全選。預覽確認段數，開始比對，找到第二年特休。</p>
+<p>招募共 ___ 段，契約共 ___ 段。把兩邊的標題段號和天數原句一起抄下來。</p>
+<div class="line">招募</div><div class="line">契約</div>
+<p>第二年和第三年分別差幾天？下載問題清單，寫下一句你會拿去問的話。</p>
+<div class="line"></div><div class="line"></div>
+<h2>03　同桌查核</h2>
+<p>□ 我親手跑過一輪　□ 我能在原文指出兩邊依據　□ 我打開了下載的文字檔</p>
+<p>哪一句仍需問人？________________________________________________________</p>
+<footer><span>只記這次實際看見的結果。若畫面和預測不同，保留兩者。</span><b>02 / 04</b></footer>
+</section>
+<section>
+<header><span>跨國移工合約比對助手　／　學生實作單</span><span>第三堂　改一行 Python　90 分鐘</span></header>
+<h1>費用相同，收法也一樣嗎？</h1>
+<p>學習代號 ______________　日期 ______________　我的副本位置 ______________</p>
+<aside>只改老師給的 <code>fee_rule.py</code> 個人副本。已知兩邊都是同一個人、同幣別、同期間的固定月費。任一金額或收法不詳就先保留。只練三種結果，不連工作台。</aside>
+<h2>01　先在紙上判斷，再跑原始程式</h2>
+<p>在副本所在資料夾開終端機，執行 <code>python3 fee_rule.py</code>。也可在 Python 3 的 IDLE 開啟後按 F5。<code>None</code> 表示缺資料，<code>!=</code> 表示不相等。</p>
+<table class="fill">
+<tr><th style="width:36%">招募 → 契約（新臺幣）</th><th>我的判斷</th><th>改前輸出</th><th>改後輸出</th></tr>
+<tr><td>900 另付 → 900 另付</td><td></td><td></td><td></td></tr>
+<tr><td>900 扣薪 → 950 扣薪</td><td></td><td></td><td></td></tr>
+<tr><td>不詳 另付 → 900 扣薪</td><td></td><td></td><td></td></tr>
+<tr><td>900 收法不詳 → 900 扣薪</td><td></td><td></td><td></td></tr>
+<tr><td>900 另付 → 900 扣薪</td><td></td><td></td><td></td></tr>
+</table>
+<h2>02　只改一行，讓程式也檢查收法</h2>
+<p>找到 <code>if offer != contract:</code>，試用 <code>or</code>（或）連接兩個條件。收法變數是 <code>offer_method</code>、<code>contract_method</code>。保留縮排、冒號和前兩道缺值檢查。</p>
+<div class="line">我改成</div>
+<p>存檔重跑。改前通過 ___ / 5，改後 ___ / 5。為什麼只跑原本答錯的題目不夠？</p>
+<div class="line"></div>
+<h2>03　自己補第六題，讓同桌試著推翻這條規則</h2>
+<p>複製最後一筆到 <code>cases</code> 的右方括號前。換金額、對調收法，先寫預期，再跑全部。舊題的預期不動。若有「待修」，把實際結果留下。</p>
+<div class="line">我的輸入與預期</div><div class="line">實際輸出與理由</div>
+<p>共通過 ___ / 6。改過副本是否改變了工作台？我怎麼知道？ ____________________</p>
+<footer><span>交自己的副本和紀錄。不能把這次練習說成修改了正式引擎。</span><b>03 / 04</b></footer>
+</section>
+<section>
+<header><span>跨國移工合約比對助手　／　學生實作單</span><span>第四堂　答辯與分工　60 分鐘</span></header>
+<h1>我能拿出什麼證據？</h1>
+<p>學習代號 ______________　日期 ______________　我負責示範的操作 ______________</p>
+<aside>兩人互問，各用自己的話回答。每題限時 30 秒，至少指出一段原句、一次輸出或一筆有版本的紀錄。對方追問時，說清楚還沒測到什麼。</aside>
+<h2>01　五題答辯，先寫關鍵字再開口</h2>
+<table class="tall">
+<tr><th style="width:50%">評審可能問</th><th>我的回答與能指出的證據</th></tr>
+<tr><td>1　兩份原文要解決誰的什麼問題？為什麼不能直接拿 45,000 減 33,000？</td><td></td></tr>
+<tr><td>2　本機、回放和即時 AI 各做什麼？最後由誰決定狀態和差額？</td><td></td></tr>
+<tr><td>3　前三個月免費，能說整份契約都免費嗎？現場找出改變的月份。</td><td></td></tr>
+<tr><td>4　看到「一致」或「資訊不足」能放心簽嗎？拿一次測試解釋限制。</td><td></td></tr>
+<tr><td>5　你親手改了什麼、怎麼驗證？同學、老師與 AI 各幫了什麼？</td><td></td></tr>
+</table>
+<h2>02　每次做完就填一列，不夠再印這頁</h2>
+<p>只記自己實際完成的事。協作者用角色或代號，AI 寫工具與用途，沒用就寫無。成果填頁碼、檔名、段號或測試輸出，讓別人能核對。未做留白，不補寫計畫。</p>
+<table class="tall">
+<tr><th style="width:19%">日期／分鐘</th><th style="width:28%">我做的動作與困難</th><th style="width:26%">產出位置與驗證結果</th><th>他人或 AI 協助</th></tr>
+<tr><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td></tr>
+</table>
+<p>我還不能證明的事 ______________________________________________________</p>
+<footer><span>本頁由本人填寫，交老師保管。請勿附上同學試用代碼或個資。</span><b>04 / 04</b></footer>
+</section>
+</body>
+</html>

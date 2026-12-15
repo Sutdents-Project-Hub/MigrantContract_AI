@@ -15,7 +15,6 @@ from .local_extract import (
     EN_WORKER,
     ESTIMATE,
     EXCL_OVERTIME,
-    FEE_ALLOWANCE,
     FEE_CONTEXT,
     FULL_TERM,
     GROSS,
@@ -38,6 +37,7 @@ from .local_extract import (
     classification,
     conditions_in,
     day_amounts,
+    has_fee_allowance,
     leave_window,
     month_value,
     overtime_availability,
@@ -62,7 +62,10 @@ from .models import (
 from .text_rules import (
     COUNT_PATTERN,
     CURRENCY_MENTION,
+    MEAL_RATE,
     NEGATED_FREE,
+    NON_FEE_CONTEXT,
+    PARTIAL_FEE,
     RANGE_AMOUNT,
     WORKER_WAIVER,
     currency_code,
@@ -132,6 +135,11 @@ DENIED_QUANTITY = re.compile(
     rf"(?:{CURRENCY_MENTION.pattern}\s*)?{COUNT_PATTERN}(?![a-z])",
     re.I,
 )
+UNCERTAIN_DAYS = re.compile(
+    r"\b(?:not|never|no|isn['’]t|aren['’]t) (?:a |any )?(?:guarantee(?:d)?|entitled|fixed|rest|scheduled|granted|allowed)\b"
+    r"|\b(?:may|might|subject to|depending on)\b|不保證|未保證|不享有|不給予|不固定|視情況|可能|不得休",
+    re.I,
+)
 OPTIONAL_CURRENCY = rf"(?:(?:{CURRENCY_MENTION.pattern})\s*)?"
 RANGE_END = rf"{OPTIONAL_CURRENCY}({RANGE_AMOUNT})(?!\d|[.,/−-]\d)"
 RANGE_START = (
@@ -193,11 +201,9 @@ def topic_supported(claim: Claim, quotes: list[str], *, model_evidence: bool) ->
             for topic, subtype in recognized
         )
     if claim.topic in FEES and claim.subtype != Subtype.UNKNOWN:
-        if any(FEE_ALLOWANCE.search(quote) for quote in quotes):
+        if any(has_fee_allowance(quote) for quote in quotes):
             fee_clauses = [clause for clause, (topic, _) in classified if topic in FEES]
-            if fee_clauses and all(
-                FEE_ALLOWANCE.search(clause) for clause in fee_clauses
-            ):
+            if fee_clauses and all(has_fee_allowance(clause) for clause in fee_clauses):
                 return False
     # A single quote may name two topics. Do not let incidental references to
     # wages in a fee clause override the fee or split an explicit combined fee.
@@ -358,6 +364,24 @@ def validation_issues(
             paragraph = paragraphs[span.paragraph_id]
             prefix = CLAUSE_BREAK.split(paragraph[: span.start_char])[-1]
             clause = normalized(prefix + paragraph[span.start_char : span.end_char])
+            suffix = CLAUSE_BREAK.split(paragraph[span.end_char :], 1)[0]
+            full_clause = clause + normalized(suffix)
+            if claim.topic in {
+                Topic.REGULAR_REST,
+                Topic.ANNUAL_LEAVE,
+            } and UNCERTAIN_DAYS.search(full_clause):
+                return ["CONTEXT_UNVERIFIED"], evidence
+            if claim.topic == Topic.FOOD and MEAL_RATE.search(full_clause):
+                # A collection date cannot turn a meal price into a month total.
+                if claim.period.unit or prefix.strip() or suffix.strip():
+                    return ["CONTEXT_UNVERIFIED"], evidence
+            if claim.topic in FEES:
+                if claim.quantity.value == "0" and NEGATED_FREE.search(full_clause):
+                    return ["EVIDENCE_INVALID"], evidence
+                if PARTIAL_FEE.search(NON_FEE_CONTEXT.sub(" ", full_clause)) and (
+                    claim.quantity.value == "0" or claim.topic == Topic.ACCOMMODATION
+                ):
+                    return ["CONTEXT_UNVERIFIED"], evidence
             # Do not accept an excerpt that hides a condition on a waiver.
             if (
                 claim.quantity.value == "0"

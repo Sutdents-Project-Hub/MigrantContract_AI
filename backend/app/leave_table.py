@@ -24,7 +24,12 @@ ZH_ROW = re.compile(
 )
 EN_ROW = re.compile(
     PREFIX
-    + rf"(?P<days>{COUNT_PATTERN}) days? for (?:service|employment) of (?P<low>{COUNT_PATTERN}) (?P<a>years?|months?) or more but less than (?P<high>{COUNT_PATTERN}) (?P<b>years?|months?)\.?"
+    + rf"(?P<days>{COUNT_PATTERN}) days?(?: of (?:paid )?annual leave)? for (?:service|employment) of (?P<low>{COUNT_PATTERN}) (?P<a>years?|months?) or more but less than (?P<high>{COUNT_PATTERN}) (?P<b>years?|months?)\.?"
+)
+ZH_INLINE = re.compile(
+    rf"(?:任職|服務|年資|到職)滿\s*(?P<low>{COUNT_PATTERN})\s*(?P<a>個?月|年)"
+    rf"\s*[,、]?\s*未滿\s*(?P<high>{COUNT_PATTERN})\s*(?P<b>個?月|年)(?:者)?\s*[,、:]?\s*"
+    rf"(?:享有|給予)?(?:帶薪|有薪)?(?:特休|特別休假|年假)\s*[:為]?\s*(?P<days>{COUNT_PATTERN})\s*[日天][。.]?"
 )
 
 
@@ -43,7 +48,9 @@ class Band:
 
 def read_band(text: str) -> Band | None:
     text = normalized(text).strip()
-    match = ZH_ROW.fullmatch(text) or EN_ROW.fullmatch(text)
+    match = (
+        ZH_ROW.fullmatch(text) or EN_ROW.fullmatch(text) or ZH_INLINE.fullmatch(text)
+    )
     if not match:
         return None
     values = []

@@ -25,7 +25,8 @@ import {
   statusLabel,
   topicLabel,
 } from "@/lib/contracts";
-import { formatBasis, formatCalculation, enumLabel, subtypeLabel, baselineSubtypeLabel } from "@/lib/compare-labels";
+import { DecisionDetails } from "./decision-details";
+import { formatCalculation, formatResult, enumLabel, subtypeLabel, baselineSubtypeLabel } from "@/lib/compare-labels";
 import { BrandMark, Icon, type IconName } from "./icons";
 import { TextParagraph, TextPhrases, WrappedText } from "./wrapped-text";
 
@@ -129,7 +130,6 @@ const copy = {
     adSource: "Recruitment wording",
     contractSource: "Contract wording",
     noEvidence: "No verified source span was returned for this side.",
-    basis: "What we compared",
     period: "Applicable period",
     questions: "Questions to ask",
     calculation: "Calculation",
@@ -256,7 +256,6 @@ const copy = {
     adSource: "招募原文",
     contractSource: "契約原文",
     noEvidence: "此側沒有可驗證的原文位置。",
-    basis: "兩邊各用什麼條件",
     period: "適用期間",
     questions: "可以確認的問題",
     calculation: "計算結果",
@@ -1580,7 +1579,7 @@ function HeroPreview({ locale }: { locale: Locale }) {
   return (
     <figure className="hero-visual">
       <figcaption>
-        <span>{en ? "Fictional accommodation case" : "虛構住宿案例"}</span>
+        <span>{en ? "Phases · fictional example" : "分期條件・虛構住宿案例"}</span>
         <span>EN / 中文</span>
       </figcaption>
       <div className="hero-papers">
@@ -1604,7 +1603,7 @@ function HeroPreview({ locale }: { locale: Locale }) {
           <div className="hero-phase-result">
             <StatusPill status="COMPARABLE_DIFFERENCE" locale={locale} />
             <span className="hero-phase-amount">
-              <strong>{en ? "−2,000 TWD" : "−2,000 元"}</strong>
+              <strong>{en ? "2,000 TWD" : "2,000 元"}</strong>
               <small>{en ? "Monthly deduction" : "每月扣款"}</small>
             </span>
           </div>
@@ -1734,6 +1733,12 @@ function NextQuestion({ unit, locale, onJump }: { unit: Unit; locale: Locale; on
   const question = (en ? unit.questions_en : unit.questions_zh)[0];
   return (
     <section className="next-question" aria-labelledby="next-question-title">
+      {unit.calculation?.operation === "subtract" && (
+        <div className="priority-delta">
+          <span>{subtypeLabel(unit.subtype, locale)} · {en ? "Contract − recruitment" : "契約減招募"}{unit.calculation.assumptions.includes("per_meal") && (en ? " · per meal" : " · 每餐")}</span>
+          <strong>{formatResult(unit.calculation, locale)}</strong>
+        </div>
+      )}
       <h2 id="next-question-title"><WrappedText>{(match
         ? (en ? "Check the wording" : "核對原文")
         : (en ? "Ask first" : "先問這一項")) + " · " + topicLabel(unit.topic, locale)}</WrappedText></h2>
@@ -1776,21 +1781,23 @@ function ResultsSummary({ result, locale, filterStatus, onToggleStatus }: {
           </button>
         ))}
       </div>
-      <span className="mode-label">{mode}</span>
-      <details>
-        <summary>{en ? "How this check was run" : "查看這次比對的方法"}</summary>
-        <div className="run-meta">
-          {result.mode === "fixture_replay" && result.replay_source_kind && (
-            <span>{en ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || t.baseline.unknownModel}</b></span>
-          )}
-          {result.prompt_version && <span>{en ? "Prompt" : "提示版本"}: <b>{result.prompt_version}</b></span>}
-          {result.model_id && (
-            <span>{result.mode === "fixture_replay" ? (en ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b></span>
-          )}
-          <span>{t.ruleVersion}: <b>{result.rules_version}</b></span>
-          <span>{t.duration}: <b>{result.timing_ms} ms</b></span>
-        </div>
-      </details>
+      <div className="method-row">
+        <span className="mode-label">{mode}</span>
+        <details>
+          <summary>{en ? "How this check was run" : "查看這次比對的方法"}</summary>
+          <div className="run-meta">
+            {result.mode === "fixture_replay" && result.replay_source_kind && (
+              <span>{en ? "Actual response model" : "實際回應模型"}: <b>{result.actual_model || t.baseline.unknownModel}</b></span>
+            )}
+            {result.prompt_version && <span>{en ? "Prompt" : "提示版本"}: <b>{result.prompt_version}</b></span>}
+            {result.model_id && (
+              <span>{result.mode === "fixture_replay" ? (en ? "Recorded model label" : "封存模型標籤") : t.model}: <b>{result.model_id}</b></span>
+            )}
+            <span>{t.ruleVersion}: <b>{result.rules_version}</b></span>
+            <span>{t.duration}: <b>{result.timing_ms} ms</b></span>
+          </div>
+        </details>
+      </div>
       <TextParagraph>{en
         ? `${copy.en.resultNote} ${copy.en.scope}`
         : [...copy["zh-TW"].resultNote, ...copy["zh-TW"].scope]}</TextParagraph>
@@ -1928,8 +1935,10 @@ function FindingCard({
   const questions = locale === "en" ? unit.questions_en : unit.questions_zh;
   const statusClass = unit.status.toLowerCase();
   const spans = unit.evidence_spans || [];
+  const assumptions = unit.calculation?.assumptions
+    .filter((item) => !["unknown", "unspecified"].includes(item))
+    .map((item) => enumLabel(item, locale)) ?? [];
   const docs = result.documents;
-  const basisEntries = formatBasis(unit.basis || {}, locale);
   return (
     <article id={`finding-${unit.unit_id}`} tabIndex={-1} aria-labelledby={`title-${unit.unit_id}`} className={`finding-card status-${statusClass}`}>
       <header className="finding-head">
@@ -1991,29 +2000,6 @@ function FindingCard({
           );
         })}
       </div>
-      {questions.length > 0 && (
-        <div className="questions-box">
-          <h4><Icon name="message" /><span>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</span></h4>
-          <ul>
-            {questions.map((question, i) => (
-              <li key={i}><WrappedText>{question}</WrappedText></li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {basisEntries.length > 0 && (
-        <div className="basis-row">
-          <h4>{copy[locale].basis}</h4>
-          <dl>
-            {basisEntries.map(({ label, values }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                {values.length ? values.map((items, i) => <dd key={i}><InlineFacts items={items} /></dd>) : <dd>—</dd>}
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
       {unit.segments?.length > 0 && (
         <div className="segment-list">
           <h4>{locale === "en" ? "Applicable periods" : "適用期間"}</h4>
@@ -2045,17 +2031,30 @@ function FindingCard({
             <h4>
               {unit.calculation.operation === "minimum_shortfall"
                 ? locale === "en" ? "Shortfall against the stated minimum" : "低於明示下限"
-                : locale === "en" ? "Contract amount minus recruitment amount" : "契約金額減招募金額"}
+                : unit.calculation.unit === "days"
+                  ? locale === "en" ? "Contract days minus recruitment days" : "契約天數減招募天數"
+                  : locale === "en" ? "Contract amount minus recruitment amount" : "契約金額減招募金額"}
             </h4>
             <TextParagraph className="calculation-expression">{formatCalculation(unit.calculation, locale)}</TextParagraph>
-            {unit.calculation.assumptions.length > 0 && (
+            {assumptions.length > 0 && (
               <p className="calculation-meta">
-                <InlineFacts items={unit.calculation.assumptions.map((item) => enumLabel(item, locale))} />
+                <InlineFacts items={assumptions} />
               </p>
             )}
           </div>
         </div>
       )}
+      {questions.length > 0 && (
+        <div className="questions-box">
+          <h4><Icon name="message" /><span>{locale === "en" ? "Questions to ask" : "可以進一步確認"}</span></h4>
+          <ul>
+            {questions.map((question, i) => (
+              <li key={i}><WrappedText>{question}</WrappedText></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <DecisionDetails unit={unit} mode={result.mode} replaySource={result.replay_source_kind} locale={locale} />
       {expanded && (
         <div className="source-viewer">
           <div className="source-view-title">

@@ -65,7 +65,7 @@ ORDINAL = (
 CURRENCY = r"(?:(?:new )?taiwan dollars?|NT\$|NTD|TWD|新[臺台]幣|USD|US\$|JPY|EUR|PHP|HKD|CNY|人民幣)"
 CURRENCY_MENTION = re.compile(rf"(?<![a-z]){CURRENCY}(?![a-z])", re.I)
 MONEY = re.compile(
-    rf"(?<![a-z])(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\dA-Za-z]|[.,]\d|/(?!month\b|week\b|day\b|year\b))"
+    rf"(?<![a-z])(?P<currency>{CURRENCY})\s*(?P<amount>{NUMBER_PATTERN})(?![\dA-Za-z]|[.,]\d|/(?!month\b|week\b|day\b|year\b|meal\b))"
     rf"|(?<![a-z0-9_.,+\-/−])(?P<suffix_amount>{NUMBER_PATTERN}|{ENGLISH_NUMBER})\s*(?:元\s*)?(?P<suffix_currency>{CURRENCY})(?![A-Za-z])",
     re.I,
 )
@@ -79,12 +79,33 @@ FREE = re.compile(
 # Full clause only. "not pay in full", "not pay ... directly" and time
 # limits cannot establish that a worker owes no fee.
 WORKER_WAIVER = re.compile(
-    r"(?:the )?(?:(?:worker|employee)s? (?:will not|shall not|won['’]t|do(?:es)? not)|you (?:will not|won['’]t|do not))"
-    r" pay any (?:dorm(?:itory)?|accommodation|housing|lodging|food|meal) (?:fees?|charges?)[.!]?",
+    r"(?:(?:the )?(?:(?:worker|employee)s? (?:will not|shall not|won['’]t|do(?:es)? not)|you (?:will not|won['’]t|do not)) pay any"
+    r"|(?:(?:the )?(?:worker|employee)s?|you) (?:will |shall )?pays? no)"
+    r" (?:dorm(?:itory)?|accommodation|housing|lodging|food|meal) (?:fees?|charges?)[.!]?"
+    r"|(?:住宿費|宿舍費|房租)(?:用)?\s*[:：]?\s*(?:全部免除|全免|全額免除)[。.]?",
+    re.I,
+)
+# A separate transport allowance, payroll channel or an explicit absence
+# of repayment does not qualify an otherwise fixed accommodation fee.
+NON_FEE_CONTEXT = re.compile(
+    r"(?:另發|另給|另有)(?:交通|通勤)津貼(?=\s*[,，。.]|$)"
+    r"|(?:期滿|到期)(?:無[須需]|不必|毋須)償還(?=\s*[,，。.]|$)"
+    r"|\bas part of (?:the )?payroll\b(?=\s*[,.]|$)",
+    re.I,
+)
+PARTIAL_FEE = re.compile(
+    r"部分|補助|津貼|補貼|差額|自付餘額|折扣|半價|償還|%|無須支付全額"
+    r"|\b(?:part(?:ial(?:ly)?|ly)?|portion|share of|subsid\w*|allowance|discount|reimburse\w*|repay\w*|remainder|balance|not (?:have to )?pay (?:the full|in full))\b",
+    re.I,
+)
+MEAL_RATE = re.compile(
+    r"每(?:一)?(?:份|次)?(?:早|午|晚)?餐|逐餐|按餐|一餐|單餐|/\s*(?:餐|meal\b)"
+    r"|\b(?:per[- ]|each |every |for one |(?<=\d) a )(?:(?:ordered|booked|served|canteen) )?(?:meal|lunch|breakfast|dinner|supper)\b",
     re.I,
 )
 NEGATED_FREE = re.compile(
     r"\b(?:not|never|only partly|partially) (?:fully |entirely )?(?:free|waived|zero|at no charge|covered by (?:the )?employer)"
+    r"|\b(?:free|waived|covered) (?:only|in part|up to|until)\b|(?:免費|免付|免收)(?:部分|至|到)"
     r"|\bno (?:charge|cost|fee) (?:is )?(?:specified|mentioned|stated|listed|disclosed)\b"
     r"|(?:非|不|不是|部分|不代表|不等於|不表示|不意味著)\s*(?:免費|免收|免付|免繳|零費用|無[需須]|毋須|不必)"
     r"|\b(?:does not|do not|never) (?:mean|imply) (?:it is |they are )?(?:free|no charge|zero cost)\b"
@@ -103,7 +124,7 @@ SENTENCE_BREAK = re.compile(r"[。！？!?]|\.(?=\s|$)")
 def free_in(text: str, *, explicit_only: bool = False) -> bool:
     # Employer payment of a stated fee is not a zero-valued fee. Only direct
     # coverage with no charge or recovery language can stand for worker-free.
-    if NEGATED_FREE.search(text):
+    if NEGATED_FREE.search(text) or PARTIAL_FEE.search(NON_FEE_CONTEXT.sub(" ", text)):
         return False
     return (
         bool(FREE.search(text) or WORKER_WAIVER.fullmatch(text.strip()))

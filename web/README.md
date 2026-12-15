@@ -73,3 +73,5 @@ pnpm build
 若需避開正在使用的工作台，先在另一個未使用的 loopback port 啟動 backend，再以 `BACKEND_BASE_URL=http://127.0.0.1:<backend-port> pnpm start --hostname 127.0.0.1 --port <web-port>` 啟動既有 build，使用 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:<web-port> pnpm test`。2026-11-28 實際在 backend 8139 / web 3139 驗證 26 個桌面／行動視窗測試；封存 AI 實際回放測試需後端明確配置可展示的 replay，否則該兩個測試標示 skipped。其餘離線錯誤與翻譯測試是受控 fixture，不是 live AI 推論。
 
 結果頁頂端會從目前篩選的項目選出優先核對的一項，使用後端提供的問題與狀態。點「查看原文與問題」會展開來源並將鍵盤焦點移到該項。執行模式直接顯示，模型、規則版本與處理時間可展開查看。
+
+「查看判斷過程」由 `src/app/decision-details.tsx` 顯示抽取來源和雙邊欄位，`src/lib/compare-labels.ts` 負責格式與翻譯。優先問題旁的差額直接採用後端 subtract 結果。設計與鍵盤操作見[互動規格](../docs/ux-spec.md)。為避免重建時沿用舊樣式，正式建置停用 Turbopack 的建置檔案系統快取。修改後請重新 `pnpm build`，再啟動離線展示。以專案根目錄的 demo.py 啟動服務後，在 web 執行 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm exec playwright test tests/decision.spec.ts` 可驗證兩種語言、鍵盤操作、分期、每餐和甲乙組 TXT。

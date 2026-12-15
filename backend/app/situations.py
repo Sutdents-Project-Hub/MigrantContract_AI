@@ -4,9 +4,13 @@ import re
 from collections.abc import Set
 from decimal import Decimal
 
+from .local_extract import EN_RESIDENT
 from .models import Claim, Subtype, Topic
 from .text_rules import (
     COUNT_PATTERN,
+    CURRENCY,
+    MEAL_RATE,
+    NUMBER_PATTERN,
     normalized,
     parse_numeric_token,
     without_directives,
@@ -91,7 +95,7 @@ def billing_context(claim: Claim) -> tuple[str, ...] | None:
             ):
                 return ("assigned",)
             if re.search(
-                r"入住|住宿者|使用(?:員工|公司)?宿舍|\b(?:residents|live on site|take a bunk|use (?:the |a )?(?:staff )?dorm)\b",
+                r"入住|住宿者|使用(?:員工|公司)?宿舍|\b(?:residents|live on site|take a bunk|(?:use|live in|stay in) (?:the |a )?(?:staff |company )?dorm(?:itory)?)\b",
                 text,
             ):
                 return ("resident",)
@@ -216,11 +220,20 @@ def different_rate_units(ad: Claim, contract: Claim) -> bool:
             r"\b(?:per hour|hourly)\b|時薪|每小時", text
         ):
             return True
-        if rate.topic == Topic.FOOD and re.search(
-            r"\b(?:per|each) (?:meal|lunch|breakfast|dinner)\b|每餐", text
-        ):
+        if rate.topic == Topic.FOOD and MEAL_RATE.search(text):
             return True
     return False
+
+
+# Only unqualified single-meal price lines. A meal plan, a particular
+# shift, or a monthly deduction schedule needs its own evidence.
+PRICE = rf"(?:{CURRENCY}\s*{NUMBER_PATTERN}\s*元?|{NUMBER_PATTERN}\s*{CURRENCY})"
+SINGLE_MEAL = re.compile(
+    rf"(?:(?:meal|food)(?: fee| charge| price| cost)?\s*[:|]?\s*|(?:workers|employees) pay )?"
+    rf"(?:{PRICE}\s*(?:per meal|a meal|(?:for )?each meal|/meal)|(?:each|per) meal\s*(?:costs?|is|[:|])?\s*{PRICE})"
+    rf"|(?:伙食費|餐費|膳費|餐資|勞工|員工)?\s*[:|]?\s*每一?餐(?:伙食費|餐費|膳費|餐資)?\s*(?:為|收取|支付|付|[:|])?\s*{PRICE}",
+    re.I,
+)
 
 
 def same_event(ad: Claim, contract: Claim) -> bool:
@@ -230,6 +243,8 @@ def same_event(ad: Claim, contract: Claim) -> bool:
     ):
         return False
     if ad.topic == Topic.FOOD:
+        if all(SINGLE_MEAL.fullmatch(wording(c).strip(" .。")) for c in (ad, contract)):
+            return True
         key = billing_context(ad)
         return bool(key and key[0] == "pickup" and key == billing_context(contract))
     if ad.topic != Topic.ANNUAL_LEAVE:
@@ -282,7 +297,7 @@ def dorm_payer_conflict(ad: Claim, contract: Claim) -> bool:
     promise, charge = wording(covered), wording(paid)
     return bool(
         re.search(
-            r"(?:employer|company|factory) (?:pays|covers) the (?:entire|full) (?:bed charge|rent|accommodation fee|dorm fee)|(?:雇主|公司)全額負擔(?:房租|住宿費|宿舍費)",
+            r"(?:employer|company|factory) (?:pays|covers) the (?:entire|full) (?:bed charge|rent|accommodation fee|dorm(?:itory)? fee|housing fee)|(?:雇主|公司)全額負擔(?:房租|住宿費|宿舍費)",
             promise,
         )
         and re.search(
@@ -294,7 +309,7 @@ def dorm_payer_conflict(ad: Claim, contract: Claim) -> bool:
             promise,
         )
         and re.search(
-            r"(?:使用者|住宿者|勞工|員工|本人).{0,10}(?:繳|支付|負擔)|(?:resident|worker|employee|you) (?:must |shall )?pays?\b",
+            rf"(?:使用者|住宿者|勞工|員工|本人).{{0,10}}(?:繳|支付|負擔)|(?:residents?|workers?|employees?|you|{EN_RESIDENT}) (?:must |shall )?pays?\b",
             charge,
         )
         and not re.search(r"免|補助|不繳|無須|毋須|waived|free|refund", charge)

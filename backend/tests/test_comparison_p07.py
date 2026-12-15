@@ -14,7 +14,7 @@ def compare(ad, contract, topic, mode="local", *, missing=False):
     req = request_for(ad, contract, topic, missing=missing)
     docs = ingest_pair(req)
     result = analyze(req, docs, extract_local(req, docs), mode=mode)
-    assert result.rules_version == "p0.8.3"
+    assert result.rules_version == "p0.9.1"
     assert len(result.units) == 1
     return result.units[0]
 
