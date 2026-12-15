@@ -10,7 +10,7 @@
 
 「跨語先鋒」已晉級 [12 月 19 日決賽](docs/competition-rules-2026.md)。[現場操作稿](docs/competition.md#決賽現場)和[學生試做](docs/student-guide.md#決賽試做)使用同一個例子。上方影片保留初賽時的畫面。
 
-**老師備課**　[學生講義 PDF](output/pdf/teaching/student.pdf) · [教師詳解 PDF](output/pdf/teaching/teacher.pdf) · [投影圖卡 PDF](output/pdf/teaching/cards.pdf)。三份同號對讀，教師請先翻第 15 頁選單堂或四堂課。另有[實作與試用材料](docs/student-guide.md#課前先分好材料)。出發前核對[匿名展示與報到](docs/competition-rules-2026.md)。
+**老師備課**　[學生講義 PDF](output/pdf/teaching/student.pdf) · [教師詳解 PDF](output/pdf/teaching/teacher.pdf) · [投影圖卡 PDF](output/pdf/teaching/cards.pdf)。另附[教師逐字稿 PDF](output/pdf/teaching/teacher-script.pdf)，四堂課從第 1 頁照講，單堂 45 分鐘直接翻第 17 頁。另有[實作與試用材料](docs/student-guide.md#課前先分好材料)。出發前核對[匿名展示與報到](docs/competition-rules-2026.md)。
 
 先依下節安裝兩端依賴，在 `web/` 完成 `pnpm build`。已有本機建置時，在專案根目錄執行一行即可（macOS／Linux）。
 

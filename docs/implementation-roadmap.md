@@ -233,3 +233,11 @@ Codex 同日移除海報最末行的版本、日期與製作註記，放大結�
 - 以 backend 的 FastAPI TestClient 在 p0.9.1 local 核對標準、分期、防護、七號線和甲乙題中的乙題。標準案例分別改上限、契約底薪、整月條件、否定詞與招募底薪。確認刪 full 後無底薪差額但小計仍為 31,500。新增的六號線教學題底薪差 +700、伙食收法不同、無小計。契約改扣薪後小計 35,250，另一次只補特休八日則該列一致。均為 AI 虛構教學題或既有案例，沒有另計研究成績。
 - 重跑本機 `python -m eval.final_check` 為 21/25，漏報 2/10。初賽實跑與後續重評依研究文件核對。未重新呼叫雲端或讀取私有回放。
 - 用 `node --check docs/classroom/teach.cjs` 檢查原始檔，`node docs/classroom/teach.cjs` 以 Chromium 匯出。pdfinfo 驗證學生 14 頁、教師 16 頁 A4，另有 14 張 16:9 圖卡。pdftotext 核對 29 道題號和 44 頁頁碼，pdffonts 檢查嵌字，Ghostscript 讀取，Poppler 逐頁轉圖檢查版面。未實體試印、投影或真人試教。
+
+## 22. 2026-12-15 教師逐字稿
+
+**已核准的教學補充。** 在原本三份教材外新增[逐字稿與獨立匯出方式](student-guide.md#教師授課逐字稿)。Codex 撰寫、編排及執行測試，Claude 對照教材審校。未變更產品、海報或研究評分。
+
+- Codex 於 macOS 用 `node docs/classroom/print-script.cjs` 及 Chromium 產生 20 頁 A4。pdfinfo、pdffonts、pdftotext 與 Ghostscript 檢查檔案，Poppler 轉圖逐頁檢視。逐頁比對原稿文字、學生與教師講義的 29 題題號、四堂及單堂的 0–45 分鐘時段。原三份 PDF 的 SHA-256 在匯出前後一致。
+- 重建 web 後以 `backend/.venv/bin/python backend/demo.py --local-only` 及 Playwright 走查 p0.9.1 繁中標準案例、原文與判斷過程。核對第 20 頁的提問，並逐輪從標準案例重來。只改可能總收入為 60,000 元，底薪差額仍為 −1,000 元。契約底薪改為 34,000 元，底薪一致，小計 32,500 元。刪 full 則底薪不可直接比較、小計 31,500 元。加 not 否定招募金額則資訊不足且不顯示小計。
+- 本輪只用虛構資料和本機規則，未驗證雲端、私有回放、實際投影、試印、真人授課或學生學習成效。課表時間為建議安排。
