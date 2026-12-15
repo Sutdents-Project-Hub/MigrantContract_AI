@@ -4,16 +4,17 @@ FastAPI 接收兩份文字，為每個核對項目回傳適用條件、五態、
 
 ## 決賽版離線驗收
 
-p0.8.3 由 `app/leave_table.py` 解析特休分列，`app/situations.py` 核對給付與使用條件。凍結清單涵蓋這兩個模組。從 backend 執行以下命令，使用同一個本機比較入口與計分器，不需要模型金鑰。
+p0.9.1 區分住宿扣款和附帶說明。p0.9.0 補強每週休息、住宿付款人、逐餐單價和特休分段，見[比較規格](../docs/comparison-engine.md)。由 `app/leave_table.py` 解析特休分列，`app/situations.py` 核對給付與使用條件。凍結清單涵蓋這兩個模組。從 backend 執行以下命令，使用同一個本機比較入口與計分器，不需要模型金鑰。
 
 ```sh
 .venv/bin/python -m eval.finals_probe
 .venv/bin/python -m eval.fresh_pairs
 .venv/bin/python -m eval.transfer_pairs
 .venv/bin/python -m eval.holdout_pairs
+.venv/bin/python -m eval.final_check
 ```
 
-最後一組在版本固定後首次執行。另有 `.venv/bin/python -m eval.teaching` 與 `.venv/bin/python -m eval.handbook`，須有雜湊相符的本機公開教材節錄。詳見[驗收方法和分母](../docs/research-evaluation.md#教材與新題驗收)。
+final_check 在 p0.9.0 固定後首次執行，25 對中通過 21 對，和 p0.8.3 同分。另有 `.venv/bin/python -m eval.teaching` 與 `.venv/bin/python -m eval.handbook`，須有雜湊相符的本機公開教材節錄。詳見[驗收方法和分母](../docs/research-evaluation.md#教材與新題驗收)。
 
 ## 本機啟動
 

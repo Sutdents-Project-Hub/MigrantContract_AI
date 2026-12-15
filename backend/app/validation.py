@@ -15,7 +15,6 @@ from .local_extract import (
     EN_WORKER,
     ESTIMATE,
     EXCL_OVERTIME,
-    FEE_ALLOWANCE,
     FEE_CONTEXT,
     FULL_TERM,
     GROSS,
@@ -38,6 +37,7 @@ from .local_extract import (
     classification,
     conditions_in,
     day_amounts,
+    has_fee_allowance,
     leave_window,
     month_value,
     overtime_availability,
@@ -64,6 +64,7 @@ from .text_rules import (
     CURRENCY_MENTION,
     MEAL_RATE,
     NEGATED_FREE,
+    NON_FEE_CONTEXT,
     PARTIAL_FEE,
     RANGE_AMOUNT,
     WORKER_WAIVER,
@@ -200,11 +201,9 @@ def topic_supported(claim: Claim, quotes: list[str], *, model_evidence: bool) ->
             for topic, subtype in recognized
         )
     if claim.topic in FEES and claim.subtype != Subtype.UNKNOWN:
-        if any(FEE_ALLOWANCE.search(quote) for quote in quotes):
+        if any(has_fee_allowance(quote) for quote in quotes):
             fee_clauses = [clause for clause, (topic, _) in classified if topic in FEES]
-            if fee_clauses and all(
-                FEE_ALLOWANCE.search(clause) for clause in fee_clauses
-            ):
+            if fee_clauses and all(has_fee_allowance(clause) for clause in fee_clauses):
                 return False
     # A single quote may name two topics. Do not let incidental references to
     # wages in a fee clause override the fee or split an explicit combined fee.
@@ -379,7 +378,7 @@ def validation_issues(
             if claim.topic in FEES:
                 if claim.quantity.value == "0" and NEGATED_FREE.search(full_clause):
                     return ["EVIDENCE_INVALID"], evidence
-                if PARTIAL_FEE.search(full_clause) and (
+                if PARTIAL_FEE.search(NON_FEE_CONTEXT.sub(" ", full_clause)) and (
                     claim.quantity.value == "0" or claim.topic == Topic.ACCOMMODATION
                 ):
                     return ["CONTEXT_UNVERIFIED"], evidence

@@ -15,7 +15,7 @@ def compare(request):
         req = request_for(ad, contract, topic)
         docs = ingest_pair(req)
         result = analyze(req, docs, extract_local(req, docs), mode=request.param)
-        assert result.rules_version == "p0.9.0"
+        assert result.rules_version == "p0.9.1"
         for unit in result.units:
             for span in unit.evidence_spans:
                 doc = docs[0 if span.document_id == "A" else 1]
@@ -218,3 +218,36 @@ def test_model_cannot_trim_a_qualifier(ad, tail, contract, topic):
     (unit,) = analyze(req, ingest_pair(req), claims, mode="fixture_replay").units
     assert unit.status == Status.INSUFFICIENT_OR_UNCERTAIN
     assert unit.calculation is None
+
+
+@pytest.mark.parametrize("note", ["期滿無須償還", "公司另發交通津貼", "另有通勤津貼"])
+def test_unrelated_note_does_not_hide_payroll_charge(compare, note):
+    (unit,) = compare(
+        "Free accommodation throughout the contract.",
+        f"住宿費每月新臺幣2000元，自薪資扣除，{note}。",
+        Topic.ACCOMMODATION,
+    )
+    assert unit.reason_codes == ["FREE_VS_CHARGE"]
+    assert unit.calculation is None
+
+
+@pytest.mark.parametrize("note", ["期滿須償還", "公司另發住宿津貼", "部分補助"])
+def test_actual_housing_adjustment_still_blocks_calculation(compare, note):
+    (unit,) = compare(
+        "Free accommodation throughout the contract.",
+        f"住宿費每月新臺幣2000元，自薪資扣除，{note}。",
+        Topic.ACCOMMODATION,
+    )
+    assert_no_comparison(unit)
+
+
+def test_payroll_channel_is_not_a_partial_charge(compare):
+    contract = "住宿費每月新臺幣2000元，自薪資扣除。"
+    ad = "Dorm fee NT$1,500 per month as part of payroll, deducted from salary."
+    (unit,) = compare(ad, contract, Topic.ACCOMMODATION)
+    assert unit.calculation.result == "500"
+    for qualifier in ("as part of rent", "for the remainder of the contract"):
+        (other,) = compare(
+            ad.replace("as part of payroll", qualifier), contract, Topic.ACCOMMODATION
+        )
+        assert_no_comparison(other)

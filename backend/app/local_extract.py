@@ -19,6 +19,7 @@ from .models import (
 )
 from .text_rules import (
     COUNT_PATTERN,
+    NON_FEE_CONTEXT,
     NUMBER_PATTERN,
     ORDINAL,
     RANGE_AMOUNT,
@@ -423,12 +424,14 @@ DEPENDENCY = re.compile(
 )
 
 
+def has_fee_allowance(text: str) -> bool:
+    return bool(FEE_ALLOWANCE.search(NON_FEE_CONTEXT.sub(" ", text)))
+
+
 def classification(text: str) -> tuple[Topic, Subtype] | None:
     for topic, subtype, pattern in TOPIC_PATTERNS:
         if re.search(pattern, text, re.I):
-            if topic in {Topic.ACCOMMODATION, Topic.FOOD} and FEE_ALLOWANCE.search(
-                text
-            ):
+            if topic in {Topic.ACCOMMODATION, Topic.FOOD} and has_fee_allowance(text):
                 return topic, Subtype.UNKNOWN
             return topic, subtype
     return None

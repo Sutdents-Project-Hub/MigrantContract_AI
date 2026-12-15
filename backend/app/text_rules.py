@@ -85,6 +85,14 @@ WORKER_WAIVER = re.compile(
     r"|(?:住宿費|宿舍費|房租)(?:用)?\s*[:：]?\s*(?:全部免除|全免|全額免除)[。.]?",
     re.I,
 )
+# A separate transport allowance, payroll channel or an explicit absence
+# of repayment does not qualify an otherwise fixed accommodation fee.
+NON_FEE_CONTEXT = re.compile(
+    r"(?:另發|另給|另有)(?:交通|通勤)津貼(?=\s*[,，。.]|$)"
+    r"|(?:期滿|到期)(?:無[須需]|不必|毋須)償還(?=\s*[,，。.]|$)"
+    r"|\bas part of (?:the )?payroll\b(?=\s*[,.]|$)",
+    re.I,
+)
 PARTIAL_FEE = re.compile(
     r"部分|補助|津貼|補貼|差額|自付餘額|折扣|半價|償還|%|無須支付全額"
     r"|\b(?:part(?:ial(?:ly)?|ly)?|portion|share of|subsid\w*|allowance|discount|reimburse\w*|repay\w*|remainder|balance|not (?:have to )?pay (?:the full|in full))\b",
@@ -116,7 +124,7 @@ SENTENCE_BREAK = re.compile(r"[。！？!?]|\.(?=\s|$)")
 def free_in(text: str, *, explicit_only: bool = False) -> bool:
     # Employer payment of a stated fee is not a zero-valued fee. Only direct
     # coverage with no charge or recovery language can stand for worker-free.
-    if NEGATED_FREE.search(text) or PARTIAL_FEE.search(text):
+    if NEGATED_FREE.search(text) or PARTIAL_FEE.search(NON_FEE_CONTEXT.sub(" ", text)):
         return False
     return (
         bool(FREE.search(text) or WORKER_WAIVER.fullmatch(text.strip()))
