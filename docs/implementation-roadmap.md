@@ -249,3 +249,4 @@ Codex 同日移除海報最末行的版本、日期與製作註記，放大結�
 - Codex 在 macOS Apple Silicon 執行後端 Ruff、格式、mypy、pytest（580 項通過）。web 的 lint、型別檢查和正式建置通過。本機規則入口 Chromium 桌機與手機視窗共 76 項通過，4 項回放測試依設定跳過。以桌面入口重跑這 4 項，含 V0 對照與 axe 檢查均通過。
 - 本機打包 PyInstaller 6.22.3，驗證 DMG、App 臨時簽章、掛載後 --check。由唯讀 App 啟動後用 Chromium 繁中操作，在 360 至 1280 px 檢視版面。三模型用測試值設定與清除，標準案例六列及底薪差額 −1,000 元，結束程式後程序正常退出。三組核准的公開虛構案例以摘錄欄位和原句位置重新建構，已確認離線回放與 V0 對照可用。
 - 發行各架構的建置及自檢以對應提交的 [Actions 紀錄](https://github.com/Sutdents-Project-Hub/MigrantContract_AI/actions/workflows/portable.yml)為準。測試分別為 AI 執行的本機規則、既有模型回放、模擬 OpenAI 傳輸。沒有用真實金鑰計費、真人試教、全平台人工試裝、Windows 發行者簽章或 Apple 公證。四份已發出 PDF 的 SHA-256 核對相同。
+- 獨立審校後修正 macOS 版本資訊、開發套件排除與圖示授權。Codex 以兩個 Chromium 分頁在本機重現關頁通知遺失，改為由同源連線偵測分頁存活。重跑後確認關閉其中一頁及重新整理時仍可使用，最後一頁關閉後自動退出。打包自檢另核對心跳腳本與事件流。Release 採無開發依賴的乾淨建置，不使用早期開發環境的試作映像檔。

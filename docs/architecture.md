@@ -106,4 +106,4 @@ provenance 包含 provider（openai/codex）、model_id（記錄標籤，可空�
 
 ## 免安裝教學版
 
-`infra/portable/export.mjs` 隔離匯出 Next.js 用戶端頁面，排除僅供 Node 伺服器使用的 API handlers。PyInstaller 將靜態檔與 FastAPI 放進同一套本機程式。瀏覽器不需安裝執行環境。`backend/portable.py` 先由作業系統分配 loopback 埠，沿用同一 socket，將允許的 /api 路徑交給 /api/v1，比對規則沿用正式後端。結束按鈕會停止該次程序，長時間未收到心跳或操作時亦會關閉。詳見[使用與打包](portable.md)。
+`infra/portable/export.mjs` 隔離匯出 Next.js 用戶端頁面，排除僅供 Node 伺服器使用的 API handlers。PyInstaller 將靜態檔與 FastAPI 放進同一套本機程式。瀏覽器不需安裝執行環境。`backend/portable.py` 先由作業系統分配 loopback 埠，沿用同一 socket，將允許的 /api 路徑交給 /api/v1，比對規則沿用正式後端。每個分頁連上一條同源 EventSource。最後一條斷線後預留約六秒讓頁面重新整理，若從未連上，啟動或最後一次 API 操作約五分鐘後退出。「結束程式」會停止該次程序。詳見[使用與打包](portable.md)。

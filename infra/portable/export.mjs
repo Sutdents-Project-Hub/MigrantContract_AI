@@ -29,14 +29,16 @@ try {
   mkdirSync(dest, {recursive: true});
   cpSync(out, dest, {recursive: true, filter: p => !p.endsWith(".map")});
   writeFileSync(join(dest, "index.html"), html.replace("</body>", '<script src="/heartbeat.js" defer></script></body>'));
-  writeFileSync(join(dest, "heartbeat.js"),
-    'setInterval(() => fetch("/heartbeat", {cache:"no-store"}).catch(() => {}), 30000);');
+  cpSync(join(root, "infra", "portable", "heartbeat.js"), join(dest, "heartbeat.js"));
 } finally {
   rmSync(stage, {recursive:true, force:true});
 }
 
 // Include the notices of the shipped frontend alongside the compiled page.
 const notices = ["next/license.md", "react/LICENSE", "react-dom/LICENSE", "tailwindcss/LICENSE"];
-writeFileSync(join(dest, "frontend-licenses.txt"), notices.map(name =>
+const icons = readFileSync(join(web, "src/app/icons.tsx"), "utf8")
+  .split(/\r?\n/).filter(line => line.startsWith("// ")).map(line => line.slice(3)).join("\n");
+if (!icons.includes("Lucide")) throw Error("Missing icon attribution");
+writeFileSync(join(dest, "frontend-licenses.txt"), icons + "\n\n" + notices.map(name =>
   name + "\n" + readFileSync(join(web, "node_modules", name), "utf8")
 ).join("\n\n"));

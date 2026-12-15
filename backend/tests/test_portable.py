@@ -57,7 +57,17 @@ async def test_local_boundary_and_replay_binding(tmp_path: Path):
         ).status_code == 403
         assert not app.stopping
         client.headers["Origin"] = BASE
-        assert (await client.get("/heartbeat")).status_code == 204
+        assert (
+            await client.get("/heartbeat", headers={"Origin": "https://other.invalid"})
+        ).status_code == 403
+        assert app.expired(app.last_seen + 301)
+        app.tabs = 1
+        assert not app.expired(app.last_seen + 301)
+        app.tabs = 0
+        app.close_at = app.last_seen + 6
+        assert not app.expired(app.close_at - 1) and app.expired(app.close_at)
+        await client.get("/")
+        assert app.close_at is None
         opts = (await client.get("/api/options")).json()
         assert not opts["model_available"] and len(opts["desktop_models"]) == 3
         assert [item["scenario_id"] for item in opts["replays"]] == [

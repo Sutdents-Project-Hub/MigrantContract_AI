@@ -1,6 +1,7 @@
 """Build a local-only classroom app on each target OS. Run after export.mjs."""
 
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -93,6 +94,12 @@ def build(tmp: Path) -> None:
         "--exclude-module",
         "pytest",
         "--exclude-module",
+        "mypy",
+        "--exclude-module",
+        "ast_serialize",
+        "--exclude-module",
+        "librt",
+        "--exclude-module",
         "tkinter",
         "--exclude-module",
         "IPython",
@@ -116,6 +123,14 @@ def build(tmp: Path) -> None:
         image.mkdir()
         bundle = image / f"{NAME}.app"
         shutil.move(tmp / "app" / bundle.name, bundle)
+        info = bundle / "Contents/Info.plist"
+        plist = plistlib.loads(info.read_bytes())
+        plist.update(
+            LSUIElement=True,
+            CFBundleVersion="1.0.0",
+            CFBundleShortVersionString="1.0.0",
+        )
+        info.write_bytes(plistlib.dumps(plist))
         exe = bundle / "Contents/MacOS" / NAME
         subprocess.run(
             ["codesign", "--force", "--deep", "--sign", "-", str(bundle)], check=True

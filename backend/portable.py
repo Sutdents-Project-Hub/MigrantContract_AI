@@ -15,7 +15,7 @@ import httpx
 import uvicorn
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.staticfiles import StaticFiles
 from starlette.types import Message, Receive, Scope, Send
 
@@ -51,6 +51,32 @@ class Workbench:
         self.files = StaticFiles(directory=ui, html=True)
         self.last_seen = time.monotonic()
         self.stopping = False
+        self.tabs = 0
+        self.close_at: float | None = None
+
+    def expired(self, now: float) -> bool:
+        if self.tabs:
+            return False
+        return now >= (
+            self.close_at if self.close_at is not None else self.last_seen + 300
+        )
+
+    async def heartbeat(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # One SSE connection per page. A tab crash also closes its connection.
+        async def stream():
+            while not self.stopping:
+                yield b": online\n\n"
+                await asyncio.sleep(2)
+
+        self.tabs += 1
+        self.close_at = None
+        try:
+            response = StreamingResponse(stream(), media_type="text/event-stream")
+            await response(scope, receive, send)
+        finally:
+            self.tabs -= 1
+            if not self.tabs:
+                self.close_at = time.monotonic() + 6
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         async def secure(message: Message) -> None:
@@ -88,8 +114,8 @@ class Workbench:
                 self.stopping = True
                 response = JSONResponse({"stopped": True})
         elif path == "/heartbeat" and method == "GET":
-            self.last_seen = time.monotonic()
-            response = Response(status_code=204)
+            await self.heartbeat(scope, receive, secure)
+            return
         elif path.startswith("/api/") and path[5:] in API:
             self.last_seen = time.monotonic()
             mapped = "/api/v1/" + path[5:]
@@ -99,6 +125,7 @@ class Workbench:
             return
         elif method in ("GET", "HEAD") and not path.startswith("/api/"):
             if path == "/":
+                self.close_at = None
                 self.last_seen = time.monotonic()
             await self.files(scope, receive, secure)
             return
@@ -120,6 +147,13 @@ async def self_test(origin: str) -> None:
             return (await client.post(path, json=data)).raise_for_status().json()
 
         page = (await client.get("/")).raise_for_status()
+        script = (await client.get("/heartbeat.js")).raise_for_status()
+        if "EventSource" not in script.text:
+            raise RuntimeError("Missing desktop lifecycle script")
+        async with client.stream("GET", "/heartbeat") as stream:
+            stream.raise_for_status()
+            if await anext(stream.aiter_lines()) != ": online":
+                raise RuntimeError("Missing desktop heartbeat")
         options = await get("/api/options")
         if (
             "/_next/static/" not in page.text
@@ -185,11 +219,11 @@ async def launch(check: bool, no_browser: bool) -> None:
                 print(app.origin, flush=True)
             if not no_browser:
                 await asyncio.to_thread(webbrowser.open, app.origin)
-            # An open page sends a heartbeat every 30 s. Allow suspended tabs some slack.
+            # Allow time to load the first tab and to reconnect on a refresh.
             while (
                 not task.done()
                 and not app.stopping
-                and time.monotonic() - app.last_seen < 300
+                and not app.expired(time.monotonic())
             ):
                 await asyncio.sleep(0.25)
         finally:
