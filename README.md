@@ -6,6 +6,12 @@
 
 2026 全國 AI 專題創意競賽・大會專題類・高中組・隊名「跨語先鋒」。作品展示影片（2:50）：<https://youtu.be/Lm1klkXPozM>。影片的原始檔、錄製與合成工具在 [`video/`](video/SPEC.md)。
 
+## 學生下載
+
+[下載免安裝教學版](https://github.com/Sutdents-Project-Hub/MigrantContract_AI/releases/tag/v1.0.0) · [依電腦選檔、啟動與設定說明](docs/portable.md)
+
+Windows x64 選 EXE，Mac 依晶片選 arm64 或 x64 的 DMG，Linux x64 選單一執行檔。啟動後在瀏覽器按「看範例」。本機比對和三組已封存 AI 回放都不需要金鑰。要實際呼叫模型，另由教師在桌面版的「OpenAI 設定」輸入自己的金鑰，選擇雲端並同意。下課按「結束程式」。本版未做 Windows 發行者簽章或 Apple 公證。
+
 ## 決賽離線展示
 
 「跨語先鋒」已晉級 [12 月 19 日決賽](docs/competition-rules-2026.md)。[現場操作稿](docs/competition.md#決賽現場)和[學生試做](docs/student-guide.md#決賽試做)使用同一個例子。上方影片保留初賽時的畫面。

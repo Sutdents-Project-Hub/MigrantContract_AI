@@ -241,3 +241,12 @@ Codex 同日移除海報最末行的版本、日期與製作註記，放大結�
 - Codex 於 macOS 用 `node docs/classroom/print-script.cjs` 及 Chromium 產生 20 頁 A4。pdfinfo、pdffonts、pdftotext 與 Ghostscript 檢查檔案，Poppler 轉圖逐頁檢視。逐頁比對原稿文字、學生與教師講義的 29 題題號、四堂及單堂的 0–45 分鐘時段。原三份 PDF 的 SHA-256 在匯出前後一致。
 - 重建 web 後以 `backend/.venv/bin/python backend/demo.py --local-only` 及 Playwright 走查 p0.9.1 繁中標準案例、原文與判斷過程。核對第 20 頁的提問，並逐輪從標準案例重來。只改可能總收入為 60,000 元，底薪差額仍為 −1,000 元。契約底薪改為 34,000 元，底薪一致，小計 32,500 元。刪 full 則底薪不可直接比較、小計 31,500 元。加 not 否定招募金額則資訊不足且不顯示小計。
 - 本輪只用虛構資料和本機規則，未驗證雲端、私有回放、實際投影、試印、真人授課或學生學習成效。課表時間為建議安排。
+
+## 23. 2026-12-15 免安裝教學版 v1.0.0
+
+**使用者核准新增能力。** 將原工作台包成可離線啟動的本機應用，新增桌面限定的 OpenAI 設定、退出和三組回放。沿用 p0.9.1 規則，不更動已發出的教材與研究成績。詳見[下載與啟動](portable.md)、[模型整合](integrations.md)與[安全邊界](security-and-privacy.md)。
+
+- Codex 在 macOS Apple Silicon 執行後端 Ruff、格式、mypy、pytest（580 項通過）。web 的 lint、型別檢查和正式建置通過。本機規則入口 Chromium 桌機與手機視窗共 76 項通過，4 項回放測試依設定跳過。以桌面入口重跑這 4 項，含 V0 對照與 axe 檢查均通過。
+- 本機打包 PyInstaller 6.22.3，驗證 DMG、App 臨時簽章、掛載後 --check。由唯讀 App 啟動後用 Chromium 繁中操作，在 360 至 1280 px 檢視版面。三模型用測試值設定與清除，標準案例六列及底薪差額 −1,000 元，結束程式後程序正常退出。三組核准的公開虛構案例以摘錄欄位和原句位置重新建構，已確認離線回放與 V0 對照可用。
+- 發行各架構的建置及自檢以對應提交的 [Actions 紀錄](https://github.com/Sutdents-Project-Hub/MigrantContract_AI/actions/workflows/portable.yml)為準。測試分別為 AI 執行的本機規則、既有模型回放、模擬 OpenAI 傳輸。沒有用真實金鑰計費、真人試教、全平台人工試裝、Windows 發行者簽章或 Apple 公證。四份已發出 PDF 的 SHA-256 核對相同。
+- 獨立審校後修正 macOS 版本資訊、開發套件排除與圖示授權。Codex 以兩個 Chromium 分頁在本機重現關頁通知遺失，改為由同源連線偵測分頁存活。重跑後確認關閉其中一頁及重新整理時仍可使用，最後一頁關閉後自動退出。打包自檢另核對心跳腳本與事件流。Release 採無開發依賴的乾淨建置，不使用早期開發環境的試作映像檔。

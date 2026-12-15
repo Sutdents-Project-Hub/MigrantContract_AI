@@ -50,6 +50,14 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 `MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
+### 免安裝桌面版
+
+桌面啟動器須在匯入 `app.main` 前清理環境，因為模組也會建立一般 Web 用的 `app`。桌面版使用 `create_app(desktop=True, desktop_replays=bundles)`，只接收啟動器核准並載入記憶體的虛構回放。省略清單就沒有回放。這個實例不採用環境中的金鑰、模型、回放、研究摘要或限額設定。
+
+預設使用本機規則。要試雲端時，先在桌面版設定自備金鑰和模型，再手動選用雲端並同意傳送。設定時只檢查格式，不連線驗證帳號。每個桌面實例只保留一組設定，更換或移除會讓舊 token 失效，結束程序即清除設定。已開始的比對仍可能完成並計費。預設每個 UTC 日最多預留 20 次呼叫，同時只允許一組比對，換設定不重設額度。
+
+一般 Web、Docker 與 `demo.py` 都沒有這個設定端點。詳見[桌面 API 契約](../docs/integrations.md#免安裝桌面版)。可在 `backend/` 執行 `python -m pytest -q tests/test_desktop_session.py`，測試只用虛構資料與模擬的 OpenAI 傳輸。
+
 ## 離線封存與研究摘要
 
 在本機 `.env` 設定 `MIGRANT_REPLAY_FILE`（單檔），或以 `MIGRANT_REPLAY_FILES` 列出多個絕對路徑（macOS／Linux 用 `:` 分隔），指向已封存、可公開展示的虛構案例。工作台會提供已封存 AI 回放，採用相同來源與主題，由目前規則重新計算並保留原擷取提示版本。專案本機封存的切換方法見[競賽展示](../docs/competition.md#2026-11-28-展示更新)。

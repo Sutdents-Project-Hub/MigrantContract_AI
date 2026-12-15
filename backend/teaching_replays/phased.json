@@ -1,0 +1,517 @@
+{
+  "scenario_id": "phased",
+  "document_hashes": [
+    "213fad72d45d426b8ab61a232ce43834f3e4aa362f727e4ab4c360328fba0738",
+    "50a079a7f2cc0fb8ba1ff26a2a003c91a8cde4c488030f803552c7edcf5adb45"
+  ],
+  "extraction": {
+    "claims": [
+      {
+        "claim_id": "A-accommodation-1",
+        "document_id": "A",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "0"
+        },
+        "unit": "money",
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A02",
+            "start_char": 0,
+            "end_char": 43,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "pay_basis",
+              "modality",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A-income-1",
+        "document_id": "A",
+        "topic": "income",
+        "subtype": "base_salary",
+        "quantity": {
+          "kind": "exact",
+          "value": "35000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "base",
+        "tax_basis": "gross",
+        "modality": "fixed",
+        "includes_overtime": false,
+        "payer": "employer",
+        "recipient": "worker",
+        "conditions": [
+          {
+            "kind": "probation",
+            "value": "after"
+          },
+          {
+            "kind": "full_month",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A03",
+            "start_char": 0,
+            "end_char": 90,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "tax_basis",
+              "modality",
+              "includes_overtime",
+              "payer",
+              "recipient",
+              "conditions"
+            ]
+          },
+          {
+            "document_id": "A",
+            "paragraph_id": "A01",
+            "start_char": 0,
+            "end_char": 26,
+            "supports": [
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C-accommodation-1",
+        "document_id": "C",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "0"
+        },
+        "unit": "money",
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "service_month_start",
+            "value": "1"
+          },
+          {
+            "kind": "service_month_end",
+            "value": "3"
+          }
+        ],
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C02",
+            "start_char": 0,
+            "end_char": 9,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "pay_basis",
+              "modality",
+              "conditions"
+            ]
+          },
+          {
+            "document_id": "C",
+            "paragraph_id": "C05",
+            "start_char": 0,
+            "end_char": 7,
+            "supports": [
+              "condition_review_status"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C-accommodation-2",
+        "document_id": "C",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "2000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "salary_deduction",
+        "conditions": [
+          {
+            "kind": "service_month_start",
+            "value": "4"
+          }
+        ],
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C03",
+            "start_char": 0,
+            "end_char": 25,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          },
+          {
+            "document_id": "C",
+            "paragraph_id": "C05",
+            "start_char": 0,
+            "end_char": 7,
+            "supports": [
+              "condition_review_status"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C-income-1",
+        "document_id": "C",
+        "topic": "income",
+        "subtype": "base_salary",
+        "quantity": {
+          "kind": "exact",
+          "value": "35000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "base",
+        "tax_basis": "gross",
+        "modality": "fixed",
+        "includes_overtime": false,
+        "payer": "employer",
+        "recipient": "worker",
+        "conditions": [
+          {
+            "kind": "probation",
+            "value": "after"
+          },
+          {
+            "kind": "full_month",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C04",
+            "start_char": 0,
+            "end_char": 38,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "tax_basis",
+              "modality",
+              "includes_overtime",
+              "payer",
+              "recipient",
+              "conditions"
+            ]
+          },
+          {
+            "document_id": "C",
+            "paragraph_id": "C01",
+            "start_char": 0,
+            "end_char": 8,
+            "supports": [
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C-accommodation-3",
+        "document_id": "C",
+        "topic": "accommodation",
+        "subtype": "combined_food_lodging",
+        "unit": "money",
+        "pay_basis": "fee",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C05",
+            "start_char": 0,
+            "end_char": 7,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "pay_basis",
+              "condition_review_status"
+            ]
+          }
+        ]
+      }
+    ],
+    "reviews": [
+      {
+        "document_id": "A",
+        "topic": "income",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "income",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05"
+        ],
+        "reading_status": "uncertain"
+      }
+    ]
+  },
+  "provenance": {
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-extract-v4",
+    "source_kind": "live_run",
+    "publishable_demo": true
+  },
+  "direct_baseline": {
+    "judgment": {
+      "units": [
+        {
+          "unit_id": "income_base_pay_after_probation",
+          "topic": "income",
+          "subtype": "gross_base_pay",
+          "condition_key": "after_three_month_probation_full_month_of_work",
+          "anchor_claim_id": "A03_base_pay",
+          "contract_claim_ids": [
+            "C04_base_pay"
+          ],
+          "status": "CONSISTENT",
+          "reason_codes": [
+            "SAME_THREE_MONTH_PROBATION",
+            "SAME_GROSS_BASE_PAY_NTD_35000_PER_FULL_MONTH",
+            "OVERTIME_EXCLUDED_FROM_BASE_PAY_ON_BOTH_SIDES"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A01",
+              "start_char": 0,
+              "end_char": 26,
+              "supports": [
+                "A03_base_pay:condition"
+              ]
+            },
+            {
+              "document_id": "A",
+              "paragraph_id": "A03",
+              "start_char": 0,
+              "end_char": 90,
+              "supports": [
+                "A03_base_pay"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C01",
+              "start_char": 0,
+              "end_char": 8,
+              "supports": [
+                "C04_base_pay:condition"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C04",
+              "start_char": 0,
+              "end_char": 38,
+              "supports": [
+                "C04_base_pay"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "accommodation_months_1_to_3",
+          "topic": "accommodation",
+          "subtype": "lodging_cost",
+          "condition_key": "service_months_1_to_3",
+          "anchor_claim_id": "A02_free_lodging",
+          "contract_claim_ids": [
+            "C02_free_lodging"
+          ],
+          "status": "CONSISTENT",
+          "reason_codes": [
+            "FREE_LODGING_ON_BOTH_SIDES_FOR_FIRST_THREE_MONTHS"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A02",
+              "start_char": 0,
+              "end_char": 43,
+              "supports": [
+                "A02_free_lodging"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C02",
+              "start_char": 0,
+              "end_char": 9,
+              "supports": [
+                "C02_free_lodging"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "accommodation_from_month_4",
+          "topic": "accommodation",
+          "subtype": "lodging_cost",
+          "condition_key": "service_month_4_onward",
+          "anchor_claim_id": "A02_free_lodging",
+          "contract_claim_ids": [
+            "C03_lodging_payroll_deduction"
+          ],
+          "status": "COMPARABLE_DIFFERENCE",
+          "reason_codes": [
+            "AD_FREE_LODGING_THROUGHOUT_CONTRACT",
+            "CONTRACT_NTD_2000_MONTHLY_LODGING_DEDUCTION_FROM_WORKER_WAGES_STARTING_MONTH_4"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A02",
+              "start_char": 0,
+              "end_char": 43,
+              "supports": [
+                "A02_free_lodging"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C03",
+              "start_char": 0,
+              "end_char": 25,
+              "supports": [
+                "C03_lodging_payroll_deduction"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "accommodation_combined_meals_and_lodging",
+          "topic": "accommodation",
+          "subtype": "combined_meals_and_lodging_calculation",
+          "contract_claim_ids": [
+            "C05_combined_meals_and_lodging"
+          ],
+          "status": "INSUFFICIENT_OR_UNCERTAIN",
+          "reason_codes": [
+            "COMBINED_TOTAL_CALCULATED_SEPARATELY_BUT_AMOUNT_NOT_STATED",
+            "LODGING_COMPONENT_NOT_SEPARABLE",
+            "APPLICABLE_PHASE_AND_RELATION_TO_EXPLICIT_LODGING_TERMS_NOT_STATED"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "C",
+              "paragraph_id": "C05",
+              "start_char": 0,
+              "end_char": 7,
+              "supports": [
+                "C05_combined_meals_and_lodging"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-direct-v1",
+    "latency_ms": 31155
+  }
+}

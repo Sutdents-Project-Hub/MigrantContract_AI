@@ -4,7 +4,20 @@
 
 - 工作台預設使用本機規則，即時讀取提供的中英文字。只啟動本機 Web 及 FastAPI 即可操作。
 - 選用由 OpenAI 官方 Responses API 提供的結構化擷取。2026-11-28 核對官方文件列出 `gpt-6.2-sol` 且支援結構化輸出，該模型頁只列此 ID，未列日期快照。開發題可從 medium effort 開始。正式實驗須先由團隊確認帳號實際可用的 model ID、回傳的 `actual_model`、版本策略、費用及競賽條件。可確認的固定版本或別名與實際回傳值須如實登錄。[OpenAI GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
-- MIGRANT_PROVIDER=openai、OPENAI_MODEL 與 OPENAI_API_KEY 由本機後端設定，瀏覽器取得布林可用性。介面需再選擇雲端並確認同意。操作見[後端 README](../backend/README.md)。
+- 一般 Web 版由本機後端設定 MIGRANT_PROVIDER=openai、OPENAI_MODEL 與 OPENAI_API_KEY，瀏覽器取得布林可用性。介面需再選擇雲端並確認同意。操作見[後端 README](../backend/README.md)。
+
+## 免安裝桌面版
+
+只有 `create_app(desktop=True)` 提供以下工作階段。瀏覽器的 `/api/` 由桌面啟動器映射至後端 `/api/v1/`。設定、移除與即時比對都要求單一 `Origin`，值須與 `http://127.0.0.1:<port>` 的 `Host` 完全相符。啟動器另須限制本機連線。工作階段端點不列入 OpenAPI。
+
+| 後端請求 | 行為 |
+|---|---|
+| GET `/api/v1/options` | `model_available=false`，另附 `desktop_models`，依次為 `gpt-5.4-mini`、`gpt-5.4`、`gpt-6.2-sol`。不揭露是否有人設定或目前的模型。 |
+| POST `/api/v1/desktop-session` | 只接受 `application/json`，上限 4 KiB。僅有 `api_key`、`model` 兩個字串欄位。完整金鑰以 `sk-` 開頭，後接 ASCII 英數、底線或連字號，總長 20–512。模型限上列選項。成功回 200，僅含 `token` 和 `model`。 |
+| POST `/api/v1/compare` | 僅在 `mode=live` 帶 `X-Migrant-Session`，仍需確認同一職缺與 `cloud_consent=true`。本機及回放不使用金鑰。 |
+| DELETE `/api/v1/desktop-session` | 用 `X-Migrant-Session` 傳入當前 token，不帶本文。撤銷成功回 204。 |
+
+設定成功只表示通過本機格式檢查，沒有驗證模型權限、發出雲端請求或切換模式。金鑰只留在後端程序記憶體，重新設定會取代上一組，設定失敗保留原設定。拒絕工作階段請求或比對時缺少有效 token，回 503 `provider_unavailable`。已開始的雲端請求不因撤銷而取消。桌面版採 medium effort、100 秒逾時、無格式重試，沿用下節的雲端協議與並行限制。V0 和抽取共用當次設定，一次預留兩次呼叫。
 
 ## 協議與限額
 

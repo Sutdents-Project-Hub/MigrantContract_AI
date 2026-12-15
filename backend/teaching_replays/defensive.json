@@ -1,0 +1,449 @@
+{
+  "scenario_id": "defensive",
+  "document_hashes": [
+    "f68a2a26f89f414cb5e6d60fedefdcd7340b403d363c69a4f59e6a0f55349897",
+    "dff9741bc6e31dcaac84be3b28f15f144433fd056631f473077e7b807a66ef42"
+  ],
+  "extraction": {
+    "claims": [
+      {
+        "claim_id": "A02.accommodation",
+        "document_id": "A",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1500"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "salary_deduction",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A02",
+            "start_char": 0,
+            "end_char": 85,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A03.food",
+        "document_id": "A",
+        "topic": "food",
+        "subtype": "food_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "separate_payment",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A03",
+            "start_char": 0,
+            "end_char": 85,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A04.annual_leave",
+        "document_id": "A",
+        "topic": "annual_leave",
+        "subtype": "paid_annual_leave",
+        "quantity": {
+          "kind": "exact",
+          "value": "7"
+        },
+        "unit": "days",
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "service_threshold",
+            "value": "12"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A04",
+            "start_char": 0,
+            "end_char": 74,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "modality",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C01.accommodation",
+        "document_id": "C",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1500"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "separate_payment",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C01",
+            "start_char": 0,
+            "end_char": 32,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C02.food",
+        "document_id": "C",
+        "topic": "food",
+        "subtype": "food_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1000"
+        },
+        "currency": "USD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "separate_payment",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C02",
+            "start_char": 0,
+            "end_char": 33,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C03.annual_leave",
+        "document_id": "C",
+        "topic": "annual_leave",
+        "conditions": [
+          {
+            "kind": "other",
+            "value": "unspecified"
+          }
+        ],
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C03",
+            "start_char": 0,
+            "end_char": 12,
+            "supports": [
+              "topic",
+              "quantity",
+              "conditions",
+              "condition_review_status",
+              "reading_status"
+            ]
+          }
+        ],
+        "reading_status": "incomplete"
+      }
+    ],
+    "reviews": [
+      {
+        "document_id": "A",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "food",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "annual_leave",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "food",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "annual_leave",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03"
+        ],
+        "reading_status": "incomplete"
+      }
+    ]
+  },
+  "provenance": {
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-extract-v4",
+    "source_kind": "live_run",
+    "publishable_demo": true
+  },
+  "direct_baseline": {
+    "judgment": {
+      "units": [
+        {
+          "unit_id": "U1",
+          "topic": "accommodation",
+          "subtype": "accommodation_fee",
+          "condition_key": "monthly_throughout_contract",
+          "anchor_claim_id": "A02_fee",
+          "contract_claim_ids": [
+            "C01_fee"
+          ],
+          "status": "COMPARABLE_DIFFERENCE",
+          "reason_codes": [
+            "AMOUNT_CURRENCY_PERIOD_AND_COVERAGE_MATCH",
+            "COLLECTION_METHOD_DIFFERS_SALARY_DEDUCTION_VS_SEPARATE_WORKER_PAYMENT"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A02",
+              "start_char": 0,
+              "end_char": 85,
+              "supports": [
+                "A02_fee"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C01",
+              "start_char": 0,
+              "end_char": 32,
+              "supports": [
+                "C01_fee"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U2",
+          "topic": "food",
+          "subtype": "food_fee",
+          "condition_key": "monthly_throughout_contract",
+          "anchor_claim_id": "A03_fee",
+          "contract_claim_ids": [
+            "C02_fee"
+          ],
+          "status": "NOT_DIRECTLY_COMPARABLE",
+          "reason_codes": [
+            "CURRENCY_MISMATCH_TWD_VS_USD",
+            "PERIOD_PAYER_COLLECTION_METHOD_AND_COVERAGE_MATCH"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A03",
+              "start_char": 0,
+              "end_char": 85,
+              "supports": [
+                "A03_fee"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C02",
+              "start_char": 0,
+              "end_char": 33,
+              "supports": [
+                "C02_fee"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U3",
+          "topic": "annual_leave",
+          "subtype": "annual_leave_entitlement",
+          "condition_key": "advertisement_after_12_months_continuous_service_contract_condition_unknown",
+          "anchor_claim_id": "A04_leave",
+          "contract_claim_ids": [
+            "C03_attachment_reference"
+          ],
+          "status": "INSUFFICIENT_OR_UNCERTAIN",
+          "reason_codes": [
+            "CONTRACT_REFERS_TO_MISSING_ATTACHMENT",
+            "CONTRACT_LEAVE_DURATION_PAY_STATUS_AND_SERVICE_CONDITION_UNKNOWN"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A04",
+              "start_char": 0,
+              "end_char": 74,
+              "supports": [
+                "A04_leave"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C03",
+              "start_char": 0,
+              "end_char": 12,
+              "supports": [
+                "C03_attachment_reference"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-direct-v1",
+    "latency_ms": 20032
+  }
+}

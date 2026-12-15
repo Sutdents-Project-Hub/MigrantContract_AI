@@ -1,5 +1,6 @@
 "use client";
 
+import { DesktopControls, desktopModels, type DesktopSession } from "./desktop-controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import {
@@ -383,7 +384,11 @@ export default function Home() {
   const [selectedReplay, setSelectedReplay] = useState<ReplayChoice | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationSummary | null>(null);
   const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
-  const [modelAvailable, setModelAvailable] = useState(false);
+  const [serverModelAvailable, setServerModelAvailable] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  const [session, setSession] = useState<DesktopSession | null>(null);
+  const [closed, setClosed] = useState(false);
+  const modelAvailable = desktop ? Boolean(session) : serverModelAvailable;
   const [optionsChecked, setOptionsChecked] = useState(false);
   const [serviceReady, setServiceReady] = useState(false);
   const [message, setMessage] = useState("");
@@ -414,16 +419,17 @@ export default function Home() {
         if (!r.ok) throw new Error("unavailable");
         return r.json();
       })
-      .then((v: CompareOptions) => {
+      .then((v: CompareOptions & { desktop_models?: string[] }) => {
         setReplayWarning(Boolean(v?.replay_warning));
         setReplays(v?.replays ?? (v?.replay_available
           ? [{ id: null, has_baseline: Boolean(v.replay_has_baseline) }]
           : []));
-        setModelAvailable(Boolean(v?.model_available));
+        setDesktop(Array.isArray(v?.desktop_models) && desktopModels.every((model) => v.desktop_models?.includes(model)));
+        setServerModelAvailable(Boolean(v?.model_available));
         setServiceReady(true);
       })
       .catch(() => {
-        setModelAvailable(false);
+        setServerModelAvailable(false);
         setServiceReady(false);
       })
       .finally(() => setOptionsChecked(true));
@@ -690,8 +696,12 @@ export default function Home() {
     );
     try {
       const response = await fetch("/api/compare", {
+        ...(desktop ? { mode: "same-origin", redirect: "error" } as const : {}),
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(mode === "live" && session ? { "X-Migrant-Session": session.token } : {}),
+        },
         body: JSON.stringify(requestBody(mode)),
         signal: operation.active.signal,
       });
@@ -819,6 +829,13 @@ export default function Home() {
     </label>
   );
 
+  if (closed) return (
+    <main className="desktop-closed">
+      <h1>{locale === "en" ? "Quit request accepted" : "已收到結束程式的要求"}</h1>
+      <p role="status">{locale === "en" ? "You can close this tab." : "可以關閉這個分頁了。"}</p>
+    </main>
+  );
+
   return (
     <main>
       <header className="topbar">
@@ -828,6 +845,19 @@ export default function Home() {
             Migrant<span className="brand-light">Contract</span>
           </span>
         </a>
+        {desktop && (
+          <DesktopControls en={locale === "en"} session={session} busy={busy}
+            onChange={(next) => {
+              setSession(next);
+              selectMode("local");
+            }}
+            onReset={reset}
+            onQuit={() => {
+              setSession(null);
+              setClosed(true);
+            }}
+          />
+        )}
         <div className="top-actions">
           <span className="connection">
             <span className="service-dot" aria-hidden="true" />

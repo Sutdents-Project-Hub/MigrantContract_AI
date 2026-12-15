@@ -75,3 +75,13 @@ pnpm build
 結果頁頂端會從目前篩選的項目選出優先核對的一項，使用後端提供的問題與狀態。點「查看原文與問題」會展開來源並將鍵盤焦點移到該項。執行模式直接顯示，模型、規則版本與處理時間可展開查看。
 
 「查看判斷過程」由 `src/app/decision-details.tsx` 顯示抽取來源和雙邊欄位，`src/lib/compare-labels.ts` 負責格式與翻譯。優先問題旁的差額直接採用後端 subtract 結果。設計與鍵盤操作見[互動規格](../docs/ux-spec.md)。為避免重建時沿用舊樣式，正式建置停用 Turbopack 的建置檔案系統快取。修改後請重新 `pnpm build`，再啟動離線展示。以專案根目錄的 demo.py 啟動服務後，在 web 執行 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm exec playwright test tests/decision.spec.ts` 可驗證兩種語言、鍵盤操作、分期、每餐和甲乙組 TXT。
+
+## 免安裝桌面版
+
+只有同源 `/api/options` 提供 `desktop_models` 三個指定模型時，頁首才顯示「OpenAI 設定」和「結束程式」。桌面版由本機啟動器提供靜態頁面和 API，這兩個操作不經 Next.js proxy。離線比對不需金鑰。
+
+- 選擇 `gpt-5.4-mini`、`gpt-5.4` 或 `gpt-6.2-sol`，輸入完整金鑰。設定只送至本機 `POST /api/desktop-session`，不測試 OpenAI 連線。設定成功會清空密碼欄，頁面只在記憶體保留工作階段憑證與模型。重新整理後需重設。
+- 要進行雲端比對，須手動選擇雲端模式並同意傳送文件，可能產生費用。只有 live 比對及清除金鑰的 DELETE 會附上 `X-Migrant-Session`。換新金鑰會取代原有設定。
+- 清除文件與清除金鑰分開操作。請在設定中清除金鑰，或按「結束程式」並確認，以停止本機服務。單純關閉分頁無法確保服務已停止。
+
+在 web 執行 `pnpm exec playwright test tests/desktop.spec.ts` 可用模擬 API 測試，不需要 OpenAI 金鑰或 FastAPI。

@@ -1,0 +1,853 @@
+{
+  "scenario_id": "standard",
+  "document_hashes": [
+    "53041155db6a4d78c848afe0743e23f22b38c63fa2baa9317d5d1d7700f5dbd3",
+    "dc8aca493c6ed458d7f7d4595a45482f698f12e85ac7488c5778f98b819b60de"
+  ],
+  "extraction": {
+    "claims": [
+      {
+        "claim_id": "A01.base_salary",
+        "document_id": "A",
+        "topic": "income",
+        "subtype": "base_salary",
+        "quantity": {
+          "kind": "exact",
+          "value": "34000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "base",
+        "tax_basis": "gross",
+        "modality": "fixed",
+        "includes_overtime": false,
+        "conditions": [
+          {
+            "kind": "full_month",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A01",
+            "start_char": 0,
+            "end_char": 73,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "tax_basis",
+              "modality",
+              "includes_overtime",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A02.total_earnings",
+        "document_id": "A",
+        "topic": "income",
+        "subtype": "total_earnings",
+        "quantity": {
+          "kind": "max",
+          "upper": "45000",
+          "upper_inclusive": true
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "total",
+        "tax_basis": "gross",
+        "modality": "possible_max",
+        "includes_overtime": true,
+        "conditions": [
+          {
+            "kind": "overtime_guarantee",
+            "value": "not_guaranteed"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A02",
+            "start_char": 0,
+            "end_char": 77,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "tax_basis",
+              "modality",
+              "includes_overtime",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A03.accommodation_fee",
+        "document_id": "A",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "0"
+        },
+        "unit": "money",
+        "period": {
+          "unit": "contract",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A03",
+            "start_char": 0,
+            "end_char": 43,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A04.regular_day_off",
+        "document_id": "A",
+        "topic": "regular_rest",
+        "subtype": "regular_day_off",
+        "quantity": {
+          "kind": "exact",
+          "value": "1"
+        },
+        "unit": "days",
+        "period": {
+          "unit": "day",
+          "count": "7"
+        },
+        "modality": "fixed",
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A04",
+            "start_char": 0,
+            "end_char": 37,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "modality"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "A05.paid_annual_leave",
+        "document_id": "A",
+        "topic": "annual_leave",
+        "subtype": "paid_annual_leave",
+        "quantity": {
+          "kind": "exact",
+          "value": "7"
+        },
+        "unit": "days",
+        "period": {
+          "unit": "year",
+          "count": "1"
+        },
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "service_threshold",
+            "value": "12"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "A",
+            "paragraph_id": "A05",
+            "start_char": 0,
+            "end_char": 74,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "modality",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C02.base_salary",
+        "document_id": "C",
+        "topic": "income",
+        "subtype": "base_salary",
+        "quantity": {
+          "kind": "exact",
+          "value": "33000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "base",
+        "tax_basis": "gross",
+        "modality": "fixed",
+        "includes_overtime": false,
+        "payer": "employer",
+        "recipient": "worker",
+        "conditions": [
+          {
+            "kind": "full_month",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C02",
+            "start_char": 0,
+            "end_char": 26,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "tax_basis",
+              "modality",
+              "includes_overtime"
+            ]
+          },
+          {
+            "document_id": "C",
+            "paragraph_id": "C01",
+            "start_char": 0,
+            "end_char": 31,
+            "supports": [
+              "payer",
+              "recipient",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C03.total_earnings",
+        "document_id": "C",
+        "topic": "income",
+        "subtype": "total_earnings",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "total",
+        "includes_overtime": true,
+        "payer": "employer",
+        "recipient": "worker",
+        "conditions": [
+          {
+            "kind": "full_month",
+            "value": "true"
+          },
+          {
+            "kind": "overtime_guarantee",
+            "value": "not_guaranteed"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C03",
+            "start_char": 0,
+            "end_char": 23,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "pay_basis",
+              "includes_overtime",
+              "conditions"
+            ]
+          },
+          {
+            "document_id": "C",
+            "paragraph_id": "C01",
+            "start_char": 0,
+            "end_char": 31,
+            "supports": [
+              "payer",
+              "recipient",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C04.accommodation_fee",
+        "document_id": "C",
+        "topic": "accommodation",
+        "subtype": "accommodation_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1500"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "salary_deduction",
+        "conditions": [
+          {
+            "kind": "throughout_contract",
+            "value": "true"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C04",
+            "start_char": 0,
+            "end_char": 29,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method",
+              "conditions"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C05.food_fee",
+        "document_id": "C",
+        "topic": "food",
+        "subtype": "food_fee",
+        "quantity": {
+          "kind": "exact",
+          "value": "1000"
+        },
+        "currency": "TWD",
+        "unit": "money",
+        "period": {
+          "unit": "month",
+          "count": "1"
+        },
+        "pay_basis": "fee",
+        "modality": "fixed",
+        "payer": "worker",
+        "collection_method": "separate_payment",
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C05",
+            "start_char": 0,
+            "end_char": 23,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "currency",
+              "unit",
+              "period",
+              "pay_basis",
+              "modality",
+              "payer",
+              "collection_method"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C06.regular_day_off",
+        "document_id": "C",
+        "topic": "regular_rest",
+        "subtype": "regular_day_off",
+        "quantity": {
+          "kind": "exact",
+          "value": "1"
+        },
+        "unit": "days",
+        "period": {
+          "unit": "day",
+          "count": "7"
+        },
+        "modality": "fixed",
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C06",
+            "start_char": 0,
+            "end_char": 12,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "modality"
+            ]
+          }
+        ]
+      },
+      {
+        "claim_id": "C07.paid_annual_leave",
+        "document_id": "C",
+        "topic": "annual_leave",
+        "subtype": "paid_annual_leave",
+        "unit": "days",
+        "period": {
+          "unit": "year",
+          "count": "1"
+        },
+        "modality": "fixed",
+        "conditions": [
+          {
+            "kind": "service_threshold",
+            "value": "12"
+          }
+        ],
+        "condition_review_status": "reviewed_document_context",
+        "evidence_spans": [
+          {
+            "document_id": "C",
+            "paragraph_id": "C07",
+            "start_char": 0,
+            "end_char": 23,
+            "supports": [
+              "topic",
+              "subtype",
+              "quantity",
+              "unit",
+              "period",
+              "modality",
+              "conditions",
+              "reading_status"
+            ]
+          }
+        ],
+        "reading_status": "uncertain"
+      }
+    ],
+    "reviews": [
+      {
+        "document_id": "A",
+        "topic": "income",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "food",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "regular_rest",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ]
+      },
+      {
+        "document_id": "A",
+        "topic": "annual_leave",
+        "inspected_paragraph_ids": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "income",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "accommodation",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "food",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "regular_rest",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ]
+      },
+      {
+        "document_id": "C",
+        "topic": "annual_leave",
+        "inspected_paragraph_ids": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ],
+        "reading_status": "uncertain"
+      }
+    ]
+  },
+  "provenance": {
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-extract-v4",
+    "source_kind": "live_run",
+    "publishable_demo": true
+  },
+  "direct_baseline": {
+    "judgment": {
+      "units": [
+        {
+          "unit_id": "U01",
+          "topic": "income",
+          "subtype": "gross_base_pay",
+          "condition_key": "full_month_excluding_overtime",
+          "anchor_claim_id": "A01.base_pay",
+          "contract_claim_ids": [
+            "C02.base_pay"
+          ],
+          "status": "COMPARABLE_DIFFERENCE",
+          "reason_codes": [
+            "SAME_CURRENCY_AND_GROSS_FULL_MONTH_BASE_PAY_BASIS",
+            "AD_NTD_34000_CONTRACT_NTD_33000",
+            "OVERTIME_EXCLUDED_FROM_BOTH_BASE_AMOUNTS"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A01",
+              "start_char": 0,
+              "end_char": 73,
+              "supports": [
+                "A01.base_pay"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C01",
+              "start_char": 0,
+              "end_char": 31,
+              "supports": [
+                "C02.base_pay"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C02",
+              "start_char": 0,
+              "end_char": 26,
+              "supports": [
+                "C02.base_pay"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U02",
+          "topic": "income",
+          "subtype": "monthly_earnings_including_overtime",
+          "condition_key": "overtime_availability_and_actual_monthly_hours",
+          "anchor_claim_id": "A02.possible_total_earnings",
+          "contract_claim_ids": [
+            "C03.variable_total_earnings",
+            "C03.overtime_not_guaranteed"
+          ],
+          "status": "NOT_DIRECTLY_COMPARABLE",
+          "reason_codes": [
+            "AD_NTD_45000_IS_POSSIBLE_ONLY_WHEN_OVERTIME_IS_AVAILABLE",
+            "CONTRACT_TOTAL_DEPENDS_ON_ACTUAL_MONTHLY_OVERTIME_HOURS",
+            "CONTRACT_DOES_NOT_GUARANTEE_OVERTIME_OR_STATE_A_COMPARABLE_TOTAL"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A02",
+              "start_char": 0,
+              "end_char": 77,
+              "supports": [
+                "A02.possible_total_earnings"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C03",
+              "start_char": 0,
+              "end_char": 23,
+              "supports": [
+                "C03.variable_total_earnings",
+                "C03.overtime_not_guaranteed"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U03",
+          "topic": "accommodation",
+          "subtype": "accommodation_cost",
+          "condition_key": "entire_contract_period",
+          "anchor_claim_id": "A03.free_accommodation",
+          "contract_claim_ids": [
+            "C04.accommodation_deduction"
+          ],
+          "status": "COMPARABLE_DIFFERENCE",
+          "reason_codes": [
+            "SAME_CONTRACT_DURATION_COVERAGE",
+            "FREE_ACCOMMODATION_VERSUS_MONTHLY_NTD_1500_PAYROLL_DEDUCTION"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A03",
+              "start_char": 0,
+              "end_char": 43,
+              "supports": [
+                "A03.free_accommodation"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C04",
+              "start_char": 0,
+              "end_char": 29,
+              "supports": [
+                "C04.accommodation_deduction"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U04",
+          "topic": "food",
+          "subtype": "food_fee",
+          "condition_key": "monthly",
+          "contract_claim_ids": [
+            "C05.food_fee"
+          ],
+          "status": "ONE_SIDED",
+          "reason_codes": [
+            "NO_FOOD_TERM_IN_PROVIDED_ADVERTISEMENT",
+            "CONTRACT_WORKER_PAYS_NTD_1000_MONTHLY_SEPARATELY"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "C",
+              "paragraph_id": "C05",
+              "start_char": 0,
+              "end_char": 23,
+              "supports": [
+                "C05.food_fee"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U05",
+          "topic": "regular_rest",
+          "subtype": "regular_rest_frequency",
+          "condition_key": "every_seven_days",
+          "anchor_claim_id": "A04.regular_day_off",
+          "contract_claim_ids": [
+            "C06.regular_rest_day"
+          ],
+          "status": "CONSISTENT",
+          "reason_codes": [
+            "BOTH_STATE_ONE_REGULAR_REST_DAY_EVERY_SEVEN_DAYS"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A04",
+              "start_char": 0,
+              "end_char": 37,
+              "supports": [
+                "A04.regular_day_off"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C06",
+              "start_char": 0,
+              "end_char": 12,
+              "supports": [
+                "C06.regular_rest_day"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "U06",
+          "topic": "annual_leave",
+          "subtype": "paid_annual_leave_entitlement",
+          "condition_key": "after_twelve_months_of_continuous_service",
+          "anchor_claim_id": "A05.paid_annual_leave",
+          "contract_claim_ids": [
+            "C07.paid_annual_leave"
+          ],
+          "status": "INSUFFICIENT_OR_UNCERTAIN",
+          "reason_codes": [
+            "MATCHING_TWELVE_MONTH_CONTINUOUS_SERVICE_THRESHOLD_AND_PAID_LEAVE_BASIS",
+            "AD_STATES_SEVEN_DAYS",
+            "CONTRACT_ANNUAL_DAY_COUNT_UNREADABLE"
+          ],
+          "evidence_spans": [
+            {
+              "document_id": "A",
+              "paragraph_id": "A05",
+              "start_char": 0,
+              "end_char": 74,
+              "supports": [
+                "A05.paid_annual_leave"
+              ]
+            },
+            {
+              "document_id": "C",
+              "paragraph_id": "C07",
+              "start_char": 0,
+              "end_char": 23,
+              "supports": [
+                "C07.paid_annual_leave"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "provider": "openai",
+    "model_id": "gpt-6.2-sol",
+    "actual_model": "gpt-6.2-sol",
+    "prompt_version": "migrant-direct-v1",
+    "latency_ms": 38178
+  }
+}
