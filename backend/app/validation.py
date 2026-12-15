@@ -62,7 +62,9 @@ from .models import (
 from .text_rules import (
     COUNT_PATTERN,
     CURRENCY_MENTION,
+    MEAL_RATE,
     NEGATED_FREE,
+    PARTIAL_FEE,
     RANGE_AMOUNT,
     WORKER_WAIVER,
     currency_code,
@@ -130,6 +132,11 @@ DENIED_QUANTITY = re.compile(
     rf"(?:\s+(?:set at|equal to|exactly|get|earn|receive|pay|be paid|entitled to))?\s+"
     rf"|(?:並非|不是|非為|不再是|非|不等於|並不是|不會領到|不享有)\s*)"
     rf"(?:{CURRENCY_MENTION.pattern}\s*)?{COUNT_PATTERN}(?![a-z])",
+    re.I,
+)
+UNCERTAIN_DAYS = re.compile(
+    r"\b(?:not|never|no|isn['’]t|aren['’]t) (?:a |any )?(?:guarantee(?:d)?|entitled|fixed|rest|scheduled|granted|allowed)\b"
+    r"|\b(?:may|might|subject to|depending on)\b|不保證|未保證|不享有|不給予|不固定|視情況|可能|不得休",
     re.I,
 )
 OPTIONAL_CURRENCY = rf"(?:(?:{CURRENCY_MENTION.pattern})\s*)?"
@@ -358,6 +365,24 @@ def validation_issues(
             paragraph = paragraphs[span.paragraph_id]
             prefix = CLAUSE_BREAK.split(paragraph[: span.start_char])[-1]
             clause = normalized(prefix + paragraph[span.start_char : span.end_char])
+            suffix = CLAUSE_BREAK.split(paragraph[span.end_char :], 1)[0]
+            full_clause = clause + normalized(suffix)
+            if claim.topic in {
+                Topic.REGULAR_REST,
+                Topic.ANNUAL_LEAVE,
+            } and UNCERTAIN_DAYS.search(full_clause):
+                return ["CONTEXT_UNVERIFIED"], evidence
+            if claim.topic == Topic.FOOD and MEAL_RATE.search(full_clause):
+                # A collection date cannot turn a meal price into a month total.
+                if claim.period.unit or prefix.strip() or suffix.strip():
+                    return ["CONTEXT_UNVERIFIED"], evidence
+            if claim.topic in FEES:
+                if claim.quantity.value == "0" and NEGATED_FREE.search(full_clause):
+                    return ["EVIDENCE_INVALID"], evidence
+                if PARTIAL_FEE.search(full_clause) and (
+                    claim.quantity.value == "0" or claim.topic == Topic.ACCOMMODATION
+                ):
+                    return ["CONTEXT_UNVERIFIED"], evidence
             # Do not accept an excerpt that hides a condition on a waiver.
             if (
                 claim.quantity.value == "0"
