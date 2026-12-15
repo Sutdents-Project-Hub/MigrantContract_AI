@@ -24,6 +24,8 @@ test("home, preview and results pass automated WCAG A/AA rules in both languages
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your comparison", exact: true })).toBeVisible();
   await scan(page, "results");
+  await page.locator(".decision summary").first().click();
+  await scan(page, "expanded conditions");
   await page.getByRole("button", { name: "切換為繁體中文" }).click();
   await scan(page, "results zh-TW");
 });
@@ -35,5 +37,7 @@ test("saved replay with the V0 comparison passes automated WCAG A/AA rules", asy
   await page.getByRole("button", { name: /^(Saved AI replay · |Load saved AI replay)/ }).first().click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" })).toBeVisible();
+  await page.locator(".decision summary").first().click();
+  await expect(page.locator(".decision").first()).toContainText("No new inference");
   await scan(page, "replay results with V0");
 });
