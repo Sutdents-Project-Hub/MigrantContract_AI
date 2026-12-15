@@ -211,3 +211,17 @@ Codex 製作並核對[展示檔案](competition.md#決賽展示海報2026-12-14)
 同日印刷修訂版位於 `output/pdf/print/`。Codex 以 Playwright 重擷取本機工作台雙邊引文，改用底薪算式與住宿分期圖。PyMuPDF 量測主標約 132 pt、算式約 70 pt、案例內文約 24–25 pt。明確設定無出血版各頁框後，兩款 PDF 的 TrimBox 均為 594 × 841 mm，出血版 MediaBox 與 BleedBox 為 600 × 847 mm。pdffonts 確認字型嵌入，pdfimages 確認截圖 4368 × 1272 像素、335 × 335 ppi。pdftoppm 轉圖比對頁框修訂前後相同。兩款海報及 A4 原寸局部校樣均通過 Ghostscript 讀取檢查。未做印廠色彩轉換或實體試印，未新增評測結果。
 
 Codex 同日移除海報最末行的版本、日期與製作註記，放大結語與限制說明，同步更新 HTML、兩款 A1 PDF 和預覽。以 PyMuPDF 比對頁尾以外的正文字符計數相同，另以 Poppler 轉圖檢查版面。兩款 PDF 均為單頁，成品尺寸與出血規格維持不變，字型已嵌入，截圖仍為 335 ppi，Ghostscript 讀取通過。A4 局部校樣不含頁尾，沿用原檔。
+
+## 20. 2026-12-15 決賽整合與備課
+
+**缺陷修正與展示調整。** Codex 在 p0.9.0 加強住宿收費、休息週期、單餐費用及特休年資，追加獨立合成題。Claude 在整合中唯讀審查並模擬評分，依創意、技術、團隊、展示依序 20、18、9、20，合計 67/100。這是自訂等權量表，並非官方評分。當時文件尚未同步，住宿附帶說明會攔下明列收費。後續 p0.9.1 修正並補測，另修正 H05 教學稿及歷史題組說明，沒有重估分數。團隊紀錄仍須由實作者填寫。
+
+**工程驗收。** 以下由 Codex 在本機執行，使用虛構案例、已核准的離線回放或公開教材節錄，未發送新模型請求。已繳海報及初賽紀錄不變。
+
+- backend 執行 `ruff check .`、`ruff format --check .`、`mypy app`、`python -m pytest -q --tb=short`，550 項測試通過。以 TestClient 核對甲乙題、每週下限、H05 和 H06。新題和已見題分開記於[研究驗收](research-evaluation.md#決賽整合驗收2026-12-15)。
+- web 執行 `pnpm lint`、`pnpm typecheck`、`pnpm build`。使用根目錄 `backend/.venv/bin/python backend/demo.py`，雲端關閉，自檢可回放 3/3。另以 `--check --local-only` 驗證不載入回放亦可啟動。
+- 正式建置上以 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm exec playwright test --workers=3` 跑桌面和行動 Chromium，72 項通過，含中英、試用檔、每餐單位、分期、下載、回放、鍵盤、版面和 axe 掃描。另於整合期間截圖檢查，寬 320、375、768、1366 CSS px 的標準流程均未量到頁面水平溢位。
+- 隔離的 Docker Compose 專案使用相同兩個 Dockerfile 和獨立連接埠，未帶入本機環境檔或私有封存。建置後透過 web 的 /api/example 與 /api/compare 驗證 p0.9.1 本機模式回傳六列與 −1,000 元，已移除測試容器、網路與專案映像。這是單一案例，完整瀏覽器測試使用非容器建置。
+- [教學包](student-guide.md#四堂課帶班稿)用 Chromium 匯出，pdfinfo 驗證實作單、試用單、教師答案依序為 A4 四、一、三頁，除文字抽查外，逐頁檢視預覽。Python 教學檔副本由原始 4/5、補收費方式 5/5、再加反向測試 6/6。原檔保留一題失敗供學生修正。
+
+未測真人操作、實體列印、真機、人工讀屏、即時雲端或真實契約。演練用的學生紀錄表和試用計分表仍為空白。未進行部署或替換送件檔案。

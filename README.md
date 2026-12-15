@@ -10,6 +10,8 @@
 
 「跨語先鋒」已晉級 [12 月 19 日決賽](docs/competition-rules-2026.md)。[現場操作稿](docs/competition.md#決賽現場)和[學生試做](docs/student-guide.md#決賽試做)使用同一個例子。上方影片保留初賽時的畫面。
 
+**老師備課**　[四堂課帶班稿](docs/student-guide.md#四堂課帶班稿) · [學生實作單 PDF](output/pdf/classroom/worksheet.pdf) · [匿名試用單 PDF](output/pdf/classroom/trial.pdf) · [教師答案 PDF](output/pdf/classroom/teacher-key.pdf)。請將答案與學生用紙分開。出發前核對[匿名展示與報到](docs/competition-rules-2026.md)。
+
 先依下節安裝兩端依賴，在 `web/` 完成 `pnpm build`。已有本機建置時，在專案根目錄執行一行即可（macOS／Linux）。
 
 ```sh
@@ -77,7 +79,9 @@ docker compose up -d --build
 | [研究工具](docs/research-evaluation.md) | `backend/eval/` | 生成草稿、雙盲標註匯出與裁決、封存、V0/V1/V2、計分與 SVG 報告 |
 | [作品影片](video/SPEC.md) | `video/` | HyperFrames 合成、工作台操作錄製、配樂與音效；成片不納入 Git |
 
-2026-12-13，Codex 在本機驗證 p0.8.3，後端 465 項及瀏覽器 58 項測試通過。人工核對和移工試用尚未完成。見[驗證紀錄](docs/implementation-roadmap.md#18-2026-12-13-公開教材與固定版本驗收)。
+2026-12-15，決賽版 p0.9.1 補強休息週期、住宿收費、逐餐單價及特休分段。在結果頁展開「查看判斷過程」可對照兩份文件的條件與抽取方式。[另測 25 對 AI 合成題](docs/research-evaluation.md#決賽整合驗收2026-12-15)，p0.8.3 與 p0.9.0 均通過 21 對，漏報 2/10 項重大差異，p0.9.1 回歸結果相同。[本機驗收](docs/implementation-roadmap.md#20-2026-12-15-決賽整合與備課)通過 550 項後端與 72 項瀏覽器測試。沒有人工裁決或移工試用。
+
+**海報引用的歷史紀錄**　2026-12-13，Codex 在本機驗證 p0.8.3，後端 465 項及瀏覽器 58 項測試通過。人工核對和移工試用尚未完成。見[驗證紀錄](docs/implementation-roadmap.md#18-2026-12-13-公開教材與固定版本驗收)。
 
 | 用什麼測 | p0.7.1 → p0.8.3 | 怎麼解讀 |
 |---|---|---|
