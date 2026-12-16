@@ -46,13 +46,12 @@ Vercel 入口 [backend/vercel_app.py](../backend/vercel_app.py) 把模型固定�
 | 變數 | 用途 |
 |---|---|
 | `MIGRANT_PROVIDER` | 緊急關閉開關。設為 `disabled` 並重新部署即關閉雲端模式，不必刪除金鑰；平常不設 |
-| `MIGRANT_OPENAI_DAILY_REQUESTS` | 每程序 UTC 日預留上限，預設 20，允許 1–500。僅限單一程序，不能當整站限額 |
 | `MIGRANT_FORMAT_RETRIES` | 建議保留預設 `0`，避免增加呼叫預留與逾時風險 |
 | `MIGRANT_MAX_OUTPUT_TOKENS` | 輸出上限，預設 12,000 tokens |
 
 `MIGRANT_BACKEND_URL` 由 Vercel 在執行期產生，教師不填。不要在平台填入本機或 Docker 用的 `BACKEND_BASE_URL`、`MIGRANT_REPLAY_FILE`、`MIGRANT_EVAL_SUMMARY_FILE` 或 `MIGRANT_CONTAINER_*`。
 
-**費用限制。** `CloudQuota` 只存在單一 Python 程序記憶體。冷啟動、重啟或多個實例會有不同計數，不能當整站限額。設定 [OpenAI 帳號或專案的費用上限和警示](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)，確認是否啟用強制上限。單有預算通知不會阻止請求，強制限制也可能延遲生效。公開前另評估平台限流與監控，勿記錄請求本文、登入資訊、cookie 或金鑰。
+**費用限制。** 線上版不限制雲端請求次數，也允許多位學生同時送出（Vercel 入口以 `cloud_limits=False` 關閉本機與桌面版的每日 20 次、一次一個的 `CloudQuota`；`MIGRANT_OPENAI_DAILY_REQUESTS` 在線上不生效）。控制花費的是整站密碼與 OpenAI 端的費用上限。設定 [OpenAI 帳號或專案的費用上限和警示](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)，確認是否啟用強制上限。單有預算通知不會阻止請求，強制限制也可能延遲生效。公開前另評估平台限流與監控，勿記錄請求本文、登入資訊、cookie 或金鑰。
 
 ## 部署與驗收（部分已線上驗證，見下節）
 

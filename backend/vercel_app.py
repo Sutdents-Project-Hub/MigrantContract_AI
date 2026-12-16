@@ -3,6 +3,8 @@
 The hosted site fixes the model, reasoning effort and timeout so the teacher
 only supplies OPENAI_API_KEY. Without a key the cloud mode stays off; setting
 MIGRANT_PROVIDER=disabled turns it off again without removing the key.
+Cloud requests are not capped per day or serialised; the site password and
+the teacher's OpenAI spending limit are the controls.
 """
 
 import os
@@ -26,4 +28,4 @@ def hosted_config() -> ProviderConfig:
     )
 
 
-app = create_app(OpenAIProvider(hosted_config()), hosted=True)
+app = create_app(OpenAIProvider(hosted_config()), hosted=True, cloud_limits=False)
