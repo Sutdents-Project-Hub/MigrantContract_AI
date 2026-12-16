@@ -12,7 +12,7 @@
 
 根目錄 [vercel.json](../vercel.json) 使用 [Vercel Services（Beta）](https://vercel.com/docs/services)。[公開路由](https://vercel.com/docs/services/routing)全部交給 `web/` 的 Next.js，包括 `/api/*`。伺服器端 Route Handlers 使用 [Service binding](https://vercel.com/docs/services/bindings) 注入的 `MIGRANT_BACKEND_URL` 呼叫同一部署的 FastAPI。沒有指向 backend 的公開 rewrite。瀏覽器不能直接使用 `/api/v1/*`。不開跨來源 CORS。請保留 [service 層級的 framework、entrypoint 與 functions](https://vercel.com/docs/services/config-reference)。
 
-- Web 使用 `web/package.json` 與 `web/pnpm-lock.yaml`，Node.js 24、pnpm 11.16.0。請按 [Vercel 套件管理說明](https://vercel.com/docs/package-managers) 啟用 Corepack，以免只從 lockfile 格式推算出不同主版本。
+- Web 使用 `web/package.json` 與 `web/pnpm-lock.yaml`，Node.js 24、pnpm 11.16.0。請按 [Vercel 套件管理說明](https://vercel.com/docs/package-managers) 啟用 Corepack。Vercel 只讀根目錄 `package.json` 的 `packageManager`，所以根目錄另有一個只宣告 `pnpm@11.16.0`、沒有任何依賴的 `package.json`。少了它，平台會改用舊版 pnpm，忽略 lockfile 並在安裝時失敗（2026-12-16 線上實測）。
 - Python 服務入口必須是 `backend/vercel_app.py` 的 `vercel_app:app`。它呼叫 `create_app(hosted=True)`。一般開發用的 `app.main:app` 仍沿用原有行為。依 [Python runtime](https://vercel.com/docs/functions/runtimes/python) 使用 `backend/.python-version`、`pyproject.toml` 和 `uv.lock`，本機驗證為 Python 3.12。
 - `includeFiles` 指定 `teaching_replays/*.json`。三份 JSON 是公開案例的結構化摘錄，缺少完整封存中的文件與逐字引文。以 `MIGRANT_REPLAY_FILES=teaching` 載入時，`portable_replays.py` 由公開範例重建引文並驗證雜湊、範圍和展示許可。請勿直接把三個檔名串成清單。無須上傳研究資料或私人封存。
 - [函式執行時間](https://vercel.com/docs/functions/configuring-functions/duration)在啟用 Fluid compute 時，Hobby 上限 300 秒。Python 的 `functions.vercel_app.py` 及 Next.js 的 `/api/compare` 都設為 150 秒。建議模型逾時 100 秒，代理逾時 120 秒，保留啟動和回傳時間。[既有本機實跑紀錄](implementation-roadmap.md#10-2026-11-30-即時-openai-比對驗證)約 18 秒，含並行 V0 的案例約 30 秒。線上延遲與實際生效上限尚未驗證。
@@ -47,10 +47,10 @@
 
 **費用限制。** `CloudQuota` 只存在單一 Python 程序記憶體。冷啟動、重啟或多個實例會有不同計數，不能當整站限額。設定 [OpenAI 帳號或專案的費用上限和警示](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)，確認是否啟用強制上限。單有預算通知不會阻止請求，強制限制也可能延遲生效。公開前另評估平台限流與監控，勿記錄請求本文、登入資訊、cookie 或金鑰。
 
-## 部署與驗收（尚未驗證）
+## 部署與驗收（部分已線上驗證，見下節）
 
-1. 確認授權、團隊、方案與資料範圍。檢查要發布的版本及 [.vercelignore](../.vercelignore)，[CLI 上傳允許清單](https://vercel.com/docs/deployments/vercel-ignore) 預設排除全部，只允許 `vercel.json`、兩個服務的程式、建置設定、依賴清單、靜態圖檔和三份教學回放。另排除環境檔、金鑰、憑證、法律及商務資料、桌面包、測試與日誌。新增檔案類型時請更新清單，Git 匯入前也須審查版本內容。請勿把未公開資料交給平台。
-2. 在 Vercel 匯入已核准的 repository，建立**一個**專案，Root Directory 保留 repository 根目錄。讓 Services 分別偵測兩個元件的建置設定，勿把全專案指定為單一 Next.js 或 FastAPI。選用 Node.js 24 與 Fluid compute，先設定上表的整站密碼、簽章秘密、建置與回放選項，保持雲端關閉。
+1. 確認授權、團隊、方案與資料範圍。檢查要發布的版本及 [.vercelignore](../.vercelignore)，[CLI 上傳允許清單](https://vercel.com/docs/deployments/vercel-ignore) 預設排除全部，只允許 `vercel.json`、兩個服務的程式、建置設定、依賴清單、靜態圖檔和三份教學回放。另排除環境檔、金鑰、憑證、法律及商務資料、桌面包、測試與日誌。新增檔案類型時請更新清單，Git 匯入前也須審查版本內容。Vercel CLI 比對資料夾時不帶結尾斜線，`!/web/` 這種寫法會讓整個資料夾被排除，清單內的資料夾規則一律不加結尾 `/`。請勿把未公開資料交給平台。
+2. 在 Vercel 匯入已核准的 repository，建立**一個**專案，Root Directory 保留 repository 根目錄。讓 Services 分別偵測兩個元件的建置設定，勿把全專案指定為單一 Next.js 或 FastAPI。選用 Node.js 24 與 Fluid compute（新專案預設 Node.js 26，須手動改），先設定上表的整站密碼、簽章秘密、建置與回放選項，保持雲端關閉。
 3. 部署後檢查 build log 的兩個服務、Python 與 pnpm 版本、兩份 lockfile、教學 JSON 及兩端 150 秒上限。確認預覽保護、正式網域公開範圍和系統環境變數。**正式環境的 `Host` 與 `x-forwarded-proto` 尚未驗證**。確認同源登入、預覽及比對 POST 能以公開主機名及 HTTPS 通過，若回 403，先查轉送標頭，勿放寬來源檢查。用未登入的瀏覽器確認首頁導向登入頁、API 回 401、密碼錯誤沒有 cookie。成功登入後用同源 HTTPS 測試首頁、兩份文字預覽、標準案例底薪差額 −1,000 元和三組回放含 V0。確認 `/api/options` 顯示 `hosted=true`、三筆 replays，直接請求 `/api/v1/options` 不應取得 FastAPI 回應。
 4. 保留一個已驗證可回復的雲端關閉版本。教師確認支出上限，再填入正式環境的模型、金鑰和 provider，重新部署。重驗整站保護，登入後確認 options 的 `model_available` 為 true。取得計費授權後，才用虛構案例測試同意、模型與延遲。任一安全檢查失敗即停止分享並停用雲端。
 5. 確認學生可用整站密碼登入指定網址。舊部署可能仍有獨立網址，需逐一確認存取範圍。
@@ -58,6 +58,14 @@
 ## 回復與緊急停用（尚未驗證）
 
 在 Deployments 選擇先前安全且符合資格的 Production 版本，依 [Instant Rollback](https://vercel.com/docs/instant-rollback) 回復，重驗未登入時的導頁和 API 拒絕、登入後的首頁、同源 API、三組回放及付費模式是否符合預期。沒有可回復版本時，以 `MIGRANT_PROVIDER=disabled` 重新部署已檢查版本。回復可能帶回舊環境設定，且自動指派正式網域會暫停，修正後須重新 Promote。若懷疑外洩，由教師立即限制或撤銷受影響金鑰、更新密碼與簽章秘密並處理舊部署的存取。只改後台變數無法立即停掉舊版本。
+
+## 線上預覽驗證（2026-12-16，AI 執行）
+
+- 已在團隊 Felix 建立專案 `migrantcontract`（framework：Services，Node.js 24，Fluid compute，開啟系統環境變數，未連 Git）。先填入 `ENABLE_EXPERIMENTAL_COREPACK=1`、`MIGRANT_REPLAY_FILES=teaching`、`MIGRANT_PROVIDER=disabled`；整站密碼與簽章秘密尚未設定。
+- 以 CLI 部署 preview 時須明確指定 `--target preview`。新專案沒有正式版本時，CLI 預設把第一次部署標為 Production。首次嘗試因此被標為 Production，但建置在上傳階段就失敗，沒有任何內容上線。
+- 修正上傳清單與根目錄 `packageManager` 後，preview 建置成功。平台實際收到 64 個原始檔，全部是 Git 追蹤的檔案，沒有環境檔、測試、研究資料或文件。
+- 未設密碼時，經 Vercel 驗證後讀取首頁、`/login` 皆回 503「網站設定未完成」，`/api/options` 與 `/api/v1/options` 皆回 503 JSON `site_not_configured`。這證實平台上 `VERCEL=1` 生效，缺設定時不會公開。
+- 外層的 Vercel Authentication 使未登入 Vercel 的訪客收到 302。登入、比對、回放、正式網址、HTTPS 轉送標頭與雲端模型尚未在線上驗證。
 
 ## 本機驗證（2026-12-16，AI 執行）
 
