@@ -211,7 +211,7 @@ mark:hover, .clause-quote:hover mark, .is-cited:hover mark { background: var(--m
 .hero-phase-amount small { font-size: 12px; white-space: nowrap; }
 
 .home-examples { padding-bottom: 32px; }
-.home-examples h2, .how-row h2 { font-size: 20px; line-height: 1.4; }
+.home-examples h2 { font-size: 20px; line-height: 1.4; }
 .case-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .case-card {
   display: grid;
@@ -258,21 +258,27 @@ mark:hover, .clause-quote:hover mark, .is-cited:hover mark { background: var(--m
 .trust-section { padding: 24px 0 32px; border-block: 1px solid var(--line); }
 .scope-note { align-items: flex-start; color: var(--secondary); font-size: 14px; }
 .scope-note > svg { margin-top: calc((1lh - 16px) / 2); }
-.trust-row, .how-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.trust-row { margin-top: 24px; }
-.trust-card, .how-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+
+.doc-settings { border-top: 1px solid var(--line); }
+.doc-settings summary, .advanced-settings summary, .filter-settings summary, .baseline-details summary {
+  padding: 10px 16px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.trust-card > svg { margin-top: calc((1lh - 16px) / 2); }
-.how-step > svg { margin-top: calc((1lh - 18px) / 2); }
-.trust-card h3, .how-step b { line-height: 1.6; }
-.trust-card p, .how-step p { color: var(--secondary); font-size: 14px; }
-.how-row {
-  grid-template-columns: minmax(0, .75fr) repeat(3, minmax(0, 1fr));
-  padding: 32px 0 40px;
+.advanced-settings, .baseline-details {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--card);
 }
+.advanced-settings[open] { padding: 0 16px 16px; }
+.advanced-settings[open] summary { margin-inline: -16px; }
+.current-mode { color: var(--accent); }
+.baseline-details summary { color: var(--accent); font-size: 16px; }
+.baseline-details .baseline-panel { margin-top: 0; border: 0; box-shadow: none; }
+.filter-settings summary { padding-inline: 0; }
 
 .workspace { padding: 24px 0 40px; scroll-margin-top: 16px; }
 .workspace-heading { margin-bottom: 12px; }
@@ -305,7 +311,8 @@ mark:hover, .clause-quote:hover mark, .is-cited:hover mark { background: var(--m
   justify-content: space-between;
 }
 .same-job-row {
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 0 16px;
   padding: 8px 16px;
   border: 1px solid var(--accent);
   border-radius: var(--control-radius);
@@ -447,9 +454,10 @@ input:checked + .radio-ui { border: 5px solid var(--accent); }
 .cloud-consent, .baseline-option { margin-top: 8px; }
 .cloud-consent .check-ui, .baseline-option .check-ui { margin-top: calc((1lh - 20px) / 2); }
 .cloud-consent small { display: block; }
+.form-footer { flex-wrap: wrap; }
 .form-footer, .preview-runbar { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .form-actions { flex-wrap: wrap; justify-content: flex-end; }
-.limit-note { color: var(--secondary); font-size: 12px; text-wrap: pretty; }
+.limit-note { margin-top: 16px; color: var(--secondary); font-size: 12px; text-wrap: pretty; }
 .limit-note .byte-count { display: block; color: var(--muted); font: 400 12px/1.4 var(--mono); }
 .review-controls { display: grid; gap: 4px; justify-items: end; text-align: end; }
 .review-blocker { color: var(--secondary); font-size: 14px; }
@@ -822,10 +830,9 @@ p.evaluation-panel { padding-block: 12px; }
   .hero-phase { grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: start; gap: 8px; }
   .hero-phase-result { gap: 4px 8px; }
 
-  .case-grid, .trust-row, .how-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .case-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .home-examples { padding-bottom: 24px; }
   .case-card { min-height: 64px; }
-  .how-row { padding-block: 24px; }
   .replay-chip { flex-wrap: wrap; justify-content: flex-start; max-width: 100%; }
   .workspace { padding: 20px 0 24px; }
   .workspace-heading h1 { font-size: 28px; }
@@ -882,7 +889,7 @@ p.evaluation-panel { padding-block: 12px; }
 @media print {
   body { background: var(--card); }
   main { width: auto; margin: 0; padding-inline: 12mm; }
-  .topbar, .hero, .example-selector, .trust-section, .how-row, .site-footer, .evaluation-panel,
+  .topbar, .hero, .example-selector, .trust-section, .clear-status, .filter-settings, .baseline-details, .site-footer, .evaluation-panel,
   .baseline-panel, .results-actions, .results-filters, .source-toggle, .source-document button { display: none; }
   .workspace { padding: 0; }
   .result-summary, .subtotal-card, .finding-card, .source-document { break-inside: avoid; box-shadow: none; }

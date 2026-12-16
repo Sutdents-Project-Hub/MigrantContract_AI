@@ -52,6 +52,7 @@ test("session is opt-in, revocable and sent only on live comparison", async ({ p
   const key = page.getByLabel("OpenAI API key");
   const cloud = page.locator('input[value="live"]');
   await page.getByRole("button", { name: "Compare documents" }).click();
+  await page.locator(".advanced-settings summary").click();
   await expect(cloud).toBeDisabled();
   await settings.press("Enter");
   await expect(key).toHaveAttribute("type", "password");

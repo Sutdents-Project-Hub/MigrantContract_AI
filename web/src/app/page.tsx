@@ -40,15 +40,14 @@ const copy = {
     example: "Try an example",
     scope:
       "For readable English and Chinese documents used for Taiwan manufacturing jobs. This is a document comparison aid, not legal advice.",
-    local: "Private by default",
     localText:
       "Your text stays on this device and goes to the local comparison service only.",
-    noLogin: "No account",
-    noLoginText:
-      "Paste text or add a plain UTF-8 .txt file. Scans and photos are not supported.",
-    grounded: "Evidence first",
-    groundedText: "Each finding links back to the wording it came from.",
     workspace: "Compare documents",
+    settings: "Document settings",
+    advanced: "Advanced settings",
+    filters: "Filters",
+    replayMode: "Saved AI replay (offline)",
+    consentRequired: "Open Advanced settings and agree to send the documents to OpenAI.",
     sameJob: "These documents refer to the same job",
     ad: "Recruitment message",
     contract: "Contract",
@@ -171,13 +170,13 @@ const copy = {
     start: "開始比對",
     example: "看範例",
     scope: ["適用於臺灣製造業工作的", "中英文字文件。", "這是文件比對工具，", "不提供法律意見。"],
-    local: "預設本機處理",
     localText: ["文字留在此裝置，", "僅傳送至本機比對服務。"],
-    noLogin: "不需帳號",
-    noLoginText: ["可貼上文字或選擇 ", "UTF-8 純文字檔；", "不支援掃描檔與照片。"],
-    grounded: "每項結果有來源",
-    groundedText: ["比對結果", "可回看對應原文。"],
     workspace: "比對文件",
+    settings: "文件設定",
+    advanced: "進階設定",
+    filters: "篩選",
+    replayMode: "已封存 AI 回放（離線）",
+    consentRequired: "請在進階設定勾選同意將文件傳送至 OpenAI。",
     sameJob: "兩份文件是同一份工作的招募與契約內容",
     ad: "招募訊息",
     contract: "契約",
@@ -336,6 +335,19 @@ const blankDoc = (): DraftDoc => ({
   missing: false,
   unclear: [],
 });
+function documentSettings(doc: DraftDoc, locale: Locale) {
+  const t = copy[locale];
+  const count = doc.unclear.length;
+  return [
+    t.settings,
+    doc.language === "mixed" ? "English + 中文" : doc.language === "zh-TW" && "繁體中文",
+    doc.scope !== "full" && t.selectedOnly,
+    doc.date,
+    count > 0 && (locale === "en" ? `Marked passages: ${count}` : `已標記 ${count} 處`),
+    doc.missing && (locale === "en" ? "Missing attachment or page" : "附件或頁面缺漏"),
+  ].filter(Boolean).join(" · ");
+}
+
 const codepoints = (text: string) => Array.from(text);
 const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
 function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
@@ -403,6 +415,7 @@ export default function Home() {
   const [loadedCase, setLoadedCase] = useState<LoadedCase | null>(null);
   const isSample = loadedCase?.kind === "fictional";
   const [busy, setBusy] = useState(false);
+  const filterSummary = useRef<HTMLElement>(null);
   const controller = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const selectionRefs = [
@@ -448,7 +461,8 @@ export default function Home() {
   const maxExceeded =
     byteCount > 256 * 1024 ||
     docs.some((doc) => codepoints(doc.text).length > 12000);
-  const reviewBlocker = !sameJob ? t.sameJobRequired
+  const reviewBlocker = mode === "live" && !cloudConsent ? t.consentRequired
+    : !sameJob ? t.sameJobRequired
     : docs.some((doc) => !doc.text.trim()) ? t.emptyError
     : topics.length === 0 ? t.topicError
     : maxExceeded ? t.sizeError
@@ -925,71 +939,6 @@ export default function Home() {
               <Icon name="shield" />
               <span>{locale === "en" ? <WrappedText>{copy.en.scope}</WrappedText> : <TextPhrases phrases={copy["zh-TW"].scope} />}</span>
             </p>
-            <div className="trust-row">
-              <article className="trust-card">
-                <Icon name="lock" />
-                <div>
-                  <h3>{t.local}</h3>
-                  <TextParagraph>{t.localText}</TextParagraph>
-                </div>
-              </article>
-              <article className="trust-card">
-                <Icon name="fileText" />
-                <div>
-                  <h3>{t.noLogin}</h3>
-                  <TextParagraph>{t.noLoginText}</TextParagraph>
-                </div>
-              </article>
-              <article className="trust-card">
-                <Icon name="circleCheck" />
-                <div>
-                  <h3>{t.grounded}</h3>
-                  <TextParagraph>{t.groundedText}</TextParagraph>
-                </div>
-              </article>
-            </div>
-          </section>
-          <section className="how-row">
-            <div>
-              <h2>{locale === "en" ? "How it works" : "操作方式"}</h2>
-            </div>
-            <div className="how-step">
-              <Icon name="fileText" size={18} />
-              <div>
-                <b>{locale === "en" ? "Add both documents" : "加入兩份文件"}</b>
-                <TextParagraph>
-                  {locale === "en"
-                    ? "Paste the full text or selected clauses."
-                    : ["貼上全文", "或要核對的條文。"]}
-                </TextParagraph>
-              </div>
-            </div>
-            <div className="how-step">
-              <Icon name="scale" size={18} />
-              <div>
-                <b>
-                  {locale === "en" ? "Review the findings" : "查看比對結果"}
-                </b>
-                <TextParagraph>
-                  {locale === "en"
-                    ? "Open the original passages from both sides."
-                    : ["逐項查看", "招募與契約的原文。"]}
-                </TextParagraph>
-              </div>
-            </div>
-            <div className="how-step">
-              <Icon name="download" size={18} />
-              <div>
-                <b>
-                  {locale === "en" ? "Download your questions" : "下載核對問題"}
-                </b>
-                <TextParagraph>
-                  {locale === "en"
-                    ? "Take the checklist to your next conversation."
-                    : ["帶著具體問題", "向文件提供者確認。"]}
-                </TextParagraph>
-              </div>
-            </div>
           </section>
         </>
       )}
@@ -1014,7 +963,7 @@ export default function Home() {
                     </span>
                   ))}
                 </div>
-              ) : <TextParagraph>{screen === "preview" ? t.previewIntro : t.scope}</TextParagraph>}
+              ) : screen === "preview" && <TextParagraph>{t.previewIntro}</TextParagraph>}
             </div>
           </div>
 
@@ -1036,21 +985,6 @@ export default function Home() {
           ) : screen !== "processing" && selector}
           {screen === "compose" && (
             <form onSubmit={preview}>
-              <div className="same-job-row">
-                <label className="checkline">
-                  <input
-                    type="checkbox"
-                    checked={sameJob}
-                    aria-describedby="same-job-help"
-                    onChange={(e) => setSameJob(e.target.checked)}
-                  />
-                  <span className="check-ui"><Icon name="check" /></span>
-                  <span><WrappedText>{t.sameJob}</WrappedText></span>
-                </label>
-                <span className="same-job-note" id="same-job-help">
-                  <WrappedText>{locale === "en" ? "Confirm this before reviewing the documents." : "檢查文件前，請先完成這項確認。"}</WrappedText>
-                </span>
-              </div>
               <div className="document-grid">
                 {([0, 1] as const).map((index) => (
                   <article className="doc-panel" key={index}>
@@ -1092,200 +1026,222 @@ export default function Home() {
                       </span>
                       <span>{index === 0 ? "A" : "C"} · UTF-8</span>
                     </div>
-                    <div className="doc-controls">
-                      <label>
-                        {t.language}
-                        <select
-                          value={docs[index].language}
-                          onChange={(e) =>
-                            updateDoc(index, {
-                              language: e.target.value as DraftDoc["language"],
-                            })
-                          }
-                        >
-                          <option value="en">English</option>
-                          <option value="zh-TW">繁體中文</option>
-                          <option value="mixed">English + 中文</option>
-                        </select>
-                      </label>
-                      <label>
-                        {t.scopeLabel}
-                        <select
-                          value={docs[index].scope}
-                          onChange={(e) =>
-                            updateDoc(index, {
-                              scope: e.target.value as DraftDoc["scope"],
-                            })
-                          }
-                        >
-                          <option value="full">{t.full}</option>
-                          <option value="selected_clauses">{t.excerpt}</option>
-                        </select>
-                      </label>
-                      <label className="date-field">
-                        {t.date}
-                        <input
-                          type="date"
-                          value={docs[index].date}
-                          onChange={(e) =>
-                            updateDoc(index, { date: e.target.value })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="doc-bottom">
-                      <label className="mini-check">
-                        <input
-                          type="checkbox"
-                          checked={docs[index].missing}
-                          onChange={(e) =>
-                            updateDoc(index, { missing: e.target.checked })
-                          }
-                        />
-                        <span className="check-ui"><Icon name="check" /></span>
-                        {t.attachments}
-                      </label>
-                      <div className="unclear-row">
-                        <span><WrappedText>{t.unclearHelp}</WrappedText></span>
-                        <button
-                          type="button"
-                          className="text-button"
-                          onClick={() => markSelected(index)}
-                        >
-                          {t.mark}
-                        </button>
-                        {docs[index].unclear.length > 0 && (
+                    <details className="doc-settings" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
+                      <summary>{documentSettings(docs[index], locale)}</summary>
+                      <div className="doc-controls">
+                        <label>
+                          {t.language}
+                          <select
+                            value={docs[index].language}
+                            onChange={(e) =>
+                              updateDoc(index, {
+                                language: e.target.value as DraftDoc["language"],
+                              })
+                            }
+                          >
+                            <option value="en">English</option>
+                            <option value="zh-TW">繁體中文</option>
+                            <option value="mixed">English + 中文</option>
+                          </select>
+                        </label>
+                        <label>
+                          {t.scopeLabel}
+                          <select
+                            value={docs[index].scope}
+                            onChange={(e) =>
+                              updateDoc(index, {
+                                scope: e.target.value as DraftDoc["scope"],
+                              })
+                            }
+                          >
+                            <option value="full">{t.full}</option>
+                            <option value="selected_clauses">{t.excerpt}</option>
+                          </select>
+                        </label>
+                        <label className="date-field">
+                          {t.date}
+                          <input
+                            type="date"
+                            value={docs[index].date}
+                            onChange={(e) =>
+                              updateDoc(index, { date: e.target.value })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="doc-bottom">
+                        <label className="mini-check">
+                          <input
+                            type="checkbox"
+                            checked={docs[index].missing}
+                            onChange={(e) =>
+                              updateDoc(index, { missing: e.target.checked })
+                            }
+                          />
+                          <span className="check-ui"><Icon name="check" /></span>
+                          {t.attachments}
+                        </label>
+                        <div className="unclear-row">
+                          <span><WrappedText>{t.unclearHelp}</WrappedText></span>
                           <button
                             type="button"
                             className="text-button"
-                            onClick={() => updateDoc(index, { unclear: [] })}
+                            onClick={() => markSelected(index)}
                           >
-                            {t.clearMark} ({docs[index].unclear.length})
+                            {t.mark}
                           </button>
-                        )}
+                          {docs[index].unclear.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-button"
+                              onClick={() => updateDoc(index, { unclear: [] })}
+                            >
+                              {t.clearMark} ({docs[index].unclear.length})
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </details>
                   </article>
                 ))}
               </div>
-              <section className="topics-section">
-                <div className="section-title-row">
-                  <div>
-                    <h2>{t.topics}</h2>
+              <details className="advanced-settings">
+                <summary>
+                  {t.advanced}
+                  {topics.length !== TOPICS.length && ` · ${locale === "en" ? "Topics" : "主題"} ${topics.length}/${TOPICS.length}`}
+                  {mode !== "local" && (
+                    <span className="current-mode"> · {t.mode} · {mode === "live" ? t.liveMode : t.replayMode}</span>
+                  )}
+                </summary>
+                <section className="topics-section">
+                  <div className="section-title-row">
+                    <div>
+                      <h2>{t.topics}</h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        setTopics(topics.length === TOPICS.length ? [] : TOPICS)
+                      }
+                    >
+                      {topics.length === TOPICS.length
+                        ? locale === "en"
+                          ? "Clear selection"
+                          : "取消全選"
+                        : t.all}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() =>
-                      setTopics(topics.length === TOPICS.length ? [] : TOPICS)
-                    }
-                  >
-                    {topics.length === TOPICS.length
-                      ? locale === "en"
-                        ? "Clear selection"
-                        : "取消全選"
-                      : t.all}
-                  </button>
-                </div>
-                <div className="topic-chips">
-                  {TOPICS.map((topic) => (
+                  <div className="topic-chips">
+                    {TOPICS.map((topic) => (
+                      <label
+                        className={`topic-chip ${topics.includes(topic) ? "selected" : ""}`}
+                        key={topic}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={topics.includes(topic)}
+                          onChange={() => toggleTopic(topic)}
+                        />
+                        <span className="check-ui"><Icon name="check" /></span>
+                        {copy[locale][topicLabelKey[topic]]}
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                <section className="mode-section">
+                  <div className="mode-title">
+                    <div>
+                      <h2>{t.mode}</h2>
+                    </div>
+                  </div>
+                  <div className="mode-options">
                     <label
-                      className={`topic-chip ${topics.includes(topic) ? "selected" : ""}`}
-                      key={topic}
+                      className={`mode-card ${mode === "local" ? "active" : ""}`}
                     >
                       <input
+                        type="radio"
+                        name="mode"
+                        value="local"
+                        checked={mode === "local"}
+                        onChange={() => selectMode("local")}
+                      />
+                      <span className="radio-ui" />
+                      <div>
+                        <b>{t.localMode}</b>
+                        <TextParagraph>{t.localText}</TextParagraph>
+                      </div>
+                    </label>
+                    <label
+                      className={`mode-card ${mode === "live" ? "active" : ""} ${!modelAvailable ? "disabled" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="mode"
+                        value="live"
+                        checked={mode === "live"}
+                        disabled={!modelAvailable}
+                        onChange={() => selectMode("live")}
+                      />
+                      <span className="radio-ui" />
+                      <div>
+                        <b>{t.liveMode}</b>
+                        <TextParagraph>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</TextParagraph>
+                      </div>
+                    </label>
+                    {replays.length > 0 && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
+                      <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
+                        onChange={() => selectMode("fixture_replay")} />
+                      <span className="radio-ui" /><div><b>{t.replayMode}</b>
+                      <TextParagraph>
+                        {locale === "en"
+                          ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above."
+                          : ["僅能回放完全相同的封存文字、", "主題與範圍，", "請先載入上方封存案例。"]}
+                      </TextParagraph></div>
+                    </label>}
+                  </div>
+                  {mode === "live" && (
+                    <label className="cloud-consent">
+                      <input
                         type="checkbox"
-                        checked={topics.includes(topic)}
-                        onChange={() => toggleTopic(topic)}
+                        checked={cloudConsent}
+                        onChange={(e) => setCloudConsent(e.target.checked)}
                       />
                       <span className="check-ui"><Icon name="check" /></span>
-                      {copy[locale][topicLabelKey[topic]]}
+                      <span>
+                        <WrappedText>{t.cloud}</WrappedText>
+                        <small><WrappedText>{t.cloudHint}</WrappedText></small>
+                      </span>
                     </label>
-                  ))}
+                  )}
+                  {baselineOption}
+                </section>
+                <div className="limit-note">
+                  <WrappedText>{t.wordsLimit}</WrappedText>
+                  <span className="byte-count">{byteCount.toLocaleString()} / 262,144 bytes</span>
                 </div>
-              </section>
-              <section className="mode-section">
-                <div className="mode-title">
-                  <div>
-                    <h2>{t.mode}</h2>
-                  </div>
-                </div>
-                <div className="mode-options">
-                  <label
-                    className={`mode-card ${mode === "local" ? "active" : ""}`}
-                  >
-                    <input
-                      type="radio"
-                      name="mode"
-                      value="local"
-                      checked={mode === "local"}
-                      onChange={() => selectMode("local")}
-                    />
-                    <span className="radio-ui" />
-                    <div>
-                      <b>{t.localMode}</b>
-                      <TextParagraph>{t.localText}</TextParagraph>
-                    </div>
-                  </label>
-                  <label
-                    className={`mode-card ${mode === "live" ? "active" : ""} ${!modelAvailable ? "disabled" : ""}`}
-                  >
-                    <input
-                      type="radio"
-                      name="mode"
-                      value="live"
-                      checked={mode === "live"}
-                      disabled={!modelAvailable}
-                      onChange={() => selectMode("live")}
-                    />
-                    <span className="radio-ui" />
-                    <div>
-                      <b>{t.liveMode}</b>
-                      <TextParagraph>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</TextParagraph>
-                    </div>
-                  </label>
-                  {replays.length > 0 && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
-                    <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
-                      onChange={() => selectMode("fixture_replay")} />
-                    <span className="radio-ui" /><div><b>{locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）"}</b>
-                    <TextParagraph>
-                      {locale === "en"
-                        ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above."
-                        : ["僅能回放完全相同的封存文字、", "主題與範圍，", "請先載入上方封存案例。"]}
-                    </TextParagraph></div>
-                  </label>}
-                </div>
-                {mode === "live" && (
-                  <label className="cloud-consent">
-                    <input
-                      type="checkbox"
-                      checked={cloudConsent}
-                      onChange={(e) => setCloudConsent(e.target.checked)}
-                    />
-                    <span className="check-ui"><Icon name="check" /></span>
-                    <span>
-                      <WrappedText>{t.cloud}</WrappedText>
-                      <small><WrappedText>{t.cloudHint}</WrappedText></small>
-                    </span>
-                  </label>
-                )}
-                {baselineOption}
-              </section>
+              </details>
               {message && fileErrorIndex === null && (
                 <TextParagraph className="form-error" role="alert">
                   {message}
                 </TextParagraph>
               )}
+              {maxExceeded && <span className="form-error" role="alert">{t.sizeError}</span>}
               <div className="form-footer">
-                <div className="limit-note">
-                  {maxExceeded ? (
-                    <span className="form-error">{t.sizeError}</span>
-                  ) : (
-                    <>
-                      <WrappedText>{t.wordsLimit}</WrappedText>
-                      <span className="byte-count">{byteCount.toLocaleString()} / 262,144 bytes</span>
-                    </>
-                  )}
+                <div className="same-job-row">
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={sameJob}
+                      aria-describedby="same-job-help"
+                      onChange={(e) => setSameJob(e.target.checked)}
+                    />
+                    <span className="check-ui"><Icon name="check" /></span>
+                    <span><WrappedText>{t.sameJob}</WrappedText></span>
+                  </label>
+                  <span className="same-job-note" id="same-job-help">
+                    <WrappedText>{locale === "en" ? "Confirm this before reviewing the documents." : "檢查文件前，請先完成這項確認。"}</WrappedText>
+                  </span>
                 </div>
                 <div className="review-controls">
                   <div className="form-actions">
@@ -1378,7 +1334,7 @@ export default function Home() {
               <div className="preview-runbar">
                 <div className="mode-mini">
                   <span className="footer-dot" />
-                  {mode === "local" ? t.localMode : mode === "live" ? t.liveMode : (locale === "en" ? "Saved AI replay (offline)" : "已封存 AI 回放（離線）")}
+                  {mode === "local" ? t.localMode : mode === "live" ? t.liveMode : t.replayMode}
                   {mode === "live" && cloudConsent ? (
                     <span className="notice-tag">
                       {locale === "en" ? "Consent given" : "已同意"}
@@ -1475,29 +1431,46 @@ export default function Home() {
                   </div>
                 </div>
               )}
+              {result.direct_baseline && (
+                <details className="baseline-details">
+                  <summary>{t.baseline.title}</summary>
+                  <DirectBaselinePanel baseline={result.direct_baseline} result={result} locale={locale} />
+                </details>
+              )}
               <div className="results-toolbar">
                 <h2>{t.allFindings} <span>{result.units.length} {t.count}</span></h2>
-                <div className="results-filters">
-                  <label>
-                    <span>{t.filter}</span>
-                    <select
-                      value={filterTopic}
-                      onChange={(e) =>
-                        setFilterTopic(e.target.value as Topic | "all")
-                      }
-                    >
-                      <option value="all">{t.allFindings}</option>
-                      {TOPICS.map((topic) => (
-                        <option key={topic} value={topic}>
-                          {copy[locale][topicLabelKey[topic]]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
-                    {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
+                {filterStatus !== "all" && (
+                  <button className="text-button clear-status" onClick={() => {
+                    setFilterStatus("all");
+                    filterSummary.current?.focus();
+                  }}>
+                    {statusLabel(filterStatus, locale)} · {locale === "en" ? "Clear status" : "清除狀態篩選"}
                   </button>
-                </div>
+                )}
+                <details className="filter-settings">
+                  <summary ref={filterSummary}>{t.filters}{filterTopic !== "all" && ` · ${t[topicLabelKey[filterTopic]]}`}</summary>
+                  <div className="results-filters">
+                    <label>
+                      <span>{t.filter}</span>
+                      <select
+                        value={filterTopic}
+                        onChange={(e) =>
+                          setFilterTopic(e.target.value as Topic | "all")
+                        }
+                      >
+                        <option value="all">{t.allFindings}</option>
+                        {TOPICS.map((topic) => (
+                          <option key={topic} value={topic}>
+                            {copy[locale][topicLabelKey[topic]]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="text-button" onClick={() => { setFilterStatus("all"); setFilterTopic("all"); }}>
+                      {locale === "en" ? "Show all statuses and topics" : "顯示所有狀態與主題"}
+                    </button>
+                  </div>
+                </details>
               </div>
               {visibleUnits.length === 0 ? (
                 <div className="empty-results"><WrappedText>{t.noFindings}</WrappedText></div>
@@ -1560,9 +1533,6 @@ export default function Home() {
                   ) : t.clearResult}
                 </button>
               </div>
-              {result.direct_baseline && (
-                <DirectBaselinePanel baseline={result.direct_baseline} result={result} locale={locale} />
-              )}
             </section>
           )}
         </section>
