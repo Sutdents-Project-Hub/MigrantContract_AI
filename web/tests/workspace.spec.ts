@@ -136,6 +136,43 @@ test("input validation rejects empty documents and malformed UTF-8 files", async
   );
 });
 
+test("submitting an incomplete date opens its document settings and focuses the date", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Compare documents" }).click();
+  await page.locator("textarea").first().fill("Fictional job.");
+  await page.locator("textarea").last().fill("Fictional contract.");
+  await page.locator(".same-job-row label").click();
+  const settings = page.locator(".doc-settings").first();
+  const summary = settings.locator("summary");
+  await summary.click();
+  const date = settings.locator('input[type="date"]');
+  await date.focus();
+  await page.keyboard.type("12");
+  expect(await date.evaluate((input: HTMLInputElement) => input.validity.badInput)).toBe(true);
+  await summary.click();
+  await expect(date).toBeHidden();
+  await page.getByRole("button", { name: "Review documents" }).click();
+  await expect(date).toBeVisible();
+  await expect(date).toBeFocused();
+  await date.fill("2026-12-16");
+  await summary.click();
+  await expect(summary).toContainText("2026-12-16");
+  await page.getByRole("button", { name: "Review documents" }).click();
+  await expect(page.locator(".preview-runbar")).toBeVisible();
+});
+
+test("the size error stays visible outside collapsed settings", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Compare documents" }).click();
+  await page.locator("textarea").first().fill("A".repeat(12_001));
+  await expect(page.locator(".advanced-settings")).toHaveJSProperty("open", false);
+  const error = page.locator("form").getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(error).toHaveText("The text exceeds the supported size. Nothing was cut off.");
+  await page.locator("textarea").first().fill("A".repeat(12_000));
+  await expect(error).toHaveCount(0);
+});
+
 test("unclear selection stays aligned after loading CRLF text with Chinese characters", async ({
   page,
 }) => {
@@ -153,6 +190,7 @@ test("unclear selection stays aligned after loading CRLF text with Chinese chara
     });
   await page.locator("textarea").nth(1).fill("Monthly pay is NTD 33,000.");
   await page.locator(".same-job-row label").click();
+  await page.locator(".doc-settings summary").first().click();
   await page
     .locator("textarea")
     .first()
@@ -215,7 +253,15 @@ test("cloud service errors offer an explicit local rules fallback", async ({
     .nth(1)
     .fill("Fictional contract: base pay NTD 33,000.");
   await page.locator(".same-job-row label").click();
+  await page.locator(".advanced-settings summary").click();
   await page.getByLabel(/cloud AI \+ rules/i).check({ force: true });
+  const advanced = page.locator(".advanced-settings summary");
+  await advanced.click();
+  await expect(advanced).toContainText("Cloud AI + rules");
+  await expect(page.locator("#review-blocker")).toBeVisible();
+  await expect(page.locator("#review-blocker")).toContainText("agree to send the documents to OpenAI");
+  await expect(page.getByRole("button", { name: "Review documents" })).toBeDisabled();
+  await advanced.click();
   await page.locator(".cloud-consent").click();
   await page
     .getByRole("button", { name: /review documents|檢查文件/i })
@@ -335,6 +381,17 @@ test("phased and defensive fictional examples retain independent findings with k
   await expect(page.locator(".finding-card")).toHaveCount(3);
   await page.locator(".summary-totals button").filter({ hasText: "Comparable difference" }).click();
   await expect(page.locator(".finding-card")).toHaveCount(1);
+  const clearStatus = page.getByRole("button", { name: /Clear status/ });
+  await expect(clearStatus).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".clear-status")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await clearStatus.press("Enter");
+  await expect(page.locator(".filter-settings summary")).toBeFocused();
+  await expect(page.locator(".finding-card")).toHaveCount(3);
+  await page.locator(".summary-totals button").filter({ hasText: "Comparable difference" }).click();
+  await expect(page.locator(".finding-card")).toHaveCount(1);
+  await page.locator(".filter-settings summary").click();
   await page.getByLabel("Filter by topic").selectOption("food");
   await expect(page.locator(".finding-card")).toHaveCount(0);
   await page.getByRole("button", { name: "Show all statuses and topics" }).click();
@@ -356,6 +413,7 @@ test("offline replay rejects unavailable input without external requests and con
   await page.goto("/");
   await page.getByRole("button", { name: "Try an example", exact: true }).click();
   await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
+  await page.locator(".advanced-settings summary").click();
   await page.locator(".mode-card").filter({hasText: "Saved AI replay (offline)"}).click();
   await page.getByRole("button", { name: "Review documents", exact: true }).click();
   await page.route("**/api/compare", (route) => route.fulfill({status: 503, json: {code: "fixture_unavailable", message: "No saved result is available for these inputs."}}));
@@ -444,6 +502,7 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await page.goto("/");
   await page.getByRole("button", { name: "Try an example", exact: true }).click();
   await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
+  await page.locator(".advanced-settings summary").click();
   await page.locator(".mode-card").filter({ hasText: "Saved AI replay (offline)" }).click();
   await expect(page.getByRole("checkbox", { name: "Show the saved direct-model answer (V0)" })).toBeChecked();
   await page.locator(".mode-card").filter({ hasText: "Cloud AI + rules" }).click();
@@ -458,11 +517,13 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await expect(summaryCounts).toHaveText(["0", "1", "0", "0", "0"]);
   await expect(panel).toHaveCount(0);
   await page.locator(".results-actions").getByRole("button", { name: "Edit documents" }).click();
+  await page.locator(".advanced-settings summary").click();
   await page.getByText(option, { exact: true }).click();
   await page.getByRole("button", { name: "Review documents", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: option })).toBeChecked();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
 
+  await page.locator(".baseline-details summary").click();
   await expect(panel).toBeVisible();
   for (const label of ["Live", "Outside selected topics", "Quote not found at stated position", "Quotes verified", "Matches", "Comparable difference"]) {
     await expect(panel.getByText(label, { exact: true })).toBeVisible();
@@ -539,6 +600,13 @@ test("multiple saved replays load the selected ID and its V0 availability", asyn
   await expect(page.getByRole("button", { name: "已封存 AI 回放・標準綜合案例", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "已封存 AI 回放・分期條件與試用期", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "修改文件", exact: true }).first().click();
+  await expect(page.locator(".advanced-settings")).toHaveJSProperty("open", false);
+  await expect(page.locator(".current-mode")).toBeVisible();
+  await expect(page.locator(".current-mode")).toContainText("已封存 AI 回放（離線）");
+  await page.getByRole("button", { name: /Switch to English/ }).click();
+  await expect(page.locator(".current-mode")).toContainText("Saved AI replay (offline)");
+  await expect(page.locator(".advanced-settings summary")).toContainText("Topics 1/");
 });
 
 test("configured archived AI demo replays through the actual local engine without remote network", async ({ page, request }) => {
@@ -559,6 +627,7 @@ test("configured archived AI demo replays through the actual local engine withou
   await expect(page.locator(".run-meta")).toContainText(options.replay_metadata?.actual_model || "Unknown / not recorded");
   if (options.replay_has_baseline) {
     const panel = page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" });
+    await page.locator(".baseline-details summary").click();
     await expect(panel).toBeVisible();
     await expect(panel.locator(".baseline-source")).toHaveText("Saved replay");
   }

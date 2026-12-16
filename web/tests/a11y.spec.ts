@@ -36,6 +36,7 @@ test("saved replay with the V0 comparison passes automated WCAG A/AA rules", asy
   await page.goto("/");
   await page.getByRole("button", { name: /^(Saved AI replay · |Load saved AI replay)/ }).first().click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
+  await page.locator(".baseline-details summary").click();
   await expect(page.getByRole("region", { name: "Same model, asked directly (V0) vs this system" })).toBeVisible();
   await page.locator(".decision summary").first().click();
   await expect(page.locator(".decision").first()).toContainText("No new inference");

@@ -49,6 +49,7 @@ test("prioritizes the returned difference and opens both original passages with 
     await expect.poll(async () => (await passages.nth(index).locator(".source-paragraph mark").allTextContents()).join("")).toBe(doc.text);
   }
   await expect(target.locator(".questions-box")).toContainText("Please confirm item 1");
+  await page.locator(".filter-settings summary").click();
   await page.getByLabel("Filter by topic").selectOption("food");
   await page.getByRole("button", { name: /切換為繁體中文/ }).click();
   await expect(page.getByRole("region", { name: "先問這一項 · 伙食" })).toContainText("請確認項目 0");
