@@ -873,3 +873,55 @@ async def test_hosted_entry_fixes_model_and_follows_key(monkeypatch, key, switch
     async with client(app) as http:
         options = (await http.get("/api/v1/options")).json()
     assert options["hosted"] and options["model_available"] is enabled
+
+
+async def test_hosted_cloud_runs_concurrently_without_daily_cap(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-test-only")
+    request = example_request()
+    raw = extract_local(request, ingest_pair(request)).model_dump_json()
+    started = 0
+    both_started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def handle(req):
+        nonlocal started
+        started += 1
+        if started >= 2:
+            both_started.set()
+        if started <= 2:
+            await release.wait()
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "model": "test-model-1",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": raw}],
+                    },
+                ],
+            },
+        )
+
+    provider = OpenAIProvider(
+        ProviderConfig(provider="openai", model="test-model-1"),
+        transport=httpx.MockTransport(handle),
+    )
+    app = create_app(provider, daily_requests=1, hosted=True, cloud_limits=False)
+    body = request.model_copy(
+        update={"mode": "live", "cloud_consent": True}
+    ).model_dump(mode="json")
+    async with client(app) as http:
+        assert (
+            await http.post(COMPARE, json={**body, "cloud_consent": False})
+        ).status_code == 422
+        first = asyncio.create_task(http.post(COMPARE, json=body))
+        second = asyncio.create_task(http.post(COMPARE, json=body))
+        await asyncio.wait_for(both_started.wait(), 3)
+        release.set()
+        assert (await first).status_code == 200
+        assert (await second).status_code == 200
+        for _ in range(3):
+            assert (await http.post(COMPARE, json=body)).status_code == 200
+    assert started == 5
