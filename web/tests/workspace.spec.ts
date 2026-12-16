@@ -742,3 +742,18 @@ test("connection loss during preview and live submission never suggests an engin
     await expect(page.locator(".cloud-consent input")).not.toBeChecked();
   }
 });
+
+test.describe("language preference", () => {
+  test.use({ locale: "zh-TW" });
+
+  test("follows a Chinese browser and remembers the reader's switch", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+    await expect(page.getByRole("button", { name: "看範例", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "EN: Switch to English" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("button", { name: "Try an example", exact: true })).toBeVisible();
+  });
+});

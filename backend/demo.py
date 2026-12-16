@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -53,9 +54,11 @@ def wait_ready(
     raise SystemExit("展示服務啟動逾時，請先確認本機建置。")
 
 
-def check_demo(client: httpx.Client, options: dict, count: int) -> None:
+def check_demo(
+    client: httpx.Client, options: dict, count: int, codex: str | None = None
+) -> None:
     if (
-        options["model_available"]
+        options["model_available"] is not bool(codex)
         or options["replay_warning"]
         or len(options["replays"]) != count
     ):
@@ -81,8 +84,9 @@ def check_demo(client: httpx.Client, options: dict, count: int) -> None:
             or saved["direct_baseline"]["source"] != "saved_replay"
         ):
             raise SystemExit("封存無法回放，請使用 --local-only。")
+    cloud = f"雲端改用本機 Codex CLI（{codex}）" if codex else "雲端關閉"
     print(
-        f"離線自檢通過 · {result['rules_version']} · 本機比對可用 · AI 回放 {count}/3 · 雲端關閉",
+        f"離線自檢通過 · {result['rules_version']} · 本機比對可用 · AI 回放 {count}/3 · {cloud}",
         flush=True,
     )
 
@@ -93,7 +97,15 @@ def main() -> None:
         "--local-only", action="store_true", help="只用本機規則，不讀封存"
     )
     parser.add_argument("--check", action="store_true", help="完成自檢後關閉")
+    parser.add_argument(
+        "--codex",
+        action="store_true",
+        help="雲端模式改用本機已登入的 Codex CLI（只限虛構範例，錄影用）",
+    )
     args = parser.parse_args()
+    codex = os.environ.get("CODEX_MODEL", "gpt-6.2-sol") if args.codex else None
+    if codex and not shutil.which("codex"):
+        raise SystemExit("找不到 codex 指令，請先安裝並登入 Codex CLI。")
     build = WEB / ".next/BUILD_ID"
     if not build.is_file() or any(
         p.is_file() and p.stat().st_mtime > build.stat().st_mtime
@@ -139,8 +151,19 @@ def main() -> None:
                 cwd=BACKEND,
                 env={
                     **env,
-                    "MIGRANT_PROVIDER": "disabled",
+                    "MIGRANT_PROVIDER": "codex_cli" if codex else "disabled",
                     "MIGRANT_REPLAY_FILES": os.pathsep.join(paths),
+                    **(
+                        {
+                            "CODEX_MODEL": codex,
+                            "CODEX_REASONING_EFFORT": os.environ.get(
+                                "CODEX_REASONING_EFFORT", "medium"
+                            ),
+                            "MIGRANT_PROVIDER_TIMEOUT_SECONDS": "240",
+                        }
+                        if codex
+                        else {}
+                    ),
                 },
             )
         )
@@ -158,11 +181,15 @@ def main() -> None:
                         "3177",
                     ],
                     cwd=WEB,
-                    env={**env, "BACKEND_BASE_URL": backend},
+                    env={
+                        **env,
+                        "BACKEND_BASE_URL": backend,
+                        **({"MIGRANT_PROXY_TIMEOUT_SECONDS": "270"} if codex else {}),
+                    },
                 )
             )
             options = wait_ready(client, "/api/options", services)
-            check_demo(client, options, len(paths))
+            check_demo(client, options, len(paths), codex)
         if args.check:
             return
         print(f"開啟 {web} ，按 Ctrl+C 關閉。", flush=True)

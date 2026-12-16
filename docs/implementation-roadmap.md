@@ -333,3 +333,12 @@ curl -sS -i -H "Origin: $origin" -d 'password=[已遮蔽]' "$origin/login/sessio
 本機重現手動選本機後換例跳回雲端、斷線時同時提示本機不可用與改用本機。修正後將手動模式與封存案例分開保存。回放僅保留案例按鈕，避免把使用者的文字誤當封存輸入。連不上服務時僅提示檢查連線，確認模型錯誤或額度限制時才提供替代模式。
 
 上表為複驗結果，整目錄 mypy 的既有問題沿用前次紀錄，本次依後端 README 重跑 mypy app eval。Playwright 由 88 項增為 96 項。涵蓋 options 延後回覆、修改封存文字後恢復預設、手動模式跨案例與首頁保留及清除重設、預覽和送出斷線、明確載入封存、處理標題焦點與時間提示的無障礙描述。另複跑六組視窗與語言，模擬雲端斷線和後端關閉分開驗證，更新 16 張本機截圖，登入頁沿用同一雙語版面。
+
+## 28. 2026-12-17 本機 Codex CLI 錄影模式與實際操作驗證
+
+- 教師要求錄製操作教學影片時，AI 暫用 Codex CLI。Vercel 無法執行本機已登入的 Codex CLI，因此只在本機加入：`MIGRANT_PROVIDER=codex_cli` 時 `create_app` 改用 `CodexCLIProvider`（`synthetic_only`，只送虛構文字），Vercel 入口不受影響；`backend/demo.py --codex` 一次啟動前後端並設定模型、240 秒模型逾時與 270 秒代理逾時（`MIGRANT_PROXY_TIMEOUT_SECONDS`）。代理預設逾時由 120 秒改為 140 秒，處理中提示改為「通常需要 30 秒到 2 分鐘」。
+- 選模型（AI 執行，標準範例單次抽取）：`gpt-6.2-sol` medium 117.8 秒、low 96.9 秒；四個設定並行時 `gpt-6-luna`、`gpt-6.3-astra`、`gpt-5.6-luna` 約 58–66 秒；`gpt-5.4`、`gpt-5.4-mini` 在此 Codex 帳號不可用。經 API 跑完整比對：`gpt-6.3-astra` medium 三組範例多數項目為「資訊不足」，不採用；`gpt-6.2-sol` medium 標準範例六項判定與本機規則一致（118.3 秒），分期範例住宿兩項「資訊不足」（與封存的 OpenAI 回放相同，原文「餐宿合計另計」與住宿費條款衝突），防線範例住宿一次為「資訊不足」、回放為「可比差異」。同一模型多次執行的判定會變動，錄影前須先試跑。
+- 瀏覽器實際操作（AI 執行，Chromium 1440 px，真實 Codex CLI，`gpt-6.2-sol` medium）：標準範例 115 秒 6 項；分期範例勾選 V0 82 秒 3 項並顯示 V0 對照；防線範例 65 秒 3 項；匯入課堂虛構 TXT 119 秒 6 項；同意前送出按鈕停用；全程無瀏覽器錯誤。
+- 語言改為依瀏覽器語言預設，並記住使用者的切換；頁首在雲端可用時顯示「服務可用」。
+- 驗證：ruff 通過；pytest 590 passed、2 skipped；前端 lint、typecheck、build 通過；Playwright 94 passed、4 skipped；登入測試 10 passed；`demo.py --check` 與 `demo.py --codex --check` 通過（此工作區無私人封存，回放 0/3）。真實 OpenAI API 與 Vercel 線上雲端流程尚未實測。
+

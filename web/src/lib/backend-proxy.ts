@@ -6,7 +6,11 @@ const MAX_BODY_BYTES = 256 * 1024;
 // Loopback for local runs; "backend" is the internal Compose service name (not published).
 const BACKEND_HOSTS = ["127.0.0.1", "localhost", "[::1]", "backend"];
 // Live mode may run extraction and the optional V0 comparison; the backend enforces its own provider timeout.
-const BACKEND_TIMEOUT_MS = 120_000;
+// MIGRANT_PROXY_TIMEOUT_SECONDS lets the local Codex CLI recording setup wait longer.
+const BACKEND_TIMEOUT_MS = (() => {
+  const seconds = Number(process.env.MIGRANT_PROXY_TIMEOUT_SECONDS);
+  return Number.isFinite(seconds) && seconds >= 30 && seconds <= 600 ? seconds * 1000 : 140_000;
+})();
 const baseUrl = () => {
   // Only the server-side service binding may target a non-local host.
   const binding = process.env.MIGRANT_BACKEND_URL;

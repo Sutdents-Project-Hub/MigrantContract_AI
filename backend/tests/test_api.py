@@ -925,3 +925,24 @@ async def test_hosted_cloud_runs_concurrently_without_daily_cap(monkeypatch):
         for _ in range(3):
             assert (await http.post(COMPARE, json=body)).status_code == 200
     assert started == 5
+
+
+@pytest.mark.parametrize(("installed", "hosted", "available"), [
+    (True, False, True),
+    (False, False, False),
+    (True, True, False),
+])
+async def test_local_codex_cli_provider_is_opt_in_and_local_only(
+    monkeypatch, installed, hosted, available
+):
+    import shutil
+
+    monkeypatch.setenv("MIGRANT_PROVIDER", "codex_cli")
+    monkeypatch.setenv("CODEX_MODEL", "codex-test-model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: "/usr/bin/codex" if installed else None
+    )
+    async with client(create_app(hosted=hosted)) as http:
+        options = (await http.get("/api/v1/options")).json()
+    assert options["model_available"] is available

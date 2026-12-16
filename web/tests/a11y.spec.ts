@@ -98,9 +98,9 @@ for (const available of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await run.press("Enter");
     if (available) {
-      await expect(page.locator(".processing-card")).toContainText("30 seconds");
+      await expect(page.locator(".processing-card")).toContainText("30 seconds to 2 minutes");
       await expect(page.locator(".processing-card h2")).toBeFocused();
-      await expect(page.locator(".processing-card h2")).toHaveAccessibleDescription(/30 seconds/);
+      await expect(page.locator(".processing-card h2")).toHaveAccessibleDescription(/30 seconds to 2 minutes/);
       await expect(run).toHaveCount(0);
       release();
       await expect(page.locator(".error-panel")).toContainText("Cloud unavailable");

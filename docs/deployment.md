@@ -15,7 +15,7 @@
 - Web 使用 `web/package.json` 與 `web/pnpm-lock.yaml`，Node.js 24、pnpm 11.16.0。請按 [Vercel 套件管理說明](https://vercel.com/docs/package-managers) 啟用 Corepack。Vercel 只讀根目錄 `package.json` 的 `packageManager`，所以根目錄另有一個只宣告 `pnpm@11.16.0`、沒有任何依賴的 `package.json`。少了它，平台會改用舊版 pnpm，忽略 lockfile 並在安裝時失敗（2026-12-16 線上實測）。
 - Python 服務入口必須是 `backend/vercel_app.py` 的 `vercel_app:app`。它呼叫 `create_app(hosted=True)`。一般開發用的 `app.main:app` 仍沿用原有行為。依 [Python runtime](https://vercel.com/docs/functions/runtimes/python) 使用 `backend/.python-version`、`pyproject.toml` 和 `uv.lock`，本機驗證為 Python 3.12。
 - `includeFiles` 指定 `teaching_replays/*.json`。三份 JSON 是公開案例的結構化摘錄，缺少完整封存中的文件與逐字引文。以 `MIGRANT_REPLAY_FILES=teaching` 載入時，`portable_replays.py` 由公開範例重建引文並驗證雜湊、範圍和展示許可。請勿直接把三個檔名串成清單。無須上傳研究資料或私人封存。
-- [函式執行時間](https://vercel.com/docs/functions/configuring-functions/duration)在啟用 Fluid compute 時，Hobby 上限 300 秒。Python 的 `functions.vercel_app.py` 及 Next.js 的 `/api/compare` 都設為 150 秒。建議模型逾時 100 秒，代理逾時 120 秒，保留啟動和回傳時間。[既有本機實跑紀錄](implementation-roadmap.md#10-2026-11-30-即時-openai-比對驗證)約 18 秒，含並行 V0 的案例約 30 秒。線上延遲與實際生效上限尚未驗證。
+- [函式執行時間](https://vercel.com/docs/functions/configuring-functions/duration)在啟用 Fluid compute 時，Hobby 上限 300 秒。Python 的 `functions.vercel_app.py` 及 Next.js 的 `/api/compare` 都設為 150 秒。模型逾時 100 秒，代理逾時 140 秒，保留啟動和回傳時間。[既有本機實跑紀錄](implementation-roadmap.md#10-2026-11-30-即時-openai-比對驗證)約 18 秒，含並行 V0 的案例約 30 秒。線上延遲與實際生效上限尚未驗證。
 
 ## 整站登入與安全邊界
 

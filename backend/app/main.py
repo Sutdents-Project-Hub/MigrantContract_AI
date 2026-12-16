@@ -288,6 +288,26 @@ class CloudQuota:
         self.in_use = True
 
 
+def local_codex_provider() -> OpenAIProvider | None:
+    """Local-only Codex CLI provider for fictional examples (never hosted)."""
+    if os.getenv("MIGRANT_PROVIDER", "").strip() != "codex_cli":
+        return None
+    import shutil
+
+    from .providers.codex_cli import CodexCLIProvider
+
+    if not shutil.which("codex"):
+        return None
+    return CodexCLIProvider(
+        synthetic_only=True,
+        config=ProviderConfig(
+            provider="codex_cli",
+            model=os.getenv("CODEX_MODEL", "gpt-6.2-sol"),
+            timeout_seconds=float(os.getenv("MIGRANT_PROVIDER_TIMEOUT_SECONDS", "110")),
+        ),
+    )
+
+
 def create_app(
     provider: OpenAIProvider | None = None,
     replay: ReplayBundle | None = None,
@@ -303,10 +323,17 @@ def create_app(
     if desktop:
         replays, replay_warning = desktop_replays or [], None
     else:
+        if provider is None and not hosted:
+            provider = local_codex_provider()
         provider = provider or OpenAIProvider()
         config = provider.config
         if config.provider == "openai" and config.model and os.getenv("OPENAI_API_KEY"):
             web_provider = provider
+        elif config.provider == "codex_cli" and config.model and not hosted:
+            from .providers.codex_cli import CodexCLIProvider
+
+            if isinstance(provider, CodexCLIProvider):
+                web_provider = provider
         if hosted and os.getenv("MIGRANT_REPLAY_FILES", "teaching") == "teaching":
             # These public excerpts need their evidence rebuilt from app.example.
             from portable_replays import teaching_replays

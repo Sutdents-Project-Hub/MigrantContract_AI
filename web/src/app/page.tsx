@@ -379,6 +379,8 @@ function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
 }
 
 type ReplayChoice = ReplayOption | { id: null; has_baseline: boolean };
+const LOCALE_KEY = "migrant-locale";
+
 type LoadedCase = { kind: "fictional"; id: string } | { kind: "replay"; id: string | null };
 
 export default function Home() {
@@ -432,6 +434,16 @@ export default function Home() {
     useRef<HTMLTextAreaElement>(null),
   ];
 
+  useEffect(() => {
+    // Follow a saved choice first, then the browser language; the server render stays English.
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(LOCALE_KEY); } catch {}
+    const next = saved === "en" || saved === "zh-TW"
+      ? saved
+      : navigator.language.toLowerCase().startsWith("zh") ? "zh-TW" : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time client-only preference
+    if (next) setLocale(next);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -965,14 +977,18 @@ export default function Home() {
           <span className="connection">
             <span className="service-dot" aria-hidden="true" />
             {serviceReady
-              ? hosted ? (locale === "en" ? "Service ready" : "服務可用") : t.ready
+              ? hosted || modelAvailable ? (locale === "en" ? "Service ready" : "服務可用") : t.ready
               : optionsChecked
                 ? t.serviceUnavailable
                 : t.readyUnknown}
           </span>
           <button
             className="locale-switch"
-            onClick={() => setLocale(locale === "en" ? "zh-TW" : "en")}
+            onClick={() => {
+              const next = locale === "en" ? "zh-TW" : "en";
+              setLocale(next);
+              try { localStorage.setItem(LOCALE_KEY, next); } catch {}
+            }}
             aria-label={
               // Accessible name starts with the visible label (WCAG 2.5.3).
               locale === "en" ? "繁中：切換為繁體中文" : "EN: Switch to English"
@@ -1411,7 +1427,7 @@ export default function Home() {
               <h2 tabIndex={-1} aria-describedby={mode === "live" ? "processing-time" : undefined}>
                 {mode === "live" ? (locale === "en" ? "AI is reading your documents…" : "AI 正在讀取文件…") : t.working}
               </h2>
-              {mode === "live" && <TextParagraph id="processing-time">{locale === "en" ? "Allow about 30 seconds. Adding V0 may take longer." : "約需 30 秒。勾選 V0 對照時可能需要更久。"}</TextParagraph>}
+              {mode === "live" && <TextParagraph id="processing-time">{locale === "en" ? "This usually takes 30 seconds to 2 minutes. Adding V0 may take longer." : "通常需要 30 秒到 2 分鐘。勾選 V0 對照時可能需要更久。"}</TextParagraph>}
               <button className="button button-quiet" onClick={cancelAndClear}>
                 {t.cancel}
               </button>
