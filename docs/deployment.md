@@ -27,21 +27,28 @@
 
 ## 教師在後台填寫的環境變數
 
-在 Settings → Environment Variables 指定適用環境。先讓 Preview 與首次 Production 都停用雲端。僅在受信任的 Production 設定付費模式，避免 PR 或其他預覽建置取得秘密。兩個服務共用專案環境，由 FastAPI 讀取模型金鑰，Next.js 驗證密碼。不要將秘密放在 Git、建置指令、網址、日誌或 `NEXT_PUBLIC_*`。[變更只套用於新的部署](https://vercel.com/docs/environment-variables)。
+Vercel 入口 [backend/vercel_app.py](../backend/vercel_app.py) 把模型固定為 `gpt-6.2-sol`、reasoning effort 固定為 `medium`、模型逾時固定為 100 秒，模型與三組教學回放相同，effort 與本機 `.env` 預設及既有實跑紀錄一致。平台上的 `OPENAI_MODEL`、`OPENAI_REASONING_EFFORT`、`MIGRANT_PROVIDER_TIMEOUT_SECONDS` 不會生效。**有填 `OPENAI_API_KEY` 就啟用雲端模式，沒填就關閉。** 學生仍須在畫面上選擇雲端模式並勾選同意，才會送出到 OpenAI。
+
+在 Settings → Environment Variables 填寫，適用環境勾選 Production 與 Preview。兩個服務共用專案環境，由 FastAPI 讀取模型金鑰，Next.js 驗證密碼。不要將秘密放在 Git、建置指令、網址、日誌或 `NEXT_PUBLIC_*`。[變更只套用於新的部署](https://vercel.com/docs/environment-variables)，填完要重新部署。
+
+**教師要填的三個：**
 
 | 變數 | 設定方式 |
 |---|---|
-| `ENABLE_EXPERIMENTAL_COREPACK` | 教師在建置環境設為 `1`，依 Web manifest 選用 pnpm |
-| `MIGRANT_REPLAY_FILES` | 教師可明設 `teaching`，Vercel 入口未設定時預設如此。不要設空字串 |
-| `MIGRANT_PROVIDER` | 首次設 `disabled`。取得費用與帳號授權並驗證登入保護後才改 `openai` |
-| `OPENAI_API_KEY` | 教師在後台填入專用金鑰，列為敏感值 |
-| `OPENAI_MODEL` | 教師填入該帳號已核准、支援 Responses 結構化輸出的模型 ID |
-| `SITE_PASSWORD` | 每個可連線的環境都要設定，建議使用密碼管理器產生的長隨機密碼。各環境分開，列為敏感值 |
-| `SITE_SESSION_SECRET` | 教師另產生至少 32 個隨機位元組，編碼成文字存為敏感值。不可與密碼相同，不交給學生 |
-| `MIGRANT_PROVIDER_TIMEOUT_SECONDS` | 建議設 `100`，程式預設 45 秒 |
-| `MIGRANT_OPENAI_DAILY_REQUESTS` | 每程序 UTC 日預留上限，預設 20，允許 1–500 |
+| `SITE_PASSWORD` | 給學生的整站密碼，類型選 Sensitive。不可空白，最長 512 字元，區分大小寫，前後空格也算。建議至少 12 個字元 |
+| `SITE_SESSION_SECRET` | 另產生至少 32 個隨機位元組（例如 `openssl rand -base64 32`），類型選 Sensitive。不可與密碼相同，不交給學生 |
+| `OPENAI_API_KEY` | 教師的 OpenAI 專用金鑰，類型選 Sensitive。填之前先在 OpenAI 後台設定每月費用上限 |
+
+**已由部署設定預先填好，教師不用動：**`ENABLE_EXPERIMENTAL_COREPACK=1`（讓平台使用 pnpm 11.16.0）、`MIGRANT_REPLAY_FILES=teaching`（三組教學回放；未設定時也預設如此，不要設空字串）。
+
+**選填：**
+
+| 變數 | 用途 |
+|---|---|
+| `MIGRANT_PROVIDER` | 緊急關閉開關。設為 `disabled` 並重新部署即關閉雲端模式，不必刪除金鑰；平常不設 |
+| `MIGRANT_OPENAI_DAILY_REQUESTS` | 每程序 UTC 日預留上限，預設 20，允許 1–500。僅限單一程序，不能當整站限額 |
 | `MIGRANT_FORMAT_RETRIES` | 建議保留預設 `0`，避免增加呼叫預留與逾時風險 |
-| `OPENAI_REASONING_EFFORT`、`MIGRANT_MAX_OUTPUT_TOKENS` | 選填，依模型能力和預算設定。預設不指定 effort，輸出上限 12,000 tokens |
+| `MIGRANT_MAX_OUTPUT_TOKENS` | 輸出上限，預設 12,000 tokens |
 
 `MIGRANT_BACKEND_URL` 由 Vercel 在執行期產生，教師不填。不要在平台填入本機或 Docker 用的 `BACKEND_BASE_URL`、`MIGRANT_REPLAY_FILE`、`MIGRANT_EVAL_SUMMARY_FILE` 或 `MIGRANT_CONTAINER_*`。
 
@@ -50,9 +57,9 @@
 ## 部署與驗收（部分已線上驗證，見下節）
 
 1. 確認授權、團隊、方案與資料範圍。檢查要發布的版本及 [.vercelignore](../.vercelignore)，[CLI 上傳允許清單](https://vercel.com/docs/deployments/vercel-ignore) 預設排除全部，只允許 `vercel.json`、兩個服務的程式、建置設定、依賴清單、靜態圖檔和三份教學回放。另排除環境檔、金鑰、憑證、法律及商務資料、桌面包、測試與日誌。新增檔案類型時請更新清單，Git 匯入前也須審查版本內容。Vercel CLI 比對資料夾時不帶結尾斜線，`!/web/` 這種寫法會讓整個資料夾被排除，清單內的資料夾規則一律不加結尾 `/`。請勿把未公開資料交給平台。
-2. 在 Vercel 匯入已核准的 repository，建立**一個**專案，Root Directory 保留 repository 根目錄。讓 Services 分別偵測兩個元件的建置設定，勿把全專案指定為單一 Next.js 或 FastAPI。選用 Node.js 24 與 Fluid compute（新專案預設 Node.js 26，須手動改），先設定上表的整站密碼、簽章秘密、建置與回放選項，保持雲端關閉。
+2. 在 Vercel 匯入已核准的 repository，建立**一個**專案，Root Directory 保留 repository 根目錄。讓 Services 分別偵測兩個元件的建置設定，勿把全專案指定為單一 Next.js 或 FastAPI。選用 Node.js 24 與 Fluid compute（新專案預設 Node.js 26，須手動改），先設定整站密碼與簽章秘密；尚未填金鑰時雲端模式自動關閉。
 3. 部署後檢查 build log 的兩個服務、Python 與 pnpm 版本、兩份 lockfile、教學 JSON 及兩端 150 秒上限。確認預覽保護、正式網域公開範圍和系統環境變數。**正式環境的 `Host` 與 `x-forwarded-proto` 尚未驗證**。確認同源登入、預覽及比對 POST 能以公開主機名及 HTTPS 通過，若回 403，先查轉送標頭，勿放寬來源檢查。用未登入的瀏覽器確認首頁導向登入頁、API 回 401、密碼錯誤沒有 cookie。成功登入後用同源 HTTPS 測試首頁、兩份文字預覽、標準案例底薪差額 −1,000 元和三組回放含 V0。確認 `/api/options` 顯示 `hosted=true`、三筆 replays，直接請求 `/api/v1/options` 不應取得 FastAPI 回應。
-4. 保留一個已驗證可回復的雲端關閉版本。教師確認支出上限，再填入正式環境的模型、金鑰和 provider，重新部署。重驗整站保護，登入後確認 options 的 `model_available` 為 true。取得計費授權後，才用虛構案例測試同意、模型與延遲。任一安全檢查失敗即停止分享並停用雲端。
+4. 保留一個已驗證可回復的雲端關閉版本。教師確認支出上限，再填入 `OPENAI_API_KEY`，重新部署。重驗整站保護，登入後確認 options 的 `model_available` 為 true。取得計費授權後，才用虛構案例測試同意、模型與延遲。任一安全檢查失敗即停止分享，並以 `MIGRANT_PROVIDER=disabled` 或移除金鑰後重新部署來停用雲端。
 5. 確認學生可用整站密碼登入指定網址。舊部署可能仍有獨立網址，需逐一確認存取範圍。
 
 ## 回復與緊急停用（尚未驗證）
@@ -61,7 +68,7 @@
 
 ## 線上預覽驗證（2026-12-16，AI 執行）
 
-- 已在團隊 Felix 建立專案 `migrantcontract`（framework：Services，Node.js 24，Fluid compute，開啟系統環境變數，未連 Git）。先填入 `ENABLE_EXPERIMENTAL_COREPACK=1`、`MIGRANT_REPLAY_FILES=teaching`、`MIGRANT_PROVIDER=disabled`；整站密碼與簽章秘密尚未設定。
+- 已在團隊 Felix 建立專案 `migrantcontract`（framework：Services，Node.js 24，Fluid compute，開啟系統環境變數，未連 Git）。先填入 `ENABLE_EXPERIMENTAL_COREPACK=1`、`MIGRANT_REPLAY_FILES=teaching`；整站密碼、簽章秘密與金鑰尚未設定。
 - 以 CLI 部署 preview 時須明確指定 `--target preview`。新專案沒有正式版本時，CLI 預設把第一次部署標為 Production。首次嘗試因此被標為 Production，但建置在上傳階段就失敗，沒有任何內容上線。
 - 修正上傳清單與根目錄 `packageManager` 後，preview 建置成功。平台實際收到 64 個原始檔，全部是 Git 追蹤的檔案，沒有環境檔、測試、研究資料或文件。
 - 未設密碼時，經 Vercel 驗證後讀取首頁、`/login` 皆回 503「網站設定未完成」，`/api/options` 與 `/api/v1/options` 皆回 503 JSON `site_not_configured`。這證實平台上 `VERCEL=1` 生效，缺設定時不會公開。

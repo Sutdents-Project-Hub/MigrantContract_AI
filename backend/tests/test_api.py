@@ -841,3 +841,35 @@ async def test_replay_public_ids_stay_unique(monkeypatch, tmp_path, scenario_ids
             "replay-2",
             "custom",
         ]
+
+
+@pytest.mark.parametrize(
+    ("key", "switch", "enabled"),
+    [
+        (None, None, False),
+        ("   ", None, False),
+        ("test-key-only", None, True),
+        ("test-key-only", "openai", True),
+        ("test-key-only", "disabled", False),
+        ("test-key-only", " Disabled ", False),
+    ],
+)
+async def test_hosted_entry_fixes_model_and_follows_key(monkeypatch, key, switch, enabled):
+    import vercel_app
+
+    for name, value in (("OPENAI_API_KEY", key), ("MIGRANT_PROVIDER", switch)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    monkeypatch.setenv("OPENAI_MODEL", "ignored-model")
+    monkeypatch.setenv("OPENAI_REASONING_EFFORT", "ignored")
+    config = vercel_app.hosted_config()
+    assert config.model == "gpt-6.2-sol"
+    assert config.reasoning_effort == "medium"
+    assert config.timeout_seconds == 100
+    assert config.provider == ("openai" if enabled else "disabled")
+    app = create_app(vercel_app.OpenAIProvider(config), hosted=True)
+    async with client(app) as http:
+        options = (await http.get("/api/v1/options")).json()
+    assert options["hosted"] and options["model_available"] is enabled
