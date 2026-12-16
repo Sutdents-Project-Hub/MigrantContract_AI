@@ -265,3 +265,40 @@ Codex 同日移除海報最末行的版本、日期與製作註記，放大結�
 - 審查找出一項需修正的問題：日期只填一半時把「文件設定」收合，按送出不會有反應。現在遇到無效欄位，該區塊會自動展開並聚焦。其餘建議也一併處理，包括收合摘要、V0 位置、列印與焦點。
 - 2026-12-16，在本機 Chromium 執行 Playwright，桌面與 390px 視窗合計 84/84 通過。主管另外在本機跑 `pnpm lint`、`typecheck`、`build`，都通過。實測示範路徑：標準案例底薪差額 −1,000；分期案例的離線回放中，住宿為資訊不足；展開 V0 對照可見「結論不同的主題 1」。
 - 尚未驗證：真人操作、讀屏、Safari／Firefox、實機，以及即時雲端呼叫。學生使用的 v1.0.0 免安裝版與示範影片仍是舊畫面，和已發出的講義一致。
+
+## 26. 2026-12-16 Vercel 單一專案與整站密碼
+
+**已核准的新能力，T05／T06／T10。** Codex 以 `dc97ed4` 為基礎實作並做本機驗證。沿用 p0.9.1 五態判定、各模式和雲端同意流程。所有公開請求交給 Next.js，FastAPI 僅由內部 binding 連接。Vercel 入口預設重建三組公開教學回放。非 Vercel 環境未設 `SITE_PASSWORD` 或設空字串時維持原本機流程。教學網站必須同時設整站密碼和 `SITE_SESSION_SECRET`，登入後簽發 12 小時 cookie。已同步根與元件 README、Web 環境範例、Profile、概覽、架構、資料、整合、隱私、介面與[部署交接](deployment.md)。
+
+- **後端 verified（local、fixture replay、模擬 provider）**。在 backend 執行 `uv run --frozen ruff check`、`uv run --frozen mypy app`（21 個來源檔）通過。`uv run --frozen pytest -q` 最終 582/582。單跑 `uv run --frozen pytest -q tests/test_desktop_session.py tests/test_portable.py` 30/30，已含在總數中。新工作區缺 v2 合成草稿會跳過兩項，測試前在虛擬環境以 `python -m eval.cli generate-draft --version v2` 與 `python -m eval.cli freeze --dataset eval/data/raw/synthetic-draft-v2.json --output eval/data/raw/synthetic-draft-v2.20261130-final.freeze.json` 暫時生成。此檔只供測試，非歷史原件或人工裁決，已移除。
+- **Web verified（本機正式建置）**。Node 24.16.0、pnpm 11.16.0 執行 `pnpm lint`、`pnpm typecheck`、`pnpm build` 通過。首次建置受沙箱禁止綁定埠影響，允許本機建置後成功。調整登入頁為執行期讀取設定，複驗 `/login` 為動態路由，functions manifest 的 `/api/compare` 上限 150 秒。`node infra/portable/export.mjs` 匯出成功，產物有首頁且不含登入頁。
+- **Playwright verified**。Chromium 桌面與 390px，未設密碼時 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3177 pnpm test --workers=3` 原有測試 84/84。`pnpm test --config=playwright.site.config.ts --workers=2` 整站密碼 10/10。涵蓋未登入導頁與 API 拒絕、跨站登入、雙語錯誤、密碼不進網址與瀏覽器儲存、cookie 屬性與期限、成功登入後比對、竄改被拒，分別輪替密碼或簽章秘密後拒絕舊 cookie、有效簽章的過期和超長 cookie、缺漏與空白設定、本機免登入的轉址及登入端點 404。
+- **離線自檢 verified／模擬檔案來源**。直接執行 `backend/.venv/bin/python backend/demo.py --check --local-only` 通過，回放 0/3。為避免讀取私有封存，另以暫存測試程式將 `demo.captures` 的回傳值替換成 `teaching_replays()` 重建的三份暫存 ReplayBundle 路徑，執行未修改的 `demo.main()` 與瀏覽器驗收。輸出「離線自檢通過 · p0.9.1 · 本機比對可用 · AI 回放 3/3 · 雲端關閉」。原始私有檔案查找及 SHA-256 篩選本輪未驗證。
+
+### 審查後修正與複驗
+
+- `VERCEL=1` 時，整站密碼和簽章秘密任一缺漏或只有空白，頁面與登入回雙語 503，API 回 503 JSON `site_not_configured`。非 Vercel 有設密碼卻缺少有效簽章秘密時也回 503。測試輸出顯示每次拒絕記一行固定原因，不含設定值。部署須開啟系統環境變數存取。
+- 拒絕已到期或到期時間距伺服器現在超過 12 小時的 cookie。介面只依 `options.hosted === true` 顯示 Vercel 資料傳輸提示。
+- `.vercelignore` 改成預設排除全部。以 `ignore` 7.0.17 在 133 個候選檔案中選出 63 個，另驗證 199 個模擬的敏感資料、輸出與非必要檔案路徑都被排除。用同一批檔案和虛構的本機 `.vercel/project.json` 執行 `vercel build` 成功，確認根路由只指向 web、Python 3.12 函式清單含 `portable_replays.py` 及三份教學 JSON、後端和 Node.js 24 比對函式上限均為 150 秒。建置副本及其三個 `.vercel/` 目錄已移除，無遠端專案。
+
+### 本機模擬 Vercel Services
+
+隔離副本以 CLI 67.0.0 執行 `vercel dev --local --listen 127.0.0.1:3189`，設定測試密碼、簽章秘密及 `MIGRANT_PROVIDER=disabled`。初測時 CLI 轉送內部 Host 造成同源預覽被拒，調整為只在開發 binding 採用轉送的主機及埠。複驗 Chromium 1280px 與 390px 都能登入並操作範例。未登入 Vercel、未建立或連結專案，已停止服務並刪除暫存副本及兩個無專案連結的 `.vercel/` 目錄。
+
+```sh
+# 測試程式分別用錯誤及正確的假值呼叫，以下遮蔽密碼。只擷取狀態與標頭屬性。
+origin=http://127.0.0.1:3189
+curl -sS -i -H "Origin: $origin" -d 'password=[已遮蔽]' "$origin/login/session"
+```
+
+| 請求（curl 登入，httpx 驗證前後狀態） | 本機結果 |
+|---|---|
+| 未登入 `/`、`/login` | 303 → `/login`、200 |
+| 未登入 `/api`、`/api/options`、`/api/v1/options`、`/api/replay-example` | 各 401 |
+| 錯誤密碼 | 303 → `/login?error=1`，沒有 cookie，未回顯密碼 |
+| 正確密碼 | 303 → `/`，未回顯密碼，cookie 值已遮蔽，Max-Age=43200、HttpOnly、Secure、SameSite=Lax、Path=/ |
+| 登入後 `/`、`/api/options`、`/api/v1/options` | 200、200、404，無公開 FastAPI 路由 |
+| 同源／異源預覽、竄改 cookie 再查 options | 200／403、401 |
+| 經相同入口執行 `demo.check_demo` | 標準差額及 AI 回放 3/3 通過 |
+
+**尚未部署。** vercel.json 未通過離線 schema 驗證，原因是工具不相容；實際部署時以 Vercel build 結果為準，尚未驗證。Ajv 6 在讀取官方 schema 時中止。平台打包、正式 HTTPS 下的 `Host` 與 `x-forwarded-proto`、OpenAI 計費、分散式限流、回復、桌面發行包及真人操作尚未驗證。沒有真實模型請求。程序內額度無法跨實例共用，須另設帳號費用上限及警示。

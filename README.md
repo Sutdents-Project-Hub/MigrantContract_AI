@@ -74,7 +74,7 @@ docker compose up -d --build
 - 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
 - 三個內建案例各有一組真實模型封存，可離線回放。雲端或封存回放可並排顯示「同一模型直接判讀（V0）vs 本系統」，標出結論不同的主題與無法驗證的引文。V0 只供對照，不影響五態、金額與下載。
 - 以 `gpt-6.2-sol` 對合成 dev 題與三組未看過的保留題實跑（AI 執行，以作者草稿為參考、非人核）。本系統在各組都沒有把重大差異誤判為一致，直接問模型（V0）與結構化判斷（V1）在其中兩組曾誤判。但本系統遇到新寫法常退回資訊不足：最終 v4 保留題 V2 為 17/33，V0／V1 為 31/33，且 V0／V1 在 v4 也未誤判。數字與限制見[研究設計](docs/research-evaluation.md#2026-12-01-保留題評測歷程ai-執行作者草稿參考)。
-- 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
+- 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。**尚未部署**。已備妥 [Vercel 單一專案部署與回復說明](docs/deployment.md)，教學網站須先輸入教師提供的整站密碼。僅用虛構或去識別文字，預覽與比對都會送至 Vercel，雲端 AI 另需使用者同意傳送到 OpenAI。
 
 ## 專案與驗證
 
@@ -106,4 +106,4 @@ docker compose up -d --build
 - [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
 - [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[學生教學手冊](docs/student-guide.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
-Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。
+Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。網站部署需在平台設定 `SITE_PASSWORD` 和 `SITE_SESSION_SECRET`。`VERCEL=1` 時任一缺漏或只有空白，網站與 API 都回 503。本機預設不設兩者，可直接操作。金鑰只放本機忽略的環境檔或平台環境變數，推論前依[模型整合](docs/integrations.md)完成設定。

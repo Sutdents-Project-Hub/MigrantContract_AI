@@ -6,6 +6,8 @@
 - 選用由 OpenAI 官方 Responses API 提供的結構化擷取。2026-11-28 核對官方文件列出 `gpt-6.2-sol` 且支援結構化輸出，該模型頁只列此 ID，未列日期快照。開發題可從 medium effort 開始。正式實驗須先由團隊確認帳號實際可用的 model ID、回傳的 `actual_model`、版本策略、費用及競賽條件。可確認的固定版本或別名與實際回傳值須如實登錄。[OpenAI GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 - 一般 Web 版由本機後端設定 MIGRANT_PROVIDER=openai、OPENAI_MODEL 與 OPENAI_API_KEY，瀏覽器取得布林可用性。介面需再選擇雲端並確認同意。操作見[後端 README](../backend/README.md)。
 
+- [Vercel 版](deployment.md) 先在平台設定 `SITE_PASSWORD` 及 `SITE_SESSION_SECRET`，確認整站保護後才啟用相同模型變數。登入由 Next.js 處理，登入資料不傳給 FastAPI 或 OpenAI。使用雲端仍須同意。UTC 每日上限只約束單一執行個體，另需帳號支出控制。
+
 ## 免安裝桌面版
 
 只有 `create_app(desktop=True)` 提供以下工作階段。瀏覽器的 `/api/` 由桌面啟動器映射至後端 `/api/v1/`。設定、移除與即時比對都要求單一 `Origin`，值須與 `http://127.0.0.1:<port>` 的 `Host` 完全相符。啟動器另須限制本機連線。工作階段端點不列入 OpenAPI。

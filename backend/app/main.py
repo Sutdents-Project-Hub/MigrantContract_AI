@@ -40,7 +40,13 @@ from .providers import (
     ProviderError,
 )
 from .providers.base import DIRECT_PROMPT_VERSION
-from .replay import REPLAY_ID_PATTERN, ReplayBundle, load_replays, public_replays
+from .replay import (
+    REPLAY_ID_PATTERN,
+    REPLAY_WARNING,
+    ReplayBundle,
+    load_replays,
+    public_replays,
+)
 from .replay import ReplayDirectBaseline as ReplayDirectBaseline
 from .replay import ReplayProvenance as ReplayProvenance
 
@@ -287,6 +293,7 @@ def create_app(
     replay: ReplayBundle | None = None,
     daily_requests: int | None = None,
     *,
+    hosted: bool = False,
     desktop: bool = False,
     desktop_replays: list[ReplayBundle] | None = None,
 ) -> FastAPI:
@@ -299,7 +306,18 @@ def create_app(
         config = provider.config
         if config.provider == "openai" and config.model and os.getenv("OPENAI_API_KEY"):
             web_provider = provider
-        replays, replay_warning = load_replays() if replay is None else ([replay], None)
+        if hosted and os.getenv("MIGRANT_REPLAY_FILES", "teaching") == "teaching":
+            # These public excerpts need their evidence rebuilt from app.example.
+            from portable_replays import teaching_replays
+
+            try:
+                replays, replay_warning = teaching_replays(), None
+            except (OSError, ValueError, KeyError, TypeError):
+                replays, replay_warning = [], REPLAY_WARNING
+        else:
+            replays, replay_warning = (
+                load_replays() if replay is None else ([replay], None)
+            )
     offered_replays = public_replays(replays)
     first_replay = next(iter(offered_replays.values()), None)
     scenarios = {scenario["id"]: scenario for scenario in example_scenarios()}
@@ -412,6 +430,7 @@ def create_app(
             )
         return {
             "model_available": web_provider is not None,
+            **({"hosted": True} if hosted else {}),
             **({"desktop_models": DESKTOP_MODELS} if desktop else {}),
             "replay_available": first_replay is not None,
             "replay_has_baseline": bool(first_replay and first_replay.direct_baseline),

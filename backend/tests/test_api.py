@@ -410,6 +410,34 @@ class BaselineTestProvider(OpenAIProvider):
         return JudgmentResult(baseline_judgment(documents), meta)
 
 
+@pytest.mark.parametrize("selection", [None, "teaching"])
+async def test_hosted_teaching_replays_and_original_live_flow(monkeypatch, selection):
+    if selection is None:
+        monkeypatch.delenv("MIGRANT_REPLAY_FILES", raising=False)
+    else:
+        monkeypatch.setenv("MIGRANT_REPLAY_FILES", selection)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-only")
+    provider = BaselineTestProvider()
+    async with client(create_app(provider, hosted=True)) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["hosted"] and options["model_available"]
+        assert len(options["replays"]) == 3 and not options["replay_warning"]
+        local = example_request().model_dump(mode="json")
+        assert (await http.post(COMPARE, json=local)).status_code == 200
+        for replay in options["replays"]:
+            saved = await http.get(
+                "/api/v1/replay-example", params={"id": replay["id"]}
+            )
+            result = await http.post(
+                COMPARE, json={**saved.json(), "direct_baseline": True}
+            )
+            assert result.json()["direct_baseline"]["source"] == "saved_replay"
+        local.update(mode="live", cloud_consent=True)
+        assert not provider.calls
+        assert (await http.post(COMPARE, json=local)).status_code == 200
+        assert provider.calls == ["extract"]
+
+
 async def test_live_baseline_runs_concurrently_and_preserves_engine_and_quota(
     monkeypatch,
 ):

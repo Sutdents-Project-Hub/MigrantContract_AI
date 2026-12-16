@@ -21,7 +21,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-開發網址依 Next.js 預設為 `http://localhost:3000`；實際啟動以終端輸出為準。需要更換 backend 位址時，可在本機 `.env.local` 設定 `BACKEND_BASE_URL`。proxy 僅允許 HTTP loopback 位址（`127.0.0.1`、`localhost`、`::1`），預設值已可直接使用。
+開發網址依 Next.js 預設為 `http://localhost:3000`；實際啟動以終端輸出為準。需要更換 backend 位址時，可在本機 `.env.local` 設定 `BACKEND_BASE_URL`。本機開發使用 HTTP loopback 位址（`127.0.0.1`、`localhost`、`::1`），預設值已可直接使用。
 
 ## 功能與限制
 
@@ -35,9 +35,9 @@ pnpm dev
 - 後端設定多筆封存回放時，每筆有自己的載入按鈕（以內建案例命名）。
 - 架構與實證抽屜只顯示後端驗證的正式評測彙總；尚無人核成績時明確顯示不可用。
 - 雲端模式可勾選 V0 對照（預設不勾，多一次雲端請求）；含 V0 的封存回放預設顯示。結果頁並排列出同一模型直接判讀與本系統的五態，標記超出主題、引文是否驗證及「結論不同」的主題；V0 不影響五態摘要、金額與下載。
-- 同源 proxy 僅接受 JSON POST；若帶 `Origin`，必須符合 loopback web host，並拒絕 cross-site Fetch Metadata。請求與回應採 `no-store`，不記錄文件內容。
+- 比對與預覽 proxy 僅接受 JSON POST；若帶 `Origin`，必須符合 Web 入口的協定、主機及埠，並拒絕 cross-site Fetch Metadata。請求與回應採 `no-store`，不記錄文件內容。
 - 本工具只比對本次提供的內容，不提供法律結論、實領薪資預測或簽約建議。
-- 部署狀態：尚未確認。
+- 部署狀態：尚未部署。
 
 ## 品質檢查
 
@@ -54,7 +54,11 @@ pnpm build
 
 `pnpm test` 會啟動 Playwright Chromium 尺寸的桌面與行動視窗，並呼叫正在執行的本機 FastAPI `127.0.0.1:8000`；涵蓋六列虛構案例、貼上輸入、來源標記、UTF-8 錯誤、XSS 呈現、locale、清除、下載、proxy 限制、雲端錯誤 fallback 與行動版寬度。測試輸出寫入系統暫存目錄。
 
+完成 `pnpm build` 後，可另執行 `pnpm test --config=playwright.site.config.ts --workers=2` 測試整站密碼。需先在 backend 安裝依賴，使用本機測試密碼與停用雲端的服務。
+
 ## 環境變數
+
+- 非 Vercel 環境下 `SITE_PASSWORD` 留空維持原本機流程。若有密碼，還須設定獨立的 `SITE_SESSION_SECRET`。`VERCEL=1` 時兩者皆必填，設定不完整時頁面與 API 回 503。整站登入啟用後，未登入的頁面轉到 `/login`，API 回 401。`POST /login/session` 驗證後簽發 12 小時的 HttpOnly、Secure、SameSite=Lax cookie。更換任一秘密並重新部署可讓原有 cookie 在新版本失效。
 
 - `BACKEND_BASE_URL`：FastAPI 位址；安全範例見 `.env.example`。只接受 loopback（`127.0.0.1`、`localhost`、`::1`）或 Docker Compose 內部服務名稱 `backend`，不支援遠端 backend。代理逾時 120 秒，涵蓋雲端抽取與選用 V0 對照。
 
@@ -64,7 +68,7 @@ pnpm build
 
 ## 部署
 
-尚未驗證部署平台、domain、production API、環境變數或 rollback 流程。
+[Vercel Services](../docs/deployment.md) 由 binding 自動注入 `MIGRANT_BACKEND_URL`，伺服器優先使用它。公開站走 HTTPS，只有本機開發代理採用轉送的主機與埠。請勿手動設定 binding 或公開秘密。正式網域、production API、環境變數與 rollback 尚未驗證。
 
 使用 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3176 pnpm test` 可驗證已啟動的正式建置。
 

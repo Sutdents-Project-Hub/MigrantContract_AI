@@ -8,10 +8,12 @@ const web = join(root, "web");
 const stage = mkdtempSync(join(web, ".portable-"));
 const dest = join(root, "build", "ui");
 try {
+  const serverOnly = new Set(["app/api", "app/login", "proxy.ts", "lib/backend-proxy.ts", "lib/site-access.ts"]
+    .map(path => join(web, "src", path)));
   for (const entry of ["src", "public", "tsconfig.json", "package.json"]) {
     cpSync(join(web, entry), join(stage, entry), {
       recursive: true,
-      filter: p => p !== join(web, "src", "app", "api") && p !== join(web, "src", "lib", "backend-proxy.ts"),
+      filter: p => !serverOnly.has(p),
     });
   }
   writeFileSync(join(stage, "next.config.mjs"), `

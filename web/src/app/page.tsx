@@ -48,6 +48,8 @@ const copy = {
     filters: "Filters",
     replayMode: "Saved AI replay (offline)",
     consentRequired: "Open Advanced settings and agree to send the documents to OpenAI.",
+    hostedNotice: "Use fictional or de-identified text only. Vercel processes previews and all comparisons. Only Cloud AI sends text to OpenAI.",
+    hostedLocal: "Rules run on the server without calling OpenAI.",
     sameJob: "These documents refer to the same job",
     ad: "Recruitment message",
     contract: "Contract",
@@ -112,7 +114,7 @@ const copy = {
     back: "Back",
     preview: "Review your text",
     previewIntro:
-      "Check that the selected scope and source text are right. Nothing is sent to a cloud provider unless you choose cloud mode and consent.",
+      "Check that the selected scope and source text are right. Only cloud mode sends text to OpenAI, with your consent.",
     run: "Run comparison",
     edit: "Edit documents",
     working: "Reading, checking evidence and comparing…",
@@ -177,6 +179,8 @@ const copy = {
     filters: "篩選",
     replayMode: "已封存 AI 回放（離線）",
     consentRequired: "請在進階設定勾選同意將文件傳送至 OpenAI。",
+    hostedNotice: "只貼虛構或去識別文字。預覽和所有比對都會將文字送到 Vercel，只有雲端 AI 模式會再傳至 OpenAI。",
+    hostedLocal: "由伺服器執行規則，不呼叫 OpenAI。",
     sameJob: "兩份文件是同一份工作的招募與契約內容",
     ad: "招募訊息",
     contract: "契約",
@@ -239,7 +243,7 @@ const copy = {
     clear: "全部清除",
     back: "返回",
     preview: "確認文件內容",
-    previewIntro: ["確認文件範圍和原文無誤。", "除非選擇雲端模式並同意，", "系統不會將文字送至雲端服務。"],
+    previewIntro: ["確認文件範圍和原文無誤。", "只有選擇雲端模式並同意後，", "才會將文字送至 OpenAI。"],
     run: "開始比對",
     edit: "修改文件",
     working: "正在讀取文字、檢查證據並比對…",
@@ -388,6 +392,7 @@ export default function Home() {
   const [topics, setTopics] = useState<Topic[]>(TOPICS);
   const [sameJob, setSameJob] = useState(false);
   const [mode, setMode] = useState<CompareRequest["mode"]>("local");
+  const [hosted, setHosted] = useState(false);
   const [cloudConsent, setCloudConsent] = useState(false);
   const [directBaseline, setDirectBaseline] = useState(false);
   const [examples, setExamples] = useState<ExampleScenario[]>([]);
@@ -439,6 +444,7 @@ export default function Home() {
           : []));
         setDesktop(Array.isArray(v?.desktop_models) && desktopModels.every((model) => v.desktop_models?.includes(model)));
         setServerModelAvailable(Boolean(v?.model_available));
+        setHosted(v?.hosted === true);
         setServiceReady(true);
       })
       .catch(() => {
@@ -954,6 +960,7 @@ export default function Home() {
                     ? t.preview
                     : t.workspace}
               </h1>
+              {hosted && screen === "compose" && <TextParagraph>{t.hostedNotice}</TextParagraph>}
               {screen === "results" && result ? (
                 <div className="result-scope">
                   {result.documents.map((doc) => (
@@ -1169,7 +1176,7 @@ export default function Home() {
                       <span className="radio-ui" />
                       <div>
                         <b>{t.localMode}</b>
-                        <TextParagraph>{t.localText}</TextParagraph>
+                        <TextParagraph>{hosted ? t.hostedLocal : t.localText}</TextParagraph>
                       </div>
                     </label>
                     <label

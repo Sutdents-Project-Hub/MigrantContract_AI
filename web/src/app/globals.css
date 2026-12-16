@@ -980,3 +980,27 @@ p.evaluation-panel { padding-block: 12px; }
   .topbar:has(.desktop-tools) .top-actions { flex: 1; justify-content: flex-end; gap: 6px; }
   .desktop-tools > button:first-child { flex-direction: column; }
 }
+
+.login { display: grid; place-items: center; min-height: 100svh; padding-block: 32px; }
+.login section {
+  width: min(100%, 420px);
+  padding: clamp(20px, 5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.login h1 { margin-block: 28px 20px; font: 32px/1.25 var(--serif); }
+.login h1 span { display: block; margin-top: 4px; color: var(--secondary); font: 18px/1.5 var(--ui); }
+.login label { font-weight: 600; }
+.login input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding-inline: 12px;
+  margin-top: 6px;
+  border: 1px solid var(--muted);
+  border-radius: var(--control-radius);
+}
+.login input[aria-invalid="true"] { border-color: var(--uncertain); }
+.login button { width: 100%; margin-top: 20px; }
