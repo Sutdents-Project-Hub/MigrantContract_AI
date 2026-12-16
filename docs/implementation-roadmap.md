@@ -302,3 +302,34 @@ curl -sS -i -H "Origin: $origin" -d 'password=[已遮蔽]' "$origin/login/sessio
 | 經相同入口執行 `demo.check_demo` | 標準差額及 AI 回放 3/3 通過 |
 
 **尚未部署。** vercel.json 未通過離線 schema 驗證，原因是工具不相容；實際部署時以 Vercel build 結果為準，尚未驗證。Ajv 6 在讀取官方 schema 時中止。平台打包、正式 HTTPS 下的 `Host` 與 `x-forwarded-proto`、OpenAI 計費、分散式限流、回復、桌面發行包及真人操作尚未驗證。沒有真實模型請求。程序內額度無法跨實例共用，須另設帳號費用上限及警示。
+
+## 27. 2026-12-16 決賽工作台與即時比對
+
+**已核准範圍調整與缺陷修正，AI 執行。** 本機 Chromium 操作使用公開虛構文件，含 local、公開 fixture replay 和受控雲端回應。這是 UI 與整合驗收，沒有更動評測資料、參考標註或五態規則，沒有新推論或真人測試。操作以[工作台規格](ux-spec.md#決賽工作台與即時比對2026-12-16)為準。
+
+| 稽核發現 | 處理 |
+|---|---|
+| 一般範例原本固定本機，旁邊的同名回放容易混淆 | 範例只帶入文件與主題。與自填共用模式預設，實際提交至 compare。回放收進進階設定 |
+| 首頁看不出可自行貼上，輸入與預覽重複說明 | 首頁及輸入頁說明貼上，確認頁可直接改字或換模式 |
+| 首屏留白、手機按鈕擠壓、兩欄來源和字數高度不一 | 縮短留白、調整字級與手機換行，對齊文件頁尾、原文按鈕與登入標題 |
+| 同意藏在收合區，預覽前就被擋住 | 移至確認頁送出旁，未勾停用並說明。V0 雲端預設關閉，回放有 V0 時預設開啟 |
+| 雲端等待與失敗後的下一步不清楚 | 顯示約 30 秒的提示，處理時隱藏送出。雲端模型失敗可回文件重新同意或用本機，另提示回放。服務中斷時首頁可重新整理 |
+| 切換頁面後鍵盤焦點不明確 | 處理時聚焦處理卡標題，其他步驟聚焦工作頁標題。驗證鍵盤選例、同意、篩選、展開、日期錯誤聚焦和 axe 規則 |
+
+| 本機驗證 | 實際結果 |
+|---|---|
+| backend 的 `uv run --frozen ruff check .`、`uv run --frozen pytest -q` | All checks passed! ／ 586 passed, 2 skipped in 2.63s |
+| `uv run --frozen mypy .` | 未通過。修改前 `tests/test_engine.py` 同時被識別為 test_engine 及 tests.test_engine，1 error in 1 file。另加 --explicit-package-bases 診斷為 11 errors in 7 files (checked 72 source files)。依 backend README 的 `uv run --frozen mypy app eval` 通過 44 個原始檔。未修改後端 |
+| web 的 `pnpm lint`、`pnpm typecheck`、`pnpm build` | 通過 |
+| `pnpm exec playwright test --workers=3`，PLAYWRIGHT_BASE_URL 指向本機正式建置與停用模型的 vercel_app | 96 passed (53.0s)，含桌面和手機、axe、真實本機規則、封存、模擬雲端及桌面工作階段。早期新增測試的品牌連結定位已修正，另一次服務提前停止的結果已棄用並全套重跑 |
+| `pnpm exec playwright test -c playwright.site.config.ts` | 10 passed (12.6s)，整站驗證行為未調整 |
+| `backend/.venv/bin/python backend/demo.py --local-only --check` | p0.9.1 本機比對可用、AI 回放 0/3、雲端關閉。未讀私人封存 |
+| `node infra/portable/export.mjs` 及 `backend/.venv/bin/python backend/portable.py --check` | 靜態匯出及自檢皆結束碼 0，含本機標準案例與 3 組公開教學回放、V0 |
+
+另以 Chromium 1440、1280、390 px 各測英文與繁中，6/6 組完成登入、三例、自填、篩選、細節、列印媒體 PDF、V0、過長、無效日期、雲端未同意及模擬錯誤。另將前端指向已停止的後端，6/6 組顯示連線錯誤及重新整理按鈕。抽查頁面寬度未超過視窗。未實測真實雲端耗時、實體印表機、讀屏、桌面發行包或線上部署。
+
+### 審查後複驗（AI 執行，2026-12-16）
+
+本機重現手動選本機後換例跳回雲端、斷線時同時提示本機不可用與改用本機。修正後將手動模式與封存案例分開保存。回放僅保留案例按鈕，避免把使用者的文字誤當封存輸入。連不上服務時僅提示檢查連線，確認模型錯誤或額度限制時才提供替代模式。
+
+上表為複驗結果，整目錄 mypy 的既有問題沿用前次紀錄，本次依後端 README 重跑 mypy app eval。Playwright 由 88 項增為 96 項。涵蓋 options 延後回覆、修改封存文字後恢復預設、手動模式跨案例與首頁保留及清除重設、預覽和送出斷線、明確載入封存、處理標題焦點與時間提示的無障礙描述。另複跑六組視窗與語言，模擬雲端斷線和後端關閉分開驗證，更新 16 張本機截圖，登入頁沿用同一雙語版面。

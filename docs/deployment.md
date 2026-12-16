@@ -27,7 +27,7 @@
 
 ## 教師在後台填寫的環境變數
 
-Vercel 入口 [backend/vercel_app.py](../backend/vercel_app.py) 把模型固定為 `gpt-6.2-sol`、reasoning effort 固定為 `medium`、模型逾時固定為 100 秒，模型與三組教學回放相同，effort 與本機 `.env` 預設及既有實跑紀錄一致。平台上的 `OPENAI_MODEL`、`OPENAI_REASONING_EFFORT`、`MIGRANT_PROVIDER_TIMEOUT_SECONDS` 不會生效。**有填 `OPENAI_API_KEY` 就啟用雲端模式，沒填就關閉。** 學生仍須在畫面上選擇雲端模式並勾選同意，才會送出到 OpenAI。
+Vercel 入口 [backend/vercel_app.py](../backend/vercel_app.py) 把模型固定為 `gpt-6.2-sol`、reasoning effort 固定為 `medium`、模型逾時固定為 100 秒，模型與三組教學回放相同，effort 與本機 `.env` 預設及既有實跑紀錄一致。平台上的 `OPENAI_MODEL`、`OPENAI_REASONING_EFFORT`、`MIGRANT_PROVIDER_TIMEOUT_SECONDS` 不會生效。**有填 `OPENAI_API_KEY` 就啟用雲端模式，沒填就關閉。** 本版工作台在模型可用時預選雲端模式，學生仍須於確認頁逐次勾選同意並開始比對才會送出到 OpenAI。可在進階設定切換本機或手動載入回放。
 
 在 Settings → Environment Variables 填寫，適用環境勾選 Production 與 Preview。兩個服務共用專案環境，由 FastAPI 讀取模型金鑰，Next.js 驗證密碼。不要將秘密放在 Git、建置指令、網址、日誌或 `NEXT_PUBLIC_*`。[變更只套用於新的部署](https://vercel.com/docs/environment-variables)，填完要重新部署。
 
