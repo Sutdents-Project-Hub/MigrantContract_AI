@@ -4,6 +4,10 @@ import { expect, test, type Page } from "@playwright/test";
 // Automated WCAG 2.2 A/AA rule scan only; it does not replace manual or screen-reader review.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+// Buttons fade from their disabled colours once /api/options answers. Scan the
+// settled state rather than a colour caught halfway through that transition.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 async function scan(page: Page, label: string) {
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} × ${v.nodes[0]?.target.join(" ")}`);
@@ -12,7 +16,8 @@ async function scan(page: Page, label: string) {
 
 test("home, preview and results pass automated WCAG A/AA rules in both languages", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Try an example", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try an example", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Compare documents", exact: true })).toBeEnabled();
   await scan(page, "home");
   await page.getByRole("button", { name: "Try an example", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Review your text", exact: true })).toBeVisible();
