@@ -5,7 +5,7 @@ import { TextParagraph } from "./wrapped-text";
 
 const source = {
   local: ["Local rules extracted the terms. No AI was called.", "本機規則找出條款，未呼叫 AI。"],
-  fixture_replay: ["Saved AI extraction, checked again offline. No new inference.", "重用先前 AI 找出的條款，在本機重新核對，沒有重新呼叫模型。"],
+  fixture_replay: ["Saved AI extraction, checked again using rules. No new inference.", "重用先前 AI 找出的條款，依規則重新核對，沒有重新呼叫模型。"],
   live: ["Cloud AI extracted the terms for this comparison.", "本次由雲端 AI 找出條款。"],
 };
 

@@ -258,14 +258,11 @@ test("cloud service errors offer an explicit local rules fallback", async ({
   const advanced = page.locator(".advanced-settings summary");
   await advanced.click();
   await expect(advanced).toContainText("Cloud AI + rules");
+  await page.getByRole("button", { name: "Review documents" }).click();
   await expect(page.locator("#review-blocker")).toBeVisible();
   await expect(page.locator("#review-blocker")).toContainText("agree to send the documents to OpenAI");
-  await expect(page.getByRole("button", { name: "Review documents" })).toBeDisabled();
-  await advanced.click();
+  await expect(page.getByRole("button", { name: "Run comparison" })).toBeDisabled();
   await page.locator(".cloud-consent").click();
-  await page
-    .getByRole("button", { name: /review documents|檢查文件/i })
-    .click();
   await page.getByRole("button", { name: /run comparison|開始比對/i }).click();
   await expect(
     page.getByRole("heading", { name: /could not complete|無法完成比對/i }),
@@ -410,18 +407,18 @@ test("offline replay rejects unavailable input without external requests and con
   const remote: string[] = [];
   page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1:")) remote.push(r.url()); });
   await page.route("**/api/options", (route) => route.fulfill({ json: { model_available: false, replay_available: true } }));
+  const example = await (await request.get("/api/example")).json();
+  await page.route("**/api/replay-example", (route) => route.fulfill({json: {...example, mode: "fixture_replay"}}));
   await page.goto("/");
-  await page.getByRole("button", { name: "Try an example", exact: true }).click();
-  await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
-  await page.locator(".advanced-settings summary").click();
-  await page.locator(".mode-card").filter({hasText: "Saved AI replay (offline)"}).click();
-  await page.getByRole("button", { name: "Review documents", exact: true }).click();
+  await page.locator(".home-backup summary").click();
+  await page.locator(".replay-chip").click();
   await page.route("**/api/compare", (route) => route.fulfill({status: 503, json: {code: "fixture_unavailable", message: "No saved result is available for these inputs."}}));
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
   await expect(page.getByRole("heading", {name: "We could not complete the comparison"})).toBeVisible();
-  await page.getByRole("button", {name: "Use local rules", exact: true}).click();
-  await expect(page.locator(".preview-runbar")).toContainText("Local rules");
-  const example = await (await request.get("/api/example")).json();
+  await expect(page.locator(".error-panel")).toContainText("No saved result");
+  await expect(page.getByRole("button", {name: "Use local rules"})).toHaveCount(0);
+  await page.getByRole("button", {name: "Return to documents"}).click();
+  await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
   const real = await (await request.post("/api/compare", { data: example })).json();
   real.mode = "fixture_replay";
   real.replay_source_kind = "codex_extraction";
@@ -431,8 +428,8 @@ test("offline replay rejects unavailable input without external requests and con
   real.warnings = ["SOURCE_INCOMPLETE", "READING_UNCERTAIN", "DOCUMENT_DATES_DIFFER", "CONTEXT_UNVERIFIED"];
   const claim = real.claims.find((c: {document_id: string; claim_id: string}) => c.document_id === "C" && real.units[0].contract_claim_ids.includes(c.claim_id));
   claim.translation = {en: "The monthly gross base salary is NTD 33,000.", status: "machine_unreviewed"};
-  await page.route("**/api/replay-example", (route) => route.fulfill({json: {...example, mode: "fixture_replay"}}));
   await page.route("**/api/compare", (route) => route.fulfill({json: real}));
+  await page.locator(".advanced-settings summary").click();
   await page.getByRole("button", {name: "Load saved AI replay (offline)", exact: true}).click();
   await page.getByRole("button", {name: "Run comparison", exact: true}).click();
   await expect(page.locator(".mode-label")).toHaveText("Saved AI replay · offline");
@@ -503,13 +500,16 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await page.getByRole("button", { name: "Try an example", exact: true }).click();
   await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
   await page.locator(".advanced-settings summary").click();
-  await page.locator(".mode-card").filter({ hasText: "Saved AI replay (offline)" }).click();
+  await page.route("**/api/replay-example", route => route.fulfill({ json: { ...example, mode: "fixture_replay" } }));
+  await page.locator(".replay-chip").click();
   await expect(page.getByRole("checkbox", { name: "Show the saved direct-model answer (V0)" })).toBeChecked();
+  await page.getByRole("button", { name: "Edit documents", exact: true }).first().click();
+  await page.locator(".advanced-settings summary").click();
   await page.locator(".mode-card").filter({ hasText: "Cloud AI + rules" }).click();
   const option = "Also ask the same model directly (V0 comparison · one extra cloud request)";
   await expect(page.getByRole("checkbox", { name: option })).not.toBeChecked();
-  await page.locator(".cloud-consent").click();
   await page.getByRole("button", { name: "Review documents", exact: true }).click();
+  await page.locator(".cloud-consent").click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
 
   const summaryCounts = page.locator(".summary-totals button b");
@@ -521,6 +521,8 @@ test("direct-model comparison shows scope and quote badges without changing the 
   await page.getByText(option, { exact: true }).click();
   await page.getByRole("button", { name: "Review documents", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: option })).toBeChecked();
+  await expect(page.locator(".cloud-consent input")).not.toBeChecked();
+  await page.locator(".cloud-consent").click();
   await page.getByRole("button", { name: "Run comparison", exact: true }).click();
 
   await page.locator(".baseline-details summary").click();
@@ -582,6 +584,7 @@ test("multiple saved replays load the selected ID and its V0 availability", asyn
 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
+  await page.locator(".advanced-settings summary").click();
   const first = page.getByRole("button", { name: "Saved AI replay · Standard comparison", exact: true });
   const second = page.getByRole("button", { name: "Saved AI replay · Phases and probation", exact: true });
   const baseline = page.getByRole("checkbox", { name: "Show the saved direct-model answer (V0)" });
@@ -589,6 +592,7 @@ test("multiple saved replays load the selected ID and its V0 availability", asyn
   await expect(second).toBeVisible();
   await first.click();
   await expect(baseline).toBeChecked();
+  await page.locator(".advanced-settings summary").click();
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await second.click();
   await expect(baseline).toHaveCount(0);
@@ -616,6 +620,7 @@ test("configured archived AI demo replays through the actual local engine withou
   page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1:")) remote.push(r.url()); });
   await page.goto("/");
   // The first offered replay matches options.replay_metadata; label differs when several are configured.
+  await page.locator(".advanced-settings summary").click();
   await page.getByRole("button", {name: /^(Load saved AI replay \(offline\)|Saved AI replay · )/}).first().click();
   await expect(page.getByRole("heading", {name: "Review your text", exact: true})).toBeVisible();
   await expect(page.locator(".preview-runbar")).toContainText("Saved AI replay (offline)");
@@ -654,4 +659,101 @@ test("classroom documents separate payer, salary and two service bands", async (
   await expect(cards.nth(4)).not.toContainText("C08");
   await expect(cards.nth(5)).toContainText("C08");
   await expect(cards.nth(5)).toContainText("Matches");
+});
+
+test("a manual mode survives case switches and home until clear", async ({ page }) => {
+  await page.route("**/api/options", route => route.fulfill({ json: { model_available: true } }));
+  await page.goto("/");
+  await page.locator(".case-card-button").first().click();
+  await page.locator(".advanced-settings summary").click();
+  await page.locator(".mode-card").filter({ hasText: "Local rules (recommended)" }).click();
+  await page.locator(".preview-runbar .button-primary").click();
+  await page.locator(".result-tools summary").click();
+  await page.locator(".result-tools .example-chip").nth(1).click();
+  await expect(page.locator(".mode-mini")).toContainText("Local rules (recommended)");
+  await page.locator(".topbar .brand").click();
+  await page.locator(".hero-actions .button-primary").click();
+  await expect(page.locator('input[value="local"]')).toBeChecked();
+  await page.locator(".form-footer .button-quiet").click();
+  await expect(page.locator('input[value="live"]')).toBeChecked();
+  await page.locator(".workspace-examples .example-chip").first().click();
+  await page.locator(".cloud-consent").click();
+  await page.locator(".workspace-examples .example-chip").nth(1).click();
+  await expect(page.locator(".cloud-consent input")).not.toBeChecked();
+  await expect(page.locator(".preview-runbar .button-primary")).toBeDisabled();
+});
+
+for (const available of [false, true]) {
+  test(`replay requires a saved case and editing restores the default (cloud: ${available})`, async ({ page, request }) => {
+    const example = await (await request.get("/api/example")).json();
+    await page.route("**/api/options", route => route.fulfill({ json: {
+      model_available: available, replay_available: true, replay_has_baseline: true,
+    } }));
+    let loads = 0;
+    await page.route("**/api/replay-example", route => {
+      loads++;
+      return route.fulfill({ json: { ...example, mode: "fixture_replay" } });
+    });
+    await page.goto("/");
+    await page.locator(".hero-actions .button-primary").click();
+    await page.locator("textarea").first().fill("A fictional offer");
+    await page.locator(".advanced-settings summary").click();
+    await expect(page.locator('input[value="fixture_replay"]')).toHaveCount(0);
+    await expect(page.locator("textarea").first()).toHaveValue("A fictional offer");
+    expect(loads).toBe(0);
+    await page.locator(".replay-chip").click();
+    await expect(page.locator(".mode-mini")).toContainText("Saved AI replay (offline)");
+    expect(loads).toBe(1);
+    await page.locator(".preview-document .text-button").first().click();
+    await expect(page.locator("textarea").first()).toHaveValue(example.documents[0].text);
+    await page.locator("textarea").first().fill("Edited fictional offer");
+    await expect(page.locator('input[name="mode"]:checked')).toHaveValue(available ? "live" : "local");
+    await page.locator(".form-footer .button-primary").click();
+    await expect(page.locator(".mode-mini")).toContainText(available ? "Cloud AI + rules" : "Local rules");
+    if (available) {
+      await expect(page.locator(".cloud-consent input")).not.toBeChecked();
+      await expect(page.locator(".baseline-option input")).not.toBeChecked();
+    }
+    expect(loads).toBe(1);
+  });
+}
+
+test("connection loss during preview and live submission never suggests an engine change", async ({ page }) => {
+  await page.route("**/api/options", route => route.fulfill({ json: {
+    hosted: true, model_available: true, replay_available: true,
+  } }));
+  await page.goto("/");
+  await page.locator(".case-card-button").first().click();
+  await page.locator(".preview-document .text-button").first().click();
+  await page.route("**/api/preview", route => route.abort("internetdisconnected"), { times: 1 });
+  await page.locator(".form-footer .button-primary").click();
+  await expect(page.locator("form .form-error")).toContainText("Cannot connect to the comparison service");
+  await page.locator(".form-footer .button-primary").click();
+  await page.locator(".locale-switch").click();
+  for (const proxyError of [false, true]) {
+    await page.route("**/api/compare", route => proxyError
+      ? route.fulfill({ status: 503, json: { code: "backend_unavailable", message: "Local comparison unavailable" } })
+      : route.abort("internetdisconnected"), { times: 1 });
+    await page.locator(".cloud-consent").click();
+    await page.locator(".preview-runbar .button-primary").click();
+    await expect(page.locator(".error-panel")).toContainText("無法連線至比對服務");
+    await expect(page.locator(".error-panel")).not.toContainText(/本機|回放|Local/);
+    await page.locator(".error-panel button").click();
+    await expect(page.locator(".cloud-consent input")).not.toBeChecked();
+  }
+});
+
+test.describe("language preference", () => {
+  test.use({ locale: "zh-TW" });
+
+  test("follows a Chinese browser and remembers the reader's switch", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+    await expect(page.getByRole("button", { name: "看範例", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "EN: Switch to English" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("button", { name: "Try an example", exact: true })).toBeVisible();
+  });
 });

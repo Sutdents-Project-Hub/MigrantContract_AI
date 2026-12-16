@@ -69,9 +69,8 @@ test("session is opt-in, revocable and sent only on live comparison", async ({ p
   await expect(key).toHaveValue("");
   expect(JSON.parse(requests.find((r) => r.path.endsWith("session"))!.body!)).toEqual({ api_key: fake, model: models[2] });
   await page.keyboard.press("Escape");
-  await expect(cloud).not.toBeChecked();
-  await page.locator(".mode-card").filter({ hasText: "Cloud AI + rules" }).click();
-  await page.locator(".cloud-consent").click();
+  await expect(cloud).toBeChecked();
+  await expect(page.locator(".cloud-consent")).toHaveCount(0);
   await settings.click();
   await page.getByRole("button", { name: "Clear key" }).click();
   await expect(cloud).toBeDisabled();
@@ -84,9 +83,9 @@ test("session is opt-in, revocable and sent only on live comparison", async ({ p
   await page.locator("textarea").last().fill("虛構契約");
   await page.locator(".same-job-row label").click();
   await page.locator(".mode-card").filter({ hasText: "Cloud AI + rules" }).click();
+  await page.getByRole("button", { name: "Review documents" }).click();
   await expect(page.locator(".cloud-consent input")).not.toBeChecked();
   await page.locator(".cloud-consent").click();
-  await page.getByRole("button", { name: "Review documents" }).click();
   await page.getByRole("button", { name: "Run comparison" }).click();
   await page.getByRole("button", { name: "Use local rules" }).click();
   await page.getByRole("button", { name: "Run comparison" }).click();

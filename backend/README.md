@@ -50,6 +50,8 @@ uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-lo
 
 `MIGRANT_OPENAI_DAILY_REQUESTS` 是單程序、UTC 每日的呼叫預留上限，包含可配置的格式重試次數。重啟會清空計數。這個數值控制呼叫量，實際費用於使用者的 OpenAI 專案管理。
 
+[Vercel 入口](../docs/deployment.md) 使用 `vercel_app:app`，預設以 `MIGRANT_REPLAY_FILES=teaching` 從三份教學 JSON 重建回放。整站登入由 Next.js 驗證。FastAPI 只供內部 binding 呼叫，切勿另外公開後端。
+
 ### 免安裝桌面版
 
 桌面啟動器須在匯入 `app.main` 前清理環境，因為模組也會建立一般 Web 用的 `app`。桌面版使用 `create_app(desktop=True, desktop_replays=bundles)`，只接收啟動器核准並載入記憶體的虛構回放。省略清單就沒有回放。這個實例不採用環境中的金鑰、模型、回放、研究摘要或限額設定。

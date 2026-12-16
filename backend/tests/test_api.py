@@ -410,6 +410,34 @@ class BaselineTestProvider(OpenAIProvider):
         return JudgmentResult(baseline_judgment(documents), meta)
 
 
+@pytest.mark.parametrize("selection", [None, "teaching"])
+async def test_hosted_teaching_replays_and_original_live_flow(monkeypatch, selection):
+    if selection is None:
+        monkeypatch.delenv("MIGRANT_REPLAY_FILES", raising=False)
+    else:
+        monkeypatch.setenv("MIGRANT_REPLAY_FILES", selection)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-only")
+    provider = BaselineTestProvider()
+    async with client(create_app(provider, hosted=True)) as http:
+        options = (await http.get("/api/v1/options")).json()
+        assert options["hosted"] and options["model_available"]
+        assert len(options["replays"]) == 3 and not options["replay_warning"]
+        local = example_request().model_dump(mode="json")
+        assert (await http.post(COMPARE, json=local)).status_code == 200
+        for replay in options["replays"]:
+            saved = await http.get(
+                "/api/v1/replay-example", params={"id": replay["id"]}
+            )
+            result = await http.post(
+                COMPARE, json={**saved.json(), "direct_baseline": True}
+            )
+            assert result.json()["direct_baseline"]["source"] == "saved_replay"
+        local.update(mode="live", cloud_consent=True)
+        assert not provider.calls
+        assert (await http.post(COMPARE, json=local)).status_code == 200
+        assert provider.calls == ["extract"]
+
+
 async def test_live_baseline_runs_concurrently_and_preserves_engine_and_quota(
     monkeypatch,
 ):
@@ -813,3 +841,108 @@ async def test_replay_public_ids_stay_unique(monkeypatch, tmp_path, scenario_ids
             "replay-2",
             "custom",
         ]
+
+
+@pytest.mark.parametrize(
+    ("key", "switch", "enabled"),
+    [
+        (None, None, False),
+        ("   ", None, False),
+        ("test-key-only", None, True),
+        ("test-key-only", "openai", True),
+        ("test-key-only", "disabled", False),
+        ("test-key-only", " Disabled ", False),
+    ],
+)
+async def test_hosted_entry_fixes_model_and_follows_key(monkeypatch, key, switch, enabled):
+    import vercel_app
+
+    for name, value in (("OPENAI_API_KEY", key), ("MIGRANT_PROVIDER", switch)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    monkeypatch.setenv("OPENAI_MODEL", "ignored-model")
+    monkeypatch.setenv("OPENAI_REASONING_EFFORT", "ignored")
+    config = vercel_app.hosted_config()
+    assert config.model == "gpt-6.2-sol"
+    assert config.reasoning_effort == "medium"
+    assert config.timeout_seconds == 100
+    assert config.provider == ("openai" if enabled else "disabled")
+    app = create_app(vercel_app.OpenAIProvider(config), hosted=True)
+    async with client(app) as http:
+        options = (await http.get("/api/v1/options")).json()
+    assert options["hosted"] and options["model_available"] is enabled
+
+
+async def test_hosted_cloud_runs_concurrently_without_daily_cap(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-test-only")
+    request = example_request()
+    raw = extract_local(request, ingest_pair(request)).model_dump_json()
+    started = 0
+    both_started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def handle(req):
+        nonlocal started
+        started += 1
+        if started >= 2:
+            both_started.set()
+        if started <= 2:
+            await release.wait()
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "model": "test-model-1",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": raw}],
+                    },
+                ],
+            },
+        )
+
+    provider = OpenAIProvider(
+        ProviderConfig(provider="openai", model="test-model-1"),
+        transport=httpx.MockTransport(handle),
+    )
+    app = create_app(provider, daily_requests=1, hosted=True, cloud_limits=False)
+    body = request.model_copy(
+        update={"mode": "live", "cloud_consent": True}
+    ).model_dump(mode="json")
+    async with client(app) as http:
+        assert (
+            await http.post(COMPARE, json={**body, "cloud_consent": False})
+        ).status_code == 422
+        first = asyncio.create_task(http.post(COMPARE, json=body))
+        second = asyncio.create_task(http.post(COMPARE, json=body))
+        await asyncio.wait_for(both_started.wait(), 3)
+        release.set()
+        assert (await first).status_code == 200
+        assert (await second).status_code == 200
+        for _ in range(3):
+            assert (await http.post(COMPARE, json=body)).status_code == 200
+    assert started == 5
+
+
+@pytest.mark.parametrize(("installed", "hosted", "available"), [
+    (True, False, True),
+    (False, False, False),
+    (True, True, False),
+])
+async def test_local_codex_cli_provider_is_opt_in_and_local_only(
+    monkeypatch, installed, hosted, available
+):
+    import shutil
+
+    monkeypatch.setenv("MIGRANT_PROVIDER", "codex_cli")
+    monkeypatch.setenv("CODEX_MODEL", "codex-test-model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: "/usr/bin/codex" if installed else None
+    )
+    async with client(create_app(hosted=hosted)) as http:
+        options = (await http.get("/api/v1/options")).json()
+    assert options["model_available"] is available

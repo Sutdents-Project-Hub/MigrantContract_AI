@@ -40,7 +40,13 @@ from .providers import (
     ProviderError,
 )
 from .providers.base import DIRECT_PROMPT_VERSION
-from .replay import REPLAY_ID_PATTERN, ReplayBundle, load_replays, public_replays
+from .replay import (
+    REPLAY_ID_PATTERN,
+    REPLAY_WARNING,
+    ReplayBundle,
+    load_replays,
+    public_replays,
+)
 from .replay import ReplayDirectBaseline as ReplayDirectBaseline
 from .replay import ReplayProvenance as ReplayProvenance
 
@@ -282,12 +288,34 @@ class CloudQuota:
         self.in_use = True
 
 
+def local_codex_provider() -> OpenAIProvider | None:
+    """Local-only Codex CLI provider for fictional examples (never hosted)."""
+    if os.getenv("MIGRANT_PROVIDER", "").strip() != "codex_cli":
+        return None
+    import shutil
+
+    from .providers.codex_cli import CodexCLIProvider
+
+    if not shutil.which("codex"):
+        return None
+    return CodexCLIProvider(
+        synthetic_only=True,
+        config=ProviderConfig(
+            provider="codex_cli",
+            model=os.getenv("CODEX_MODEL", "gpt-6.2-sol"),
+            timeout_seconds=float(os.getenv("MIGRANT_PROVIDER_TIMEOUT_SECONDS", "110")),
+        ),
+    )
+
+
 def create_app(
     provider: OpenAIProvider | None = None,
     replay: ReplayBundle | None = None,
     daily_requests: int | None = None,
     *,
+    hosted: bool = False,
     desktop: bool = False,
+    cloud_limits: bool = True,
     desktop_replays: list[ReplayBundle] | None = None,
 ) -> FastAPI:
     session = DesktopSession() if desktop else None
@@ -295,11 +323,29 @@ def create_app(
     if desktop:
         replays, replay_warning = desktop_replays or [], None
     else:
+        if provider is None and not hosted:
+            provider = local_codex_provider()
         provider = provider or OpenAIProvider()
         config = provider.config
         if config.provider == "openai" and config.model and os.getenv("OPENAI_API_KEY"):
             web_provider = provider
-        replays, replay_warning = load_replays() if replay is None else ([replay], None)
+        elif config.provider == "codex_cli" and config.model and not hosted:
+            from .providers.codex_cli import CodexCLIProvider
+
+            if isinstance(provider, CodexCLIProvider):
+                web_provider = provider
+        if hosted and os.getenv("MIGRANT_REPLAY_FILES", "teaching") == "teaching":
+            # These public excerpts need their evidence rebuilt from app.example.
+            from portable_replays import teaching_replays
+
+            try:
+                replays, replay_warning = teaching_replays(), None
+            except (OSError, ValueError, KeyError, TypeError):
+                replays, replay_warning = [], REPLAY_WARNING
+        else:
+            replays, replay_warning = (
+                load_replays() if replay is None else ([replay], None)
+            )
     offered_replays = public_replays(replays)
     first_replay = next(iter(offered_replays.values()), None)
     scenarios = {scenario["id"]: scenario for scenario in example_scenarios()}
@@ -309,7 +355,9 @@ def create_app(
         )
     if daily_requests < 1 or daily_requests > 500:
         raise ValueError("MIGRANT_OPENAI_DAILY_REQUESTS must be 1–500")
-    quota = CloudQuota(daily_requests)
+    # The hosted site sits behind the site password and the teacher's OpenAI
+    # spending cap, so it may run without the per-process daily/serial limit.
+    quota = CloudQuota(daily_requests) if cloud_limits else None
     app = FastAPI(
         title="MigrantContract",
         version="1.0.0",
@@ -412,6 +460,7 @@ def create_app(
             )
         return {
             "model_available": web_provider is not None,
+            **({"hosted": True} if hosted else {}),
             **({"desktop_models": DESKTOP_MODELS} if desktop else {}),
             "replay_available": first_replay is not None,
             "replay_has_baseline": bool(first_replay and first_replay.direct_baseline),
@@ -479,7 +528,8 @@ def create_app(
                     raise APIError("provider_unavailable")
                 config = provider.config
                 calls = 2 if payload.direct_baseline else 1
-                quota.reserve(calls * (config.format_retries + 1))
+                if quota:
+                    quota.reserve(calls * (config.format_retries + 1))
                 try:
                     if payload.direct_baseline:
                         extraction_result, direct = await asyncio.gather(
@@ -500,7 +550,8 @@ def create_app(
                         exc.code if exc.code in MESSAGES else "provider_invalid"
                     ) from None
                 finally:
-                    quota.in_use = False
+                    if quota:
+                        quota.in_use = False
             else:
                 hashes = [doc.sha256 for doc in documents]
                 bound_request = (hashes, payload.topics, payload.documents)

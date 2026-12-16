@@ -24,7 +24,7 @@ Windows x64 選 EXE，Mac 依晶片選 arm64 或 x64 的 DMG，Linux x64 選單�
 backend/.venv/bin/python backend/demo.py
 ```
 
-等終端機顯示「離線自檢通過」，開啟 [展示工作台](http://127.0.0.1:3177)。按 Ctrl+C 同時停止前後端。加 `--check` 可只跑自檢，加 `--local-only` 可只用本機規則。展示指令關閉雲端，不需要金鑰。回放數量依本機是否有核准的虛構封存而定，未附封存的新電腦仍能跑三個本機案例。既有網站若改過原始碼，需重新建置。
+等終端機顯示「離線自檢通過」，開啟 [展示工作台](http://127.0.0.1:3177)。按 Ctrl+C 同時停止前後端。加 `--check` 可只跑自檢，加 `--local-only` 可只用本機規則。展示指令關閉雲端，不需要金鑰。錄製操作影片時可加 `--codex`，讓「雲端 AI + 規則」改用本機已登入的 Codex CLI（預設 `gpt-6.2-sol`、medium，只送內建或自行撰寫的虛構文字），每次比對約需 1–2 分鐘。回放數量依本機是否有核准的虛構封存而定，未附封存的新電腦仍能跑三個本機案例。既有網站若改過原始碼，需重新建置。
 
 **試試只刪一個英文單字。** 切到繁中，選「看範例」後開始比對。按「查看原文與問題」，底薪差額是契約少 1,000 元。回上方「修改文件」，把 `per full month` 改成 `per month` 再比一次。兩邊金額沒變，薪資列改問是否須做滿整月。結果頁優先列出仍有差異的住宿費。
 
@@ -52,7 +52,7 @@ pnpm build
 pnpm start --hostname 127.0.0.1 --port 3176
 ```
 
-開啟[本機工作台](http://127.0.0.1:3176)。可試用三個虛構案例，以本機規則即時核對薪資基礎、分期費用或缺漏條款。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。若已設定可公開的模型封存，工作台也會提供[離線回放](docs/competition.md#2026-11-28-展示更新)。
+開啟[本機工作台](http://127.0.0.1:3176)。三張範例卡會填入文件與主題，按「開始比對」才由後端重新核對。範例和自行輸入都依模型可用性預選「雲端 AI + 規則」或「本機規則（建議）」。雲端須在確認頁勾選同意才可送出。自備文件可貼上文字或選擇 UTF-8 TXT，再確認同一職缺與提供範圍。若已設定可公開的模型封存，工作台「進階設定」也會提供[離線回放](docs/competition.md#2026-11-28-展示更新)。
 
 ### Docker Compose 一鍵啟動
 
@@ -74,7 +74,7 @@ docker compose up -d --build
 - 本機規則支援明確語句。缺少幣別、期間、附件或例外時，結果保留需確認的資訊。可在[後端](backend/README.md)選用 OpenAI 結構化抽取，最終五態仍由比較引擎產生。
 - 三個內建案例各有一組真實模型封存，可離線回放。雲端或封存回放可並排顯示「同一模型直接判讀（V0）vs 本系統」，標出結論不同的主題與無法驗證的引文。V0 只供對照，不影響五態、金額與下載。
 - 以 `gpt-6.2-sol` 對合成 dev 題與三組未看過的保留題實跑（AI 執行，以作者草稿為參考、非人核）。本系統在各組都沒有把重大差異誤判為一致，直接問模型（V0）與結構化判斷（V1）在其中兩組曾誤判。但本系統遇到新寫法常退回資訊不足：最終 v4 保留題 V2 為 17/33，V0／V1 為 31/33，且 V0／V1 在 v4 也未誤判。數字與限制見[研究設計](docs/research-evaluation.md#2026-12-01-保留題評測歷程ai-執行作者草稿參考)。
-- 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。部署尚未設定。
+- 結果限於提供的文字及適用條件。作品處於競賽展示階段，使用既有測試材料，不提供法律判斷或實領預測。**尚未部署**。已備妥 [Vercel 單一專案部署與回復說明](docs/deployment.md)，教學網站須先輸入教師提供的整站密碼。僅用虛構或去識別文字，預覽與比對都會送至 Vercel，雲端 AI 另需使用者同意傳送到 OpenAI。
 
 ## 專案與驗證
 
@@ -106,4 +106,4 @@ docker compose up -d --build
 - [資料與儲存](docs/data-and-storage.md)、[安全與隱私](docs/security-and-privacy.md)、[來源與授權](docs/sources.md)
 - [競賽簡章與評審資料](docs/competition-rules-2026.md)、[競賽展示與交接](docs/competition.md)、[學生教學手冊](docs/student-guide.md)、[維護規則](AGENTS.md)、[Claude Code 入口](CLAUDE.md)
 
-Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。金鑰只放本機忽略的環境檔，推論前依[模型整合](docs/integrations.md)完成設定。
+Repository 為 `MigrantContract_AI`，slug 為 `migrantcontract-ai`。本機 Compose 的 project name 為 `migrantcontract_ai`。私有原始研究計畫保存在忽略路徑 `private/original-research-plan.md`。網站部署需在平台設定 `SITE_PASSWORD` 和 `SITE_SESSION_SECRET`。`VERCEL=1` 時任一缺漏或只有空白，網站與 API 都回 503。本機預設不設兩者，可直接操作。金鑰只放本機忽略的環境檔或平台環境變數，推論前依[模型整合](docs/integrations.md)完成設定。

@@ -11,7 +11,7 @@
 - Bootstrap mode：`executable`
 - Distribution：本機瀏覽器工作台另有[可攜教學版](portable.md)，封裝工具在 `infra/portable/`。
 
-- Deployment：`unconfirmed`
+- Deployment：尚未部署，已備妥 [Vercel Services 設定](deployment.md)
 - Team collaboration：`true`
 - Technology policy：未指定時採公司技術基線
 - Structure exception：無；使用固定 component root
@@ -51,7 +51,7 @@
 
 - Next.js + TypeScript + pnpm 採公司預設；Python FastAPI + uv 為研究引擎例外，便於 Decimal、Pydantic、pytest 與離線評測共用，避免兩套判定邏輯
 - P0 不需微調、向量資料庫、登入、持久資料庫或多代理；只開兩個必要元件
-- 本機工作台已建立。正式 OpenAI 帳號、模型版本、預算與部署平台待確認
+- 本機工作台已建立。正式 OpenAI 帳號、模型版本、預算與上線授權待確認
 - 規格按 2026-11-27 原始研究計畫與官網建立，實際執行命令及結果見實作路線圖
 
 ## 未決定事項

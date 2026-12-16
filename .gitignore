@@ -48,3 +48,6 @@ test-results/
 
 # Incremental TypeScript and generated local research results
 *.tsbuildinfo
+
+# Vercel local link and build output
+.vercel/

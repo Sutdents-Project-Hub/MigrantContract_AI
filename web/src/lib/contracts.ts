@@ -45,6 +45,7 @@ export type ReplayOption = {
 };
 export type CompareOptions = {
   model_available: boolean;
+  hosted?: boolean;
   replay_available: boolean;
   replay_has_baseline: boolean;
   replay_warning: string | null;

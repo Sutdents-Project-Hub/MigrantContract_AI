@@ -58,6 +58,10 @@ flowchart LR
 - baseline.py 把同一模型直接判讀（V0）的列轉成顯示用資料，只驗證引文的段落、位置與逐字相符，不影響五態、金額、小計或下載。replay.py 定義封存回放格式。
 - backend/eval/ 產生研究草稿、封存、執行與計分；V2 重用產品引擎。`eval.cli capture-replay` 只對內建虛構範例發出一次抽取與一次 V0 請求，寫成可回放的封存。專案使用記憶體處理原文，無登入、DB、worker 或公開部署。
 
+### Vercel 單一專案（尚未部署）
+
+[部署設定](deployment.md) 將所有公開路徑交給 web。Route Handler 由執行期 binding 取得 `MIGRANT_BACKEND_URL`，呼叫無公開路由的 `backend/vercel_app.py`。一般本機與 Compose 繼續使用 `BACKEND_BASE_URL`。只有公開版入口預設將 `MIGRANT_REPLAY_FILES` 解讀為 `teaching`，透過 `portable_replays.py` 重建三組公開案例，仍由同一引擎驗證與比較。
+
 ### 本機容器（Docker Compose）
 
 根目錄 `compose.yaml` 設定 `name: migrantcontract_ai`，service 為 `backend` 與 `web`，不設 `container_name`。
@@ -83,6 +87,8 @@ flowchart LR
 | POST /api/v1/compare | POST /api/compare | 回傳所有核對單位、理由、可比數值、證據及提問 |
 
 從本機 http://127.0.0.1:8000/openapi.json 讀取 Pydantic 生成契約。請求包含 locale、same_job、topics、documents、mode、cloud_consent 與選填 direct_baseline（預設 false）。文件各 12,000 Unicode code points、請求最多 256 KiB，兩側角色必須不同。scope 為完整或節錄，另有日期、缺附件和模糊區間。瀏覽器確認 UTF-8 TXT 後只傳文字。
+
+`VERCEL=1` 時，`SITE_PASSWORD` 和 `SITE_SESSION_SECRET` 任何一項缺漏或空白均回 503。其他環境未設定密碼時可直接使用。整站密碼啟用後，[Next.js Proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy) 讓未登入的頁面導向 `/login`，所有 `/api` 路徑回 401。`POST /login/session` 驗證密碼，使用 `SITE_SESSION_SECRET` 和密碼衍生的金鑰簽發 12 小時 cookie。Route Handler 轉送前再驗簽，不傳 cookie 或登入資料給 FastAPI。內部 binding 只提供網路連線，後端沒有另驗整站密碼，不得新增公開路由。`GET /api/v1/options` 的 `hosted=true` 是前端顯示 Vercel 資料傳輸提示的唯一依據。
 
 成功結果含 run_id、mode、模型與提示版本、規則版本、文件及段落、通過驗證的主張、五態數量、比較單位、分期結果、明列扣款小計、限制及延遲。
 

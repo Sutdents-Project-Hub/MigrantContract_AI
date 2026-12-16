@@ -35,7 +35,7 @@ const copy = {
   en: {
     hero: "Check the promises before you sign",
     intro:
-      "Compare recruitment messages with your contract, keep the original wording in view, and leave with clear questions to ask.",
+      "Paste your recruitment message and contract, or choose an example. See what changed and what to ask.",
     start: "Compare documents",
     example: "Try an example",
     scope:
@@ -47,7 +47,9 @@ const copy = {
     advanced: "Advanced settings",
     filters: "Filters",
     replayMode: "Saved AI replay (offline)",
-    consentRequired: "Open Advanced settings and agree to send the documents to OpenAI.",
+    consentRequired: "To run Cloud AI, agree to send the documents to OpenAI or switch to local rules.",
+    hostedNotice: "Use fictional or de-identified text only. Vercel processes previews and all comparisons. Only Cloud AI sends text to OpenAI.",
+    hostedLocal: "Rules run on the server without calling OpenAI.",
     sameJob: "These documents refer to the same job",
     ad: "Recruitment message",
     contract: "Contract",
@@ -112,7 +114,7 @@ const copy = {
     back: "Back",
     preview: "Review your text",
     previewIntro:
-      "Check that the selected scope and source text are right. Nothing is sent to a cloud provider unless you choose cloud mode and consent.",
+      "Check the text and scope. Choose Edit documents to make changes.",
     run: "Run comparison",
     edit: "Edit documents",
     working: "Reading, checking evidence and comparing…",
@@ -158,8 +160,9 @@ const copy = {
     sourcePosition: "Source location",
     toTop: "Back to top",
     ready: "Local comparison ready",
-    readyUnknown: "Checking local comparison service…",
-    serviceUnavailable: "Local comparison unavailable",
+    readyUnknown: "Checking comparison service…",
+    serviceUnavailable: "Service unavailable",
+    connectionError: "Cannot connect to the comparison service. Check your connection and try again.",
     wordsLimit: "Up to 12,000 characters per document and 256 KB total.",
     emptyError: "Add text to both documents to continue.",
     topicError: "Choose at least one topic.",
@@ -176,7 +179,9 @@ const copy = {
     advanced: "進階設定",
     filters: "篩選",
     replayMode: "已封存 AI 回放（離線）",
-    consentRequired: "請在進階設定勾選同意將文件傳送至 OpenAI。",
+    consentRequired: "請勾選同意傳送至 OpenAI，或在進階設定改用本機規則。",
+    hostedNotice: "只貼虛構或去識別文字。預覽和所有比對都會將文字送到 Vercel，只有雲端 AI 模式會再傳至 OpenAI。",
+    hostedLocal: "由伺服器執行規則，不呼叫 OpenAI。",
     sameJob: "兩份文件是同一份工作的招募與契約內容",
     ad: "招募訊息",
     contract: "契約",
@@ -239,7 +244,7 @@ const copy = {
     clear: "全部清除",
     back: "返回",
     preview: "確認文件內容",
-    previewIntro: ["確認文件範圍和原文無誤。", "除非選擇雲端模式並同意，", "系統不會將文字送至雲端服務。"],
+    previewIntro: ["確認原文與範圍。", "需要改字或貼上自己的內容，請選「修改文件」。"],
     run: "開始比對",
     edit: "修改文件",
     working: "正在讀取文字、檢查證據並比對…",
@@ -283,8 +288,9 @@ const copy = {
     sourcePosition: "原文位置",
     toTop: "回到頂端",
     ready: "本機比對服務可用",
-    readyUnknown: "正在檢查本機比對服務…",
-    serviceUnavailable: "本機比對暫不可用",
+    readyUnknown: "正在檢查比對服務…",
+    serviceUnavailable: "服務暫不可用",
+    connectionError: "無法連線至比對服務，請檢查網路後重試。",
     wordsLimit: "每份文件最多 12,000 字元，總計 256 KB。",
     emptyError: "請先填入兩份文件內容。",
     topicError: "請至少選擇一個主題。",
@@ -373,6 +379,8 @@ function textareaOffsetToCodepoint(original: string, targetUtf16: number) {
 }
 
 type ReplayChoice = ReplayOption | { id: null; has_baseline: boolean };
+const LOCALE_KEY = "migrant-locale";
+
 type LoadedCase = { kind: "fictional"; id: string } | { kind: "replay"; id: string | null };
 
 export default function Home() {
@@ -387,7 +395,8 @@ export default function Home() {
   ]);
   const [topics, setTopics] = useState<Topic[]>(TOPICS);
   const [sameJob, setSameJob] = useState(false);
-  const [mode, setMode] = useState<CompareRequest["mode"]>("local");
+  const [preferredMode, setPreferredMode] = useState<"local" | "live" | null>(null);
+  const [hosted, setHosted] = useState(false);
   const [cloudConsent, setCloudConsent] = useState(false);
   const [directBaseline, setDirectBaseline] = useState(false);
   const [examples, setExamples] = useState<ExampleScenario[]>([]);
@@ -405,7 +414,9 @@ export default function Home() {
   const [serviceReady, setServiceReady] = useState(false);
   const [message, setMessage] = useState("");
   const [fileErrorIndex, setFileErrorIndex] = useState<0 | 1 | null>(null);
-  const [busyStage, setBusyStage] = useState("");
+  const defaultMode = modelAvailable ? "live" : "local";
+  const mode = selectedReplay ? "fixture_replay" : preferredMode ?? defaultMode;
+  const [cloudFailure, setCloudFailure] = useState(false);
   const [result, setResult] = useState<CompareResponse | null>(null);
   const [previewDocuments, setPreviewDocuments] = useState<Document[] | null>(
     null,
@@ -424,6 +435,16 @@ export default function Home() {
   ];
 
   useEffect(() => {
+    // Follow a saved choice first, then the browser language; the server render stays English.
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(LOCALE_KEY); } catch {}
+    const next = saved === "en" || saved === "zh-TW"
+      ? saved
+      : navigator.language.toLowerCase().startsWith("zh") ? "zh-TW" : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time client-only preference
+    if (next) setLocale(next);
+  }, []);
+  useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
   useEffect(() => {
@@ -437,8 +458,10 @@ export default function Home() {
         setReplays(v?.replays ?? (v?.replay_available
           ? [{ id: null, has_baseline: Boolean(v.replay_has_baseline) }]
           : []));
-        setDesktop(Array.isArray(v?.desktop_models) && desktopModels.every((model) => v.desktop_models?.includes(model)));
+        const isDesktop = Array.isArray(v?.desktop_models) && desktopModels.every((model) => v.desktop_models?.includes(model));
+        setDesktop(isDesktop);
         setServerModelAvailable(Boolean(v?.model_available));
+        setHosted(v?.hosted === true);
         setServiceReady(true);
       })
       .catch(() => {
@@ -450,19 +473,19 @@ export default function Home() {
     fetch("/api/evaluation-summary").then((r) => r.ok ? r.json() : null).then(setEvaluation).catch(() => {});
   }, []);
   useEffect(() => {
-    if (screen !== "landing")
-      document
-        .getElementById("workspace")
-        ?.scrollIntoView({ block: "start" });
+    if (screen !== "landing") {
+      const heading = screen === "processing" ? ".processing-card h2" : ".workspace-heading h1";
+      document.querySelector<HTMLElement>(heading)?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   }, [screen]);
 
-  const replayHasBaseline = (selectedReplay ?? replays[0])?.has_baseline ?? false;
+  const replayHasBaseline = selectedReplay?.has_baseline ?? false;
   const byteCount = utf8Bytes(docs[0].text) + utf8Bytes(docs[1].text);
   const maxExceeded =
     byteCount > 256 * 1024 ||
     docs.some((doc) => codepoints(doc.text).length > 12000);
-  const reviewBlocker = mode === "live" && !cloudConsent ? t.consentRequired
-    : !sameJob ? t.sameJobRequired
+  const reviewBlocker = !sameJob ? t.sameJobRequired
     : docs.some((doc) => !doc.text.trim()) ? t.emptyError
     : topics.length === 0 ? t.topicError
     : maxExceeded ? t.sizeError
@@ -491,6 +514,7 @@ export default function Home() {
 
   function updateDoc(index: 0 | 1, update: Partial<DraftDoc>) {
     invalidatePending();
+    if (selectedReplay) selectMode(null);
     setDocs(
       (current) =>
         current.map((doc, i) => {
@@ -505,12 +529,16 @@ export default function Home() {
     setFileErrorIndex(null);
     setMessage("");
   }
-  function toggleTopic(topic: Topic) {
+  function editTopics(next: Topic[]) {
     invalidatePending();
-    setTopics((current) =>
-      current.includes(topic)
-        ? current.filter((item) => item !== topic)
-        : TOPICS.filter((item) => item === topic || current.includes(item)),
+    if (selectedReplay) selectMode(null);
+    setTopics(next);
+  }
+  function toggleTopic(topic: Topic) {
+    editTopics(
+      topics.includes(topic)
+        ? topics.filter((item) => item !== topic)
+        : TOPICS.filter((item) => item === topic || topics.includes(item)),
     );
   }
   function markSelected(index: 0 | 1) {
@@ -576,10 +604,18 @@ export default function Home() {
       direct_baseline: directBaseline && (useMode === "live" || (useMode === "fixture_replay" && replayHasBaseline)),
     };
   }
-  function selectMode(nextMode: CompareRequest["mode"], hasBaseline = replayHasBaseline) {
-    setMode(nextMode);
+  function selectMode(nextMode: "local" | "live" | null) {
+    setPreferredMode(nextMode);
+    setSelectedReplay(null);
+    setLoadedCase(current => current?.kind === "replay" ? null : current);
     setCloudConsent(false);
-    setDirectBaseline(nextMode === "fixture_replay" && hasBaseline);
+    setDirectBaseline(false);
+  }
+  async function checkExampleResponse(response: Response) {
+    if (response.ok) return;
+    const data = await response.json().catch(() => null);
+    if (data?.code === "backend_unavailable") throw new TypeError(t.connectionError);
+    throw new Error(t.errorTitle);
   }
   async function loadExample(scenario?: ExampleScenario, saved?: ReplayChoice) {
     const operation = beginOperation();
@@ -593,7 +629,7 @@ export default function Home() {
       const response = scenario ? null : await fetch(path, {
         signal: operation.active.signal,
       });
-      if (response && !response.ok) throw new Error(t.errorTitle);
+      if (response) await checkExampleResponse(response);
       const example = scenario?.request ?? (await response!.json()) as CompareRequest;
       const previewResponse = await fetch("/api/preview", {
         method: "POST",
@@ -601,7 +637,7 @@ export default function Home() {
         body: JSON.stringify(example),
         signal: operation.active.signal,
       });
-      if (!previewResponse.ok) throw new Error(t.errorTitle);
+      await checkExampleResponse(previewResponse);
       const previewResult = (await previewResponse.json()) as {
         documents: Document[];
       };
@@ -620,7 +656,8 @@ export default function Home() {
       setTopics(example.topics);
       setSameJob(true);
       setSelectedReplay(saved ?? null);
-      selectMode(saved ? "fixture_replay" : "local", saved?.has_baseline);
+      setCloudConsent(false);
+      setDirectBaseline(saved?.has_baseline ?? false);
       setLoadedCase(saved
         ? { kind: "replay", id: saved.id }
         : { kind: "fictional", id: scenario?.id ?? "standard" });
@@ -631,7 +668,7 @@ export default function Home() {
         !(error instanceof DOMException && error.name === "AbortError")
       )
         setMessage(
-          locale === "en"
+          error instanceof TypeError ? t.connectionError : locale === "en"
             ? "The fictional example is not available right now."
             : "目前無法載入虛構案例。",
         );
@@ -673,20 +710,21 @@ export default function Home() {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || t.errorTitle);
+        throw new Error(data?.code === "backend_unavailable" ? t.connectionError : data?.message || t.errorTitle);
       }
       const previewResult = (await response.json()) as {
         documents: Document[];
       };
       if (!operation.current()) return;
       setPreviewDocuments(previewResult.documents);
+      setCloudConsent(false);
       setScreen("preview");
     } catch (error) {
       if (
         operation.current() &&
         !(error instanceof DOMException && error.name === "AbortError")
       )
-        setMessage(error instanceof Error ? error.message : t.errorTitle);
+        setMessage(error instanceof TypeError ? t.connectionError : error instanceof Error ? error.message : t.errorTitle);
     } finally {
       if (operation.current()) {
         setBusy(false);
@@ -695,6 +733,7 @@ export default function Home() {
     }
   }
   async function runComparison() {
+    if (busy) return;
     if (mode === "live" && (!cloudConsent || !modelAvailable)) {
       setMessage(!modelAvailable ? t.liveUnavailable : t.cloudHint);
       return;
@@ -702,12 +741,12 @@ export default function Home() {
     setMessage("");
     setResult(null);
     setExpandedSources([]);
+    setCloudFailure(false);
     setScreen("processing");
     setBusy(true);
     const operation = beginOperation();
-    setBusyStage(
-      locale === "en" ? "Comparing the selected documents" : "正在比對選定文件",
-    );
+    const payload = requestBody(mode);
+    setCloudConsent(false);
     try {
       const response = await fetch("/api/compare", {
         ...(desktop ? { mode: "same-origin", redirect: "error" } as const : {}),
@@ -716,12 +755,19 @@ export default function Home() {
           "content-type": "application/json",
           ...(mode === "live" && session ? { "X-Migrant-Session": session.token } : {}),
         },
-        body: JSON.stringify(requestBody(mode)),
+        body: JSON.stringify(payload),
         signal: operation.active.signal,
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data?.message || t.errorTitle);
       if (!operation.current()) return;
+      if (!response.ok) {
+        // The proxy can also time out. Only model errors warrant an engine switch.
+        setCloudFailure(mode === "live" && (
+          ["provider_invalid", "provider_incomplete", "provider_refused", "provider_unavailable", "rate_limited"].includes(data?.code)
+          || (data?.code === "timeout" && Boolean(data.trace_id))
+        ));
+        throw new Error(data?.code === "backend_unavailable" ? t.connectionError : data?.message || t.errorTitle);
+      }
       setResult(data as CompareResponse);
       setFilterTopic("all");
       setFilterStatus("all");
@@ -731,7 +777,7 @@ export default function Home() {
         operation.current() &&
         !(error instanceof DOMException && error.name === "AbortError")
       ) {
-        setMessage(error instanceof Error ? error.message : t.errorTitle);
+        setMessage(error instanceof TypeError ? t.connectionError : error instanceof Error ? error.message : t.errorTitle);
         setScreen("error");
       }
     } finally {
@@ -740,6 +786,15 @@ export default function Home() {
         controller.current = null;
       }
     }
+  }
+  function returnHome(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    setCloudConsent(false);
+    setMessage("");
+    setScreen("landing");
   }
   function useLocalFallback() {
     selectMode("local");
@@ -756,8 +811,7 @@ export default function Home() {
     setPreviewDocuments(null);
     setTopics(TOPICS);
     setSameJob(false);
-    setSelectedReplay(null);
-    selectMode("local");
+    selectMode(null);
     setResult(null);
     setFileErrorIndex(null);
     setMessage("");
@@ -779,7 +833,7 @@ export default function Home() {
     ? examples.find((item) => item.id === loadedCase.id)
     : selectedReplay?.id ? selectedReplay : null;
   const caseName = locale === "en" ? activeCase?.name_en : activeCase?.name_zh;
-  const selector = <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} selected={loadedCase} onLoad={loadExample} />;
+  const selector = <ExampleSelector examples={examples} locale={locale} busy={busy || !optionsChecked} replays={[]} selected={loadedCase} onLoad={loadExample} />;
 
   function toggleStatus(status: Status) {
     setFilterStatus((current) => current === status ? "all" : status);
@@ -843,6 +897,53 @@ export default function Home() {
     </label>
   );
 
+  const savedCases = <ExampleSelector examples={[]} locale={locale} busy={busy} replays={replays} selected={loadedCase} onLoad={loadExample} />;
+  const modeSettings = (
+    <section className="mode-section">
+      <div className="mode-title">
+        <div>
+          <h2>{t.mode}</h2>
+        </div>
+      </div>
+      <div className="mode-options">
+        <label
+          className={`mode-card ${mode === "local" ? "active" : ""}`}
+        >
+          <input
+            type="radio"
+            name="mode"
+            value="local"
+            checked={mode === "local"}
+            onChange={() => selectMode("local")}
+          />
+          <span className="radio-ui" />
+          <div>
+            <b>{t.localMode}</b>
+            <TextParagraph>{hosted ? t.hostedLocal : t.localText}</TextParagraph>
+          </div>
+        </label>
+        <label
+          className={`mode-card ${mode === "live" ? "active" : ""} ${!modelAvailable ? "disabled" : ""}`}
+        >
+          <input
+            type="radio"
+            name="mode"
+            value="live"
+            checked={mode === "live"}
+            disabled={!modelAvailable}
+            onChange={() => selectMode("live")}
+          />
+          <span className="radio-ui" />
+          <div>
+            <b>{t.liveMode}</b>
+            <TextParagraph>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</TextParagraph>
+          </div>
+        </label>
+      </div>
+      {savedCases}
+    </section>
+  );
+
   if (closed) return (
     <main className="desktop-closed">
       <h1>{locale === "en" ? "Quit request accepted" : "已收到結束程式的要求"}</h1>
@@ -853,7 +954,7 @@ export default function Home() {
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href="#top" onClick={() => setScreen("landing")}>
+        <a className="brand" href="#top" onClick={returnHome}>
           <BrandMark />
           <span>
             Migrant<span className="brand-light">Contract</span>
@@ -863,7 +964,7 @@ export default function Home() {
           <DesktopControls en={locale === "en"} session={session} busy={busy}
             onChange={(next) => {
               setSession(next);
-              selectMode("local");
+              selectMode(next ? preferredMode : null);
             }}
             onReset={reset}
             onQuit={() => {
@@ -876,14 +977,18 @@ export default function Home() {
           <span className="connection">
             <span className="service-dot" aria-hidden="true" />
             {serviceReady
-              ? t.ready
+              ? hosted || modelAvailable ? (locale === "en" ? "Service ready" : "服務可用") : t.ready
               : optionsChecked
                 ? t.serviceUnavailable
                 : t.readyUnknown}
           </span>
           <button
             className="locale-switch"
-            onClick={() => setLocale(locale === "en" ? "zh-TW" : "en")}
+            onClick={() => {
+              const next = locale === "en" ? "zh-TW" : "en";
+              setLocale(next);
+              try { localStorage.setItem(LOCALE_KEY, next); } catch {}
+            }}
             aria-label={
               // Accessible name starts with the visible label (WCAG 2.5.3).
               locale === "en" ? "繁中：切換為繁體中文" : "EN: Switch to English"
@@ -896,13 +1001,19 @@ export default function Home() {
 
       {screen === "landing" && (
         <>
+          {optionsChecked && !serviceReady && (
+            <div className="form-error" role="alert">
+              {locale === "en" ? "Comparison service unavailable. Check the connection and reload." : "比對服務暫時無法連線，請確認連線後重新整理。"}
+              <button className="text-button" onClick={() => window.location.reload()}>{locale === "en" ? "Reload" : "重新整理"}</button>
+            </div>
+          )}
           <section className="hero" id="top">
             <div className="hero-copy">
               {locale === "zh-TW" ? (
                 <>
                   <h1><TextPhrases phrases={["簽約前，", "核對承諾"]} /></h1>
                   <TextParagraph className="hero-intro">
-                    {["比對招募訊息與契約，", "保留原文依據，", "整理出可以進一步確認的問題。"]}
+                    {["貼上自己的招募訊息與合約，", "或選一組範例，", "找出差異與簽約前要問的問題。"]}
                   </TextParagraph>
                 </>
               ) : (
@@ -914,8 +1025,8 @@ export default function Home() {
               <div className="hero-actions">
                 <button
                   className="button button-primary"
-                  onClick={() => setScreen("compose")}
-                  disabled={busy}
+                  onClick={() => { selectMode(preferredMode); setScreen("compose"); }}
+                  disabled={busy || !optionsChecked}
                 >
                   {t.start}
                   <Icon name="arrowUpRight" />
@@ -923,7 +1034,7 @@ export default function Home() {
                 <button
                   className="button button-quiet"
                   onClick={() => loadExample()}
-                  disabled={busy}
+                  disabled={busy || !optionsChecked}
                 >
                   {t.example}
                   <Icon name="arrowRight" />
@@ -932,7 +1043,13 @@ export default function Home() {
             </div>
             <HeroPreview locale={locale} />
           </section>
-          <ExampleSelector examples={examples} locale={locale} busy={busy} replays={replays} onLoad={loadExample} landing />
+          <ExampleSelector examples={examples} locale={locale} busy={busy || !optionsChecked} replays={[]} onLoad={loadExample} landing />
+          {replays.length > 0 && (
+            <details className="advanced-settings home-backup">
+              <summary>{t.advanced} · {t.replayMode}</summary>
+              {savedCases}
+            </details>
+          )}
           {message && <TextParagraph className="form-error" role="alert">{message}</TextParagraph>}
           <section className="trust-section">
             <p className="scope-note">
@@ -947,13 +1064,15 @@ export default function Home() {
         <section className="workspace" id="workspace">
           <div className="workspace-heading">
             <div>
-              <h1>
+              <h1 tabIndex={-1}>
                 {screen === "results"
                   ? t.results
                   : screen === "preview"
                     ? t.preview
                     : t.workspace}
               </h1>
+              {screen === "compose" && <TextParagraph>{locale === "en" ? "Paste your own recruitment message and contract, or open a UTF-8 text file for each." : "貼上自己的招募訊息與合約，或分別選取 UTF-8 文字檔。"}</TextParagraph>}
+              {hosted && screen === "compose" && <TextParagraph>{t.hostedNotice}</TextParagraph>}
               {screen === "results" && result ? (
                 <div className="result-scope">
                   {result.documents.map((doc) => (
@@ -969,7 +1088,7 @@ export default function Home() {
 
           {screen === "results" ? (
             <div className="result-tools">
-              {(examples.length > 0 || replays.length > 0) && (
+              {examples.length > 0 && (
                 <details>
                   <summary>
                     {locale === "en" ? "Switch example" : "切換案例"}
@@ -1122,7 +1241,7 @@ export default function Home() {
                       type="button"
                       className="text-button"
                       onClick={() =>
-                        setTopics(topics.length === TOPICS.length ? [] : TOPICS)
+                        editTopics(topics.length === TOPICS.length ? [] : TOPICS)
                       }
                     >
                       {topics.length === TOPICS.length
@@ -1149,73 +1268,8 @@ export default function Home() {
                     ))}
                   </div>
                 </section>
-                <section className="mode-section">
-                  <div className="mode-title">
-                    <div>
-                      <h2>{t.mode}</h2>
-                    </div>
-                  </div>
-                  <div className="mode-options">
-                    <label
-                      className={`mode-card ${mode === "local" ? "active" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="mode"
-                        value="local"
-                        checked={mode === "local"}
-                        onChange={() => selectMode("local")}
-                      />
-                      <span className="radio-ui" />
-                      <div>
-                        <b>{t.localMode}</b>
-                        <TextParagraph>{t.localText}</TextParagraph>
-                      </div>
-                    </label>
-                    <label
-                      className={`mode-card ${mode === "live" ? "active" : ""} ${!modelAvailable ? "disabled" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="mode"
-                        value="live"
-                        checked={mode === "live"}
-                        disabled={!modelAvailable}
-                        onChange={() => selectMode("live")}
-                      />
-                      <span className="radio-ui" />
-                      <div>
-                        <b>{t.liveMode}</b>
-                        <TextParagraph>{!modelAvailable ? t.liveUnavailable : t.cloudHint}</TextParagraph>
-                      </div>
-                    </label>
-                    {replays.length > 0 && <label className={`mode-card ${mode === "fixture_replay" ? "active" : ""}`}>
-                      <input type="radio" name="mode" value="fixture_replay" checked={mode === "fixture_replay"}
-                        onChange={() => selectMode("fixture_replay")} />
-                      <span className="radio-ui" /><div><b>{t.replayMode}</b>
-                      <TextParagraph>
-                        {locale === "en"
-                          ? "Only the exact saved text, topics and scope can be replayed. Load the saved case above."
-                          : ["僅能回放完全相同的封存文字、", "主題與範圍，", "請先載入上方封存案例。"]}
-                      </TextParagraph></div>
-                    </label>}
-                  </div>
-                  {mode === "live" && (
-                    <label className="cloud-consent">
-                      <input
-                        type="checkbox"
-                        checked={cloudConsent}
-                        onChange={(e) => setCloudConsent(e.target.checked)}
-                      />
-                      <span className="check-ui"><Icon name="check" /></span>
-                      <span>
-                        <WrappedText>{t.cloud}</WrappedText>
-                        <small><WrappedText>{t.cloudHint}</WrappedText></small>
-                      </span>
-                    </label>
-                  )}
-                  {baselineOption}
-                </section>
+                {modeSettings}
+                {baselineOption}
                 <div className="limit-note">
                   <WrappedText>{t.wordsLimit}</WrappedText>
                   <span className="byte-count">{byteCount.toLocaleString()} / 262,144 bytes</span>
@@ -1233,15 +1287,11 @@ export default function Home() {
                     <input
                       type="checkbox"
                       checked={sameJob}
-                      aria-describedby="same-job-help"
                       onChange={(e) => setSameJob(e.target.checked)}
                     />
                     <span className="check-ui"><Icon name="check" /></span>
                     <span><WrappedText>{t.sameJob}</WrappedText></span>
                   </label>
-                  <span className="same-job-note" id="same-job-help">
-                    <WrappedText>{locale === "en" ? "Confirm this before reviewing the documents." : "檢查文件前，請先完成這項確認。"}</WrappedText>
-                  </span>
                 </div>
                 <div className="review-controls">
                   <div className="form-actions">
@@ -1269,7 +1319,7 @@ export default function Home() {
               {isSample && (
                 <div className="preview-note">
                   <Icon name="fileText" />
-                  <span>{t.sampleLabel}</span>
+                  <span>{t.sampleLabel}{caseName && ` · ${caseName}`}</span>
                 </div>
               )}
               {message && <TextParagraph className="form-error" role="alert">{message}</TextParagraph>}
@@ -1330,16 +1380,25 @@ export default function Home() {
                   );
                 })}
               </div>
+              <details className="advanced-settings">
+                <summary>{t.advanced} · {t.mode}</summary>
+                {modeSettings}
+              </details>
               {baselineOption}
               <div className="preview-runbar">
-                <div className="mode-mini">
-                  <span className="footer-dot" />
-                  {mode === "local" ? t.localMode : mode === "live" ? t.liveMode : t.replayMode}
-                  {mode === "live" && cloudConsent ? (
-                    <span className="notice-tag">
-                      {locale === "en" ? "Consent given" : "已同意"}
-                    </span>
-                  ) : null}
+                <div className="run-options">
+                  <div className="mode-mini">
+                    <span className="footer-dot" />
+                    {mode === "local" ? t.localMode : mode === "live" ? t.liveMode : t.replayMode}
+                  </div>
+                  {mode === "live" && (
+                    <label className="cloud-consent">
+                      <input type="checkbox" checked={cloudConsent} onChange={(e) => setCloudConsent(e.target.checked)} />
+                      <span className="check-ui"><Icon name="check" /></span>
+                      <span><WrappedText>{t.cloud}</WrappedText></span>
+                    </label>
+                  )}
+                  {mode === "live" && !cloudConsent && <TextParagraph className="review-blocker" id="review-blocker">{t.consentRequired}</TextParagraph>}
                 </div>
                 <div className="form-actions">
                   <button
@@ -1350,9 +1409,8 @@ export default function Home() {
                   </button>
                   <button
                     className="button button-primary"
-                    disabled={
-                      mode === "live" && (!cloudConsent || !modelAvailable)
-                    }
+                    disabled={busy || (mode === "live" && (!cloudConsent || !modelAvailable))}
+                    aria-describedby={mode === "live" && !cloudConsent ? "review-blocker" : undefined}
                     onClick={runComparison}
                   >
                     {t.run}
@@ -1366,12 +1424,10 @@ export default function Home() {
           {screen === "processing" && (
             <div className="processing-card" role="status">
               <Icon name="arrowLeftRight" size={18} />
-              <h2>{busyStage}</h2>
-              <TextParagraph>
-                {locale === "en"
-                  ? "No percentage estimate. The comparison uses the selected text and topics."
-                  : "不顯示估算進度；比對僅使用你選定的文字與主題。"}
-              </TextParagraph>
+              <h2 tabIndex={-1} aria-describedby={mode === "live" ? "processing-time" : undefined}>
+                {mode === "live" ? (locale === "en" ? "AI is reading your documents…" : "AI 正在讀取文件…") : t.working}
+              </h2>
+              {mode === "live" && <TextParagraph id="processing-time">{locale === "en" ? "This usually takes 30 seconds to 2 minutes. Adding V0 may take longer." : "通常需要 30 秒到 2 分鐘。勾選 V0 對照時可能需要更久。"}</TextParagraph>}
               <button className="button button-quiet" onClick={cancelAndClear}>
                 {t.cancel}
               </button>
@@ -1383,27 +1439,27 @@ export default function Home() {
               <Icon name="circleAlert" size={18} />
               <h2>{t.errorTitle}</h2>
               <TextParagraph>{message}</TextParagraph>
+              {cloudFailure && replays.length > 0 && <TextParagraph>{locale === "en" ? "Try local rules, or go back and open Advanced settings for a saved replay." : "可改用本機規則，或返回後從進階設定載入已封存 AI 回放。"}</TextParagraph>}
               <div className="form-actions">
                 <button
                   className="button button-quiet"
-                  onClick={() => setScreen("preview")}
+                  onClick={() => { setMessage(""); setScreen("preview"); }}
                 >
                   {t.backToText}
                 </button>
-                {mode !== "local" && (
+                {cloudFailure && (
                   <button
-                    className="button button-quiet"
+                    className="button button-primary"
                     onClick={useLocalFallback}
                   >
                     {t.useLocal}
                   </button>
                 )}
-                <button
-                  className="button button-primary"
-                  onClick={runComparison}
-                >
-                  {t.retry}
-                </button>
+                {mode !== "live" && (
+                  <button className="button button-primary" onClick={runComparison}>
+                    {t.retry}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1552,7 +1608,7 @@ export default function Home() {
         </>}
       </details>
       <footer className="site-footer">
-        <a className="brand" href="#top">
+        <a className="brand" href="#top" onClick={returnHome}>
           <BrandMark />
           <span>
             Migrant<span className="brand-light">Contract</span>
@@ -1560,7 +1616,7 @@ export default function Home() {
         </a>
         <span><WrappedText>{locale === "en"
           ? "A document comparison aid. Not legal advice."
-          : "文件比對工具，不提供法律意見。"}</WrappedText></span>
+          : "文件比對輔助，不是法律意見。"}</WrappedText></span>
         <a
           href="https://fw.wda.gov.tw/wda-employer/home/file/2c95efb3a0fa9fe101a0fb88a4780619"
           target="_blank"
@@ -1671,12 +1727,8 @@ function ExampleSelector({ examples, locale, busy, replays, selected, onLoad, la
       </button>
     );
   });
-  const replayModels = [...new Set(replays.flatMap((replay) => {
-    const model = replay.id !== null ? replay.actual_model || replay.model_id : null;
-    return model ? [model] : [];
-  }))];
   if (!landing) {
-    const replayHeading = en ? "Saved AI replays (offline)" : "AI 回放（離線）";
+    const replayHeading = copy[locale].replayMode;
     return (
       <div className="example-selector workspace-examples">
         {cases.length > 0 && (
@@ -1698,15 +1750,6 @@ function ExampleSelector({ examples, locale, busy, replays, selected, onLoad, la
     <section className="example-selector home-examples" aria-labelledby="examples-title">
       <h2 id="examples-title">{heading}</h2>
       <div className="case-grid">{cases}</div>
-      {replays.length > 0 && (
-        <div className="replay-row">
-          <h3>
-            {en ? "Saved AI replays · offline" : "已封存 AI 回放・離線"}
-            {replayModels.length > 0 && <small className="replay-models">{replayModels.join(" · ")}</small>}
-          </h3>
-          <div>{replayButtons}</div>
-        </div>
-      )}
     </section>
   );
 }
