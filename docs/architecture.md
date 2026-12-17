@@ -29,7 +29,7 @@
 ## 專案限制
 
 - P0 限臺灣製造業、中英文字；不實作 OCR、法律效力判斷、實領薪資預測或自動申訴
-- 已建立可執行的本機 P0，尚未部署
+- 已建立可執行的本機 P0，並部署為受整站密碼保護的 Vercel 正式站
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
 - 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
@@ -58,7 +58,7 @@ flowchart LR
 - baseline.py 把同一模型直接判讀（V0）的列轉成顯示用資料，只驗證引文的段落、位置與逐字相符，不影響五態、金額、小計或下載。replay.py 定義封存回放格式。
 - backend/eval/ 產生研究草稿、封存、執行與計分；V2 重用產品引擎。`eval.cli capture-replay` 只對內建虛構範例發出一次抽取與一次 V0 請求，寫成可回放的封存。專案使用記憶體處理原文，無登入、DB、worker 或公開部署。
 
-### Vercel 單一專案（尚未部署）
+### Vercel 單一專案（已部署）
 
 [部署設定](deployment.md) 將所有公開路徑交給 web。Route Handler 由執行期 binding 取得 `MIGRANT_BACKEND_URL`，呼叫無公開路由的 `backend/vercel_app.py`。一般本機與 Compose 繼續使用 `BACKEND_BASE_URL`。只有公開版入口預設將 `MIGRANT_REPLAY_FILES` 解讀為 `teaching`，透過 `portable_replays.py` 重建三組公開案例，仍由同一引擎驗證與比較。
 
