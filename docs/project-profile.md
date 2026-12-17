@@ -11,7 +11,7 @@
 - Bootstrap mode：`executable`
 - Distribution：本機瀏覽器工作台另有[可攜教學版](portable.md)，封裝工具在 `infra/portable/`。
 
-- Deployment：尚未部署，已備妥 [Vercel Services 設定](deployment.md)
+- Deployment：已部署為 Vercel 正式站，整站密碼保護，設定見 [Vercel Services 設定](deployment.md)
 - Team collaboration：`true`
 - Technology policy：未指定時採公司技術基線
 - Structure exception：無；使用固定 component root
@@ -35,7 +35,7 @@
 ## 專案限制
 
 - P0 限臺灣製造業、中英文字；不實作 OCR、法律效力判斷、實領薪資預測或自動申訴
-- 已建立可執行的本機 P0，尚未部署
+- 已建立可執行的本機 P0，並部署為受整站密碼保護的 Vercel 正式站
 - 原文不得進公開 Git、日誌或未經同意的外部 API；展示只用虛構或合法去識別資料
 - 競賽禁止中國或中資來源的相關 AI 模型、訓練／推論介接；逐項查核
 - 不得偽造實驗、人工標註、參與者與學生貢獻；公開 AI 協作方式
